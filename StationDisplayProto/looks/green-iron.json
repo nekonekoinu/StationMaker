@@ -1,0 +1,26 @@
+{
+  // Everything that is not said here is as in "modern".
+  "base": "modern",
+  "title": { "en": "Green iron and red brick", "ja": "緑の鉄骨・赤レンガ", "zh-HANS": "绿色钢架与红砖", "zh-HANT": "綠色鋼架與紅磚" },
+  "picture": "pictures/green-iron.png",
+  // The whole station from the air, for the large picture; the * is ground, elevated, road, slope, cut, cross and head.
+  "pictures": "pictures/air/green-iron-*.png",
+
+  "canopy": { "share": 0.9, "bay": 6, "wires": 42 },
+
+  "materials": { "RoofMetal": "RoofDark" },
+
+  // Plain colours. For a material with a pattern the colour becomes the average of the pattern.
+  "colors": {
+    "SteelWhite": { "color": "#274536", "smoothness": 0.55 },
+    "SteelDark": "#1b2a24",
+    "Alu": { "color": "#8c7a4e", "smoothness": 0.6, "metallic": 0.7 },
+    "SeatShell": "#6e2b22",
+    "Wood": "#8a5f3c"
+  },
+
+  // Pictures of your own. "size": how many metres one picture covers, across and along.
+  "textures": {
+    "Paver": { "color": "pictures/brick.png", "normal": "pictures/brick-normal.png", "mask": "pictures/brick-mask.png", "size": [1.6, 1.6] }
+  }
+}

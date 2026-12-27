@@ -1,0 +1,8 @@
+{
+  // The looks that come with Station Maker in the way of a plugin. Stations remember the id: never change it, nor the names of the files.
+  "format": 1,
+  "id": "station-maker.looks",
+  "version": 1,
+  "title": { "en": "Station Maker", "ja": "Station Maker" },
+  "author": "Station Maker"
+}

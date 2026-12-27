@@ -1,0 +1,64 @@
+{
+  // A look with models of its own: the roofs over the platforms, and two things that stand on them.
+  "base": "modern",
+  "title": { "en": "Folded timber roof", "ja": "木の折り板屋根", "zh-HANS": "木质折板屋顶", "zh-HANT": "木質折板屋頂" },
+  "picture": "pictures/timber.png",
+  // The whole station from the air, for the large picture; the * is ground, elevated, road, slope, cut, cross and head.
+  "pictures": "pictures/air/timber-*.png",
+
+  // "bay" is how far apart the columns should stand. It is best the "length" of the models.
+  "canopy": {
+    "share": 0.9, "bay": 6, "wires": 42,
+    "side": {
+      "width": 5.6, "length": 6, "grow": [0.5, 3.6],
+      "roof": { "near": "models/side-roof.glb", "middle": "models/side-roof-middle.glb", "far": "models/side-roof-far.glb" },
+      "column": { "near": "models/side-column.glb", "middle": "models/side-column-middle.glb" },
+      "end": { "near": "models/side-end.glb", "middle": "models/side-end-middle.glb" }
+    },
+    "island": {
+      "width": 8, "length": 6, "grow": [0.6, 3.4],
+      "roof": { "near": "models/island-roof.glb", "middle": "models/island-roof-middle.glb", "far": "models/island-roof-far.glb" },
+      "column": { "near": "models/island-column.glb", "middle": "models/island-column-middle.glb" },
+      "end": { "near": "models/island-end.glb", "middle": "models/island-end-middle.glb" }
+    }
+  },
+
+  // Roofs of the buildings. "hall": over the tracks, "terminus": at the end of the tracks; both are bays, side by side across the tracks. "gate": the small house on the ground, one piece.
+  "hall": {
+    "length": 4.5, "over": 2, "grow": [1, 7],
+    "roof": { "near": "models/hall-roof.glb", "middle": "models/hall-roof-middle.glb", "far": "models/hall-roof-far.glb" },
+    "end": { "near": "models/hall-end.glb", "middle": "models/hall-end-middle.glb" }
+  },
+  "terminus": {
+    "length": 5, "over": 1.3, "name": [19.58, 6.96],
+    "roof": { "near": "models/terminus-roof.glb", "middle": "models/terminus-roof-middle.glb", "far": "models/terminus-roof-far.glb" },
+    "end": { "near": "models/terminus-end.glb", "middle": "models/terminus-end-middle.glb" }
+  },
+  "gate": { "roof": { "near": "models/gate-roof.glb", "middle": "models/gate-roof-middle.glb", "far": "models/gate-roof-far.glb" }, "name": [3.6, 2.45] },
+
+  // The names on the left are yours. They can be used in "side" and "island" below, next to bench, vending and the others.
+  "things": {
+    "mural": { "near": "models/mural.glb", "middle": "models/mural-middle.glb" },
+    "shelter": { "near": "models/shelter.glb", "middle": "models/shelter-middle.glb" }
+  },
+
+  // Pictures for materials in the models, by the name of the material.
+  "own": { "Own": { "color": "pictures/mural.png", "smoothness": 0.35 } },
+
+  "side": {
+    "every": 54,
+    "items": [
+      { "item": "bench", "at": [27.6, 45.2] },
+      { "item": "mural", "at": [31.2] },
+      { "item": "vending", "at": [34.2] },
+      { "item": "bins", "at": [35.6] },
+      { "item": "shelter", "at": [39.4] },
+      { "item": "sign", "at": [25.4, 43.4] },
+      { "item": "name", "at": [48.4] },
+      { "item": "clock", "at": [36.8] }
+    ]
+  },
+  "island": ["bench", "sign", "mural", "bench", "clock", "shelter"],
+
+  "colors": { "SteelWhite": "#4a4f50", "Alu": "#6d7071", "Wood": "#b98d5c" }
+}

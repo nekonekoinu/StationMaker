@@ -1,0 +1,29 @@
+{
+  // Colours only: no picture is needed for a look of your own.
+  "base": "express",
+  "title": { "en": "White and blue", "ja": "白と青", "zh-HANS": "白色与蓝色", "zh-HANT": "白色與藍色" },
+  "picture": "pictures/blue-white.png",
+  // The whole station from the air, for the large picture; the * is ground, elevated, road, slope, cut, cross and head.
+  "pictures": "pictures/air/blue-white-*.png",
+
+  "side": {
+    "every": 48,
+    "items": [
+      { "item": "bench", "at": [28, 30.4, 32.8, 42.4] },
+      { "item": "vending", "at": [35.4] },
+      { "item": "bins", "at": [36.8] },
+      { "item": "sign", "at": [25.4, 37.4, 49.4] },
+      { "item": "name", "at": [25.6, 45.6] },
+      { "item": "clock", "at": [34.2] }
+    ]
+  },
+
+  "colors": {
+    "SteelWhite": "#d6dbe0",
+    "Panel": "#cfd6dc",
+    "SeatShell": "#1b4f8f",
+    "RoofMetal": { "color": "#3f5d7a", "smoothness": 0.5 },
+    "FloorTile": "#a9b4bd",
+    "Glass": "#4f7fa647"
+  }
+}

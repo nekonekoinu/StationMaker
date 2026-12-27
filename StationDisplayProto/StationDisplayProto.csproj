@@ -1,0 +1,53 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <AssemblyName>StationDisplayProto</AssemblyName>
+    <RootNamespace>StationDisplayProto</RootNamespace>
+    <Version>0.81.2</Version>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <DebugType>none</DebugType>
+    <ManagedPath>C:\Program Files (x86)\Steam\steamapps\common\Cities Skylines II\Cities2_Data\Managed</ManagedPath>
+  </PropertyGroup>
+
+  <!-- Output goes outside the game folder (see ..\Directory.Build.props). -->
+  <ItemGroup>
+    <Compile Remove="bin\**;obj\**" />
+    <!-- The generator is compiled in, so the mod stays a single DLL. -->
+    <Compile Include="..\StationStudio\Core\*.cs" LinkBase="Studio" />
+    <EmbeddedResource Include="..\StationStudio\Core\recipes\*.json" LogicalName="recipe.%(Filename)%(Extension)" />
+    <!-- Made by: StationStudio.Preview bake <signs.raw> textures.bin -->
+    <EmbeddedResource Include="textures.bin" LogicalName="textures.bin" />
+    <!-- Kept as .ui.js: the game loads every .mjs under its LocalLow folder, this project folder included. -->
+    <None Include="StationDisplayProto.ui.js" Link="StationDisplayProto.mjs" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="station-display-ui\*.svg;station-display-ui\*.png" CopyToOutputDirectory="PreserveNewest" />
+    <EmbeddedResource Include="chinese\*.txt" LogicalName="%(Filename)%(Extension)" />
+    <None Include="looks\**" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Reference Include="Game;Colossal.Core;Colossal.Logging;Colossal.Localization;Colossal.Mathematics;Colossal.Collections;Colossal.IO.AssetDatabase;Colossal.AssetPipeline;Colossal.AssetPipeline.Native;Colossal.PSI.Common;Colossal.UI;Colossal.UI.Binding;Unity.Entities;Unity.Collections;Unity.Mathematics;Unity.InputSystem;UnityEngine.CoreModule">
+      <HintPath>$(ManagedPath)\%(Identity).dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+
+  <!-- A sum of everything that has a say in what the models of a station are like: the generator, what it reads, and how the mod writes its models.
+       The models of the last time are used again as long as it is the same, see Kept.cs. Nothing has to be counted up by hand. -->
+  <Target Name="StampModels" BeforeTargets="CoreCompile" DependsOnTargets="PrepareForBuild">
+    <ItemGroup>
+      <_OwnFile Include="$(MSBuildProjectDirectory)\*.cs" />
+      <_ModelFile Include="@(_OwnFile)" Condition="$([System.IO.File]::ReadAllText('%(_OwnFile.FullPath)').Contains('partial class Library'))" />
+      <_ModelFile Include="$(MSBuildProjectDirectory)\..\StationStudio\Core\*.cs;$(MSBuildProjectDirectory)\..\StationStudio\Core\recipes\*.json;$(MSBuildProjectDirectory)\textures.bin" />
+    </ItemGroup>
+    <GetFileHash Files="@(_ModelFile)" Algorithm="SHA256"><Output TaskParameter="Items" ItemName="_ModelSum" /></GetFileHash>
+    <Hash ItemsToHash="@(_ModelSum->'%(Filename)%(Extension)=%(FileHash)')"><Output TaskParameter="HashResult" PropertyName="_ModelStamp" /></Hash>
+    <Error Condition="'$(_ModelStamp)' == '' or '@(_ModelSum->Count())' &lt; '80'" Text="The sum of the files that make the models is missing" />
+    <WriteLinesToFile File="$(IntermediateOutputPath)ModelStamp.g.cs" Lines="namespace StationDisplayProto { internal static class ModelStamp { public const string Sources = &quot;$(_ModelStamp)&quot;%3B } }" Overwrite="true" WriteOnlyWhenDifferent="true" />
+    <ItemGroup><Compile Include="$(IntermediateOutputPath)ModelStamp.g.cs" /></ItemGroup>
+    <Message Importance="high" Text="models: @(_ModelSum->Count()) files, $(_ModelStamp)" />
+  </Target>
+
+</Project>

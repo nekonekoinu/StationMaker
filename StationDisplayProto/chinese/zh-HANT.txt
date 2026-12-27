@@ -1,0 +1,933 @@
+# zh-HANT: the English text of the mod, a tab, and what stands for it. "\n" is a line break, "\t" a tab.
+Could not make the zip for the report ({0}).\n\nThe GitHub report page is now open in your browser. Please attach Logs/StationMaker.log instead (in AppData/LocalLow/Colossal Order/Cities Skylines II).	無法產生回報用的 zip 檔案（{0}）。\n\n已在瀏覽器中開啟 GitHub 的回報頁面。請改為附上 Logs 資料夾中的 StationMaker.log（位於 AppData/LocalLow/Colossal Order/Cities Skylines II）。
+The zip for the report was saved and shown in File Explorer:\n{0}\n\nThe GitHub report page is now open in your browser. Describe what happened and attach this zip. You need a free GitHub account to post.\n\nNothing has been sent automatically.	回報用的 zip 檔案已儲存，並在檔案總管中顯示。\n{0}\n\n已在瀏覽器中開啟 GitHub 的回報頁面。請描述發生的情況，並附上這個 zip 檔案。送出回報需要 GitHub 帳號（免費）。\n\n本模組沒有自動發送任何內容。
+The GitHub page for ideas is now open in your browser. Ideas, requests, and questions are welcome. You need a free GitHub account to post there.\n\nYou can also leave a comment on the mod's page.	已在瀏覽器中開啟 GitHub 的建議頁面。歡迎提出想法、需求和問題。發文需要 GitHub 帳號（可免費註冊）。\n\n也可以在模組頁面留言。
+There is already a station hall here or on an adjacent track (to keep the stations apart, turn off "Include adjacent tracks")	此處或相鄰軌道上已有站房（若要與相鄰車站分開，請關閉「將相鄰軌道納入車站」）
+There is already a station hall here	此處已有站房
+This station would hit the station it crosses: raise the upper track by {0:0.0} m more, or move this station away from the lower station's hall or building	兩座車站會在交叉處重疊。請將上層軌道再抬高 {0:0.0} m，或使其避開下層車站的站房和大樓
+The elevated station's hall or plaza would overlap the station it crosses. In step 2, use "Hall location and facing" to move the hall farther from where the tracks cross	高架車站的站房或廣場會與另一座車站重疊。請在步驟 2 的「站房位置與朝向」中，將站房移到遠離交叉處的位置
+Columns of the station above stand here; move this station, or build the lower station first and then the upper one	上層車站的柱子立在此處。請調整位置，或先建造下層車站，再建造上層車站
+Covered walkway ({0:0} m) to the nearby station. To leave it out, turn off "Connect to nearby stations" under "Buildings & extras"	站間通道：將興建一條長 {0:0} m、設有頂棚的通道，連接本站與附近車站。如不需要，請關閉「建築與裝飾」中的「與附近車站相連」
+No covered walkway to the nearby station: there is a road, track, building or steep slope in between	無法設置通往附近車站的通道：中間有道路、軌道、建築或陡坡
+As the station is in a trench, its ends were moved to nearby nodes of the track	因為是下沉式車站，已將車站兩端吸附到附近的軌道節點
+This version of the game lacks the parts for a station in a trench	此遊戲版本缺少下沉式車站所需的部件
+The track is in a tunnel; underground stations are not supported yet (for a trench, lay the track 4 to 11 m below the ground)	軌道位於隧道中，目前還不支援地下車站（若要建造下沉式車站，請將軌道鋪設在地面以下 4～11 m）
+The track is below the ground in one place and {0:0.0} m above it in another; choose a place where the whole station can be in a trench	車站範圍內的軌道有些地方低於地面，有些地方則高出地面 {0:0.0} m。請選擇整段都低於地面的露天軌道
+The trench is too deep ({0:0.0} m, at most {1:0.0} m)	下沉深度過大（{0:0.0} m，最多 {1:0.0} m）
+Station in a trench: the track is up to {0:0.0} m below the ground; the ground outside the platforms is dug out and retaining walls are built	下沉式車站：軌道最深處比地面低 {0:0.0} m。將挖開月臺外側的地面並興建擋土牆
+The ground of the plaza at an entrance is {0:0.0} m below the track (at most 3 m)	出入口廣場的地面比軌道低 {0:0.0} m（最多 3 m）
+The ground at the hall is too high ({0:0.0} m above the track, at most {1:0.0} m)	站房周圍的地面過高（比軌道高 {0:0.0} m，最多 {1:0.0} m）
+A hall over a trench this deep needs a station at least {0:0} m long (now {1:0} m)	以目前的軌道深度，車站長度至少要達到 {0:0} m 才能設置站房（目前為 {1:0} m）
+The hall's stairs won't fit. They need at least {0:0} m of clearance to the end of the platforms or the next hall, but only {1:0} m is available	站房的樓梯放不下（到月臺端部或其他站房需要 {0:0} m 以上，目前 {1:0} m）
+There is a road where the hall would go; choose another place for the hall or move the road	站房位置有道路。請重新選擇站房位置，或移動道路
+Note: a road at ground level is inside the walls of the trench, and the ground under it will be removed; move the road away or make it a bridge	注意：將要挖開的區域內有地面道路。道路下方的地面會消失，請將道路移開或改為橋梁
+A station in a trench cannot have an arched roof; it will be built without one	下沉式車站無法加裝大型拱頂，建造時會略過此項
+A small station with ticket gates only cannot have an arched roof	僅設驗票閘門的小站無法加裝大型拱頂
+A station with a footbridge cannot have an arched roof; it will be built without one (turning off "Footbridge" may allow it)	設有跨線天橋的車站無法加裝大型拱頂，建造時會略過此項（關閉「跨線天橋」後或許就能加裝拱頂）
+An elevated station cannot have both "Building above the station" and an arched roof; it will be built without the arched roof	高架車站無法同時使用大型拱頂和「車站上方大樓」，建造時會省略拱頂
+At {0:0} m the station is too wide for an arched roof (at most {1:0} m)	車站寬度為 {0:0} m，無法加裝大型拱頂（最大 {1:0} m）
+A road or track over the station would block the arched roof. The station will be built without one	車站上方的道路或軌道會與大型拱頂重疊，建造時會省略拱頂
+There is no room for shops under the tracks (they need level ground with 5.8 m or more of headroom and no roads or buildings)	高架下沒有可以開設商店的位置（淨高需在 5.8 m 以上，且地面平坦，沒有道路或建築）
+; trains stop {0:0} m off center	，列車停靠位置偏離中央 {0:0} m
+At one or both ends, the station overlaps track nodes by up to about {0:0} m{1}. Only trains up to about {2:0} m long can turn back right away	車站端部約 {0:0} m 的範圍內有軌道節點{1}。能立即折返的列車最長約為 {2:0} m
+food store	食品店
+fashion store	服裝店
+electronics store	電器行
+restaurant	餐廳
+a plaza with flower beds in front of the station	站前花壇廣場
+a stone-paved plaza in front of the station	站前石板廣場
+a plaza with a reflecting pool in front of the station	站前水景廣場
+a plaza with a canopy in front of the station	有頂棚的站前廣場
+a plaza with a wooden deck in front of the station	站前木地板廣場
+a bus and taxi loop in front of the station	站前公車與計程車環形停靠區
+bike parking in front of the station	站前自行車停車場
+a {0}-story store building in front of the station{1}	站前大樓 {0} 層{1}
+ ({0})	（{0}）
+arched roof	大型拱頂
+platform doors	月臺門
+escalators	電扶梯
+shops under the tracks ({0})	高架下的商店 {0} 間
+, 	、
+a road or track is too close	離道路或軌道太近
+a building is in the way	有建築阻擋
+there is a {0:0.0} m step to the ground (at most 2 m)	與地面有 {0:0.0} m 的高差（最多 2 m）
+There is no road near the side entrance; after building, connect the path in front of it to a sidewalk or road	側面出入口附近沒有道路。建成後，請將出入口前的小徑連接到人行道或道路
+Side entrances can't be added: 	無法設置側面出入口：
+Side entrances on one side only; on the other side, 	只有一側能設置側面出入口。另一側：
+Note: there is a large step between the side entrance and the ground; level the ground after building	注意：側面出入口與地面的高差較大。建成後請平整地面
+Not with this design	不適用於此站房設計
+Turn on "Stairs inside the station hall" to use this	開啟「樓梯設在站房內」後可以使用
+Set "Hall length" to {0:0} m or more to use this	將「站房長度」設為 {0:0} m 以上後可以使用
+Set "Building above the station" to "None" to use this	將「車站上方大樓」設為「無」後可以使用
+Set the plaza and building under "In front" to "None" to use this	將「站前」的廣場或大樓設為「無」後可以使用
+No road passes under the station	車站下方沒有橫穿的道路
+this road has no sidewalk	這條道路沒有人行道
+the road crosses the tracks at too shallow an angle	道路與軌道的夾角太小
+the columns under the tracks leave no room for an entrance	軌道下方的支柱間距太小，無法設置出入口
+there is a {0:0.0} m step in the ground in front of the entrance (at most 2 m)	出入口前的地面有 {0:0.0} m 的高差（最多 2 m）
+another station is there	那裡有其他車站
+a building is in front of the station hall or the entrance	站房預定位置或出入口前方有建築物
+another road or track is where the hall would be	站房位置有其他道路或軌道
+No entrance facing the crossing road here: 	此處無法設置朝向交叉道路的出入口：
+Only for stations with a hall over the tracks	僅適用於站房位於軌道上方的車站
+Halls beside the tracks and ticket gates have no length setting	地面站房和驗票閘門沒有長度設定
+This station has no stairs to a hall, so no escalators are added	此車站沒有通往站房的樓梯，因此無法加裝
+This hall is too short for escalators running straight to the platforms. Increase "Hall length" or turn off "Stairs inside the station hall"	站房太短，無法設置直達月臺的電扶梯。請增加「站房長度」，或關閉「樓梯設在站房內」
+No columns, as "Column spacing" is set to "None"	「柱間距」為「無」，因此不會設置柱子
+Not for a small station with ticket gates only	不適用於僅設驗票閘門的小站
+Not with a footbridge; turn off "Footbridge" under "Platforms" to use this	不適用於設有跨線天橋的車站。關閉「月臺」中的「跨線天橋」後即可使用
+Not with "Building above the station" on an elevated station	高架車站中無法與「車站上方大樓」同時使用
+The station is wider than {0:0} m (now {1:0} m)	車站寬度超過上限，無法使用（目前 {1:0} m，最大 {0:0} m）
+Length: {0:0} m, fixed\nHeight: {1:0.0} to {2:0.0} m above the ground\n	長度：{0:0} m（固定）\n高度：高出地面 {1:0.0}～{2:0.0} m\n
+This design keeps the shape of the original station\nTracks: only one double track, 4 m apart; adjacent or crossing tracks cannot be included\n{0}Curves: radius {1:0} m or more; slope: up to {2:0}%	此設計會按原有車站的形狀建造\n軌道：僅限 1 組間距 4 m 的雙線，無法納入相鄰或交叉的軌道\n{0}彎道：半徑 {1:0} m 以上；坡度：最大 {2:0}%
+"{0}" cannot be built {1}, only {2}. Choose another station design or other tracks	「{0}」不支援{1}（僅支援{2}）。請選擇其他車站設計或其他軌道
+on the ground	地面車站
+on an elevated track	高架車站
+over a road	道路上方車站
+on a slope	坡地車站
+in a trench	下沉式車站
+where tracks cross	交叉車站
+as a terminus	盡頭式車站
+too close to the end of the platforms	離月臺端部太近
+the stairs outside would go beyond the end of the platforms (turn on "Stairs inside the station hall" to place the hall closer to the end)	戶外樓梯會超出月臺端部（開啟「樓梯設在站房內」後，站房可以更靠近月臺端部）
+the curve is too tight or the slope too steep (needs a radius of at least {0:0} m and a slope of at most {1:0.0}%)	軌道轉彎過急或坡度過大（彎道半徑至少為 {0:0} m，坡度不得超過 {1:0.0}%）
+the track is too low (it must be at least {0:0.0} m above the ground)	軌道過低（需高出地面 {0:0.0} m 以上）
+the track is too high (at most {0:0} m above the ground)	軌道過高（最多高出地面 {0:0} m）
+the ground is too uneven (at most {0:0.0} m)	地面高低差過大（最多 {0:0.0} m）
+the track is neither on the ground nor high enough (within {0:0.0} m of the ground, or at least {1:0.0} m above it)	軌道高度不符合要求（需在距地面 {0:0.0} m 以內，或高出地面 {1:0.0} m 以上）
+the track is too high for the stairs to the ticket gates (at most {0:0.0} m above the ground)	軌道過高，驗票閘門的樓梯放不下（最多高出地面 {0:0.0} m）
+the ground falls away too steeply (under the platforms near an entrance, the ground must be no more than {0:0.0} m below the track)	地面下降過急（出入口旁的月臺下方，地面最多比軌道低 {0:0.0} m）
+the ground is too high (at most {0:0.0} m above the track)	地面過高（最多比軌道高 {0:0.0} m）
+checking whether it can be placed here	正在檢查能否設置
+directly over the lower tracks or too close to them	位於下層軌道正上方，或離它太近
+too far from where the tracks cross	離軌道交叉處太遠
+a road, a track, a building or another station is in the way	有道路、軌道、建築或其他車站
+the lower platforms cannot be reached from here by stairs or walkways	從這裡無法用樓梯或通道連接下層月臺
+the upper track is too close to the roof of the station below	上層軌道離下層車站的屋頂太近
+it would run into the lower station	會與下層車站重疊
+too close to another hall	離其他站房太近
+the tracks are too close together or too far apart, or the track spacing changes too suddenly	軌道間距過窄、過寬或變化過急
+the station layout could not be calculated because of an internal error in the mod	模組發生內部錯誤，無法計算車站形狀
+Checking whether the station hall can go here	正在檢查此處能否設置站房
+The station hall cannot go here: 	此處無法設置站房：
+In the middle	車站中央
+{0:0} m from the middle toward the {1}	從中央往{1}方向 {0:0} m 處
+end point	終點
+start point	起點
+this variant has no building	此樣式沒有建築
+the building "{0}" this station design is based on is not loaded; add its mod to your playset and enable it	遊戲中沒有載入此設計所用的建築「{0}」。請將對應模組加入 Playset 並啟用
+the building "{0}" cannot be used as a station hall ({1})	建築「{0}」無法用作站房：{1}
+"door" is {0:0.0} m from the middle, but the building is only {1:0.0} m wide	「door」指定的位置距離建築物中心 {0:0.0} m，但建築物總寬度只有 {1:0.0} m
+The building "{0}" this station design is based on is not loaded; add its mod to your playset and enable it	遊戲中沒有載入此車站設計所用的建築「{0}」。請將對應模組加入 Playset 並啟用
+The building "{0}" cannot be used as a station hall ({1})	建築物「{0}」無法用作站房：{1}
+No smooth track connects the start and the end	起點和終點之間沒有平順連續的軌道
+This station design needs {0:0} m of track (now {1:0} m); move the end point {2:0} m farther	採用此設計的車站需要 {0:0} m 的軌道（目前為 {1:0} m）。請將終點沿軌道再往前移 {2:0} m
+This station design is for double track (this is single track)	此設計的車站適用於雙線（目前軌道為單線）
+This station design works only on double track with a track spacing of 4 m	此設計的車站僅適用於軌道間距為 4 m 的雙線
+on the right in the direction of travel	前進方向右側
+on the left in the direction of travel	前進方向左側
+This station needs a track {0:0.0} to {1:0.0} m above the ground (here {2:0.0} m)	此設計的車站需要高出地面 {0:0.0}～{1:0.0} m 的軌道（此處為 {2:0.0} m）
+The ground at the entrances differs in height by {0:0.0} m (at most {1:0.0} m); level it	出入口處的地面有 {0:0.0} m 的高低差（最多 {1:0.0} m）。請平整地面
+The hall's stairs come down onto a road or track {0}; use a narrower road or move the station	在{0}，站房樓梯的底端會落在道路或軌道上。請改用更窄的道路，或調整位置
+A building stands where the hall's stairs come down	站房樓梯底端的位置已有建築物
+{0} is in front of the entrance {1} (the plaza needs 16 m × 8 m of clear space)	{1}的出入口前有{0}（需要 16 m × 8 m 的廣場空間）
+A road or track	道路或軌道
+A building	建築
+straight	直線
+tightest radius {0:0} m	最小半徑 {0:0} m
+Length {0:0} m{1}, {2}, slope {3:0.0}%	長度 {0:0} m{1}　{2}　坡度 {3:0.0}%
+ (the length of this station design)	（此設計的車站長度）
+Elevated station{0} (height {1:0.0} m){2}	高架車站{0}（高 {1:0.0} m）{2}
+ over a road	·道路上方
+ (subway)	（地鐵）
+Platforms: {0}, tracks: 2	{0} 座月臺、2 股道
+Original hall shape	按站房原有形狀
+Curve too tight (radius {0:0} m, at least {1:0} m for this station)	彎道過急（半徑 {0:0} m，此設計的車站需要 {1:0} m 以上）
+Too steep ({0:0.0}%, at most {1:0.0}% for this station)	坡度過大（{0:0.0}%，此設計的車站最大 {1:0.0}%）
+A track not in the station overlaps a platform; move the station or that track	有不屬於車站的軌道與月臺重疊。請移動車站或該軌道
+Note: the road is too far from the plaza at the entrance. After building the station, connect the end of the path to a sidewalk or road	注意：出入口廣場附近沒有道路。建成後，請將小徑末端連接到人行道或道路
+Note: it overlaps a building	注意：與建築重疊
+too close to the stairs, the building under the elevated track or the end of the platform	離樓梯、高架橋下的建築物或月臺端部太近
+the ground is {0:0.0} m higher than the platform	地面比月臺高 {0:0.0} m
+the ground is {0:0.0} m below the track (at most {1:0.0} m)	地面比軌道低 {0:0.0} m（最多 {1:0.0} m）
+the ground differs in height by {0:0.0} m (at most 1.0 m)	地面有 {0:0.0} m 的高低差（最多 1.0 m）
+a column or the station hall for the upper track is in the way	上層軌道的支柱或站房佔用了此處
+a track is too close ({0:0.0} m of space is needed behind the platform)	離軌道太近（月臺後方約需 {0:0.0} m）
+a road is too close ({0:0.0} m of space is needed behind the platform)	離道路太近（月臺後方約需 {0:0.0} m）
+the area of the lower platforms has changed	地面月臺的範圍已改變
+ (too short for a footbridge)	（長度不足，無法設置跨線天橋）
+, {0} footbridge{1}	、跨線天橋 {0} 座
+Click to remove these ticket gates	點擊取消此驗票閘門
+Can't place ticket gates here: too close to the end of the platform, the stairs or the hall	此處無法設置驗票閘門：離月臺端部、樓梯或站房太近
+Can't place ticket gates here: 	此處無法設置驗票閘門：
+You can place up to {0} sets of ticket gates on the lower platforms (click a set to remove it)	地面月臺最多可設 {0} 處驗票閘門（點擊已設置的驗票閘門可取消）
+Can't place ticket gates here: too close to the other ticket gates	此處無法設置驗票閘門：離另一處驗票閘門太近
+Click to put ticket gates for the lower platforms here ({0} / {1})	點選此處即可設置地面月臺的驗票閘門（{0} / {1}）
+Subway Tracks ({0})	地鐵軌道（{0} 條）
+Train Tracks ({0})	火車軌道（{0} 條）
+Several tracks laid as one.	由多條軌道組成，可作為一個整體鋪設。
+A sample of a generated station hall. Decoration only: no trains stop here and nobody walks in.	自動產生的站房範例。僅作裝飾，列車不會停靠，行人也不會進入。
+Subway Entrance	地鐵出入口
+Bus and Taxi Stops	公車與計程車停靠區
+An entrance with escalators down to an underground platform. It comes with 200 m of track, 20 m deep and parallel to the road in front. Join subway tracks to both ends to use it as a stop on a line.	從此出入口搭乘電扶梯即可到達地下月臺。地下 20 m 處會產生月臺和一段長 200 m、與門前道路平行的軌道。在這段軌道的兩端接上地鐵軌道，即可將此站加入路線。
+Stops that buses and taxis can enter from the road, with a waiting room.	供公車和計程車從道路駛入的停靠區，附設候車室。
+Station Forecourt (small)	站前圓環（小）
+Station Forecourt	站前圓環
+Bus and taxi stops, a waiting room and a plaza. Needs {0} along a road.	包含公車與計程車停靠區、候車室和廣場。需要一塊臨街的 {0} 場地。
+UI.Title	Station Maker
+UI.GuideKey	使用指南
+UI.GuideBack	上一頁
+UI.GuideNext	下一頁
+UI.GuideStart	開始使用
+UI.GuideClose	關閉
+UI.GuideAgain	下次仍顯示
+UI.Guide1	沿著軌道建造車站
+UI.Guide1a	彎道和坡道也沒問題
+UI.Guide1aText	可以在彎曲或有坡度的軌道上建造真正可用的車站。列車會停靠，乘客會上下車。
+UI.Guide1b	首次使用前
+UI.Guide1bText	這是測試版。本模組會影響存檔。首次使用前，請將城市另存為其他名稱。
+UI.Guide1c	關於本指南
+UI.Guide1cText	隨時點選選單右上角的「使用指南」即可重新開啟本指南。若要變更開啟選單的按鍵，請點選旁邊的「快速鍵」。
+UI.Guide1d	7 種車站
+UI.Guide1dText	地面、高架、道路上方、坡地、下沉式、交叉、盡頭式。詳見下一頁。
+UI.Guide1e	也能一次鋪設多條軌道
+UI.Guide1eText	在「鋪設軌道」頁面中，可以並排鋪設多條軌道、將它們合併為一條，或建造橫渡線。
+UI.GuideTabWelcome	歡迎
+UI.GuideTabKinds	車站類型
+UI.GuideTabTracks	鋪設軌道
+UI.GuideTabLimits	軌道條件
+UI.GuideTabSteps	建造車站
+UI.GuideTabColors	顏色說明
+UI.GuideTabExtras	附加設施
+UI.GuideTabAfter	建成之後
+UI.GuideKinds	可建造 7 種車站
+UI.GuideKinds_ground	適用於與地面齊平的軌道。站房可建在軌道上方或旁邊，也可以只設驗票閘門。
+UI.GuideKinds_elevated	適用於高出地面 5～20 m 的軌道。站房位於軌道下方。
+UI.GuideKinds_road	適用於架設在道路上方、與道路同向延伸的軌道。站房橫跨道路。
+UI.GuideKinds_slope	適用於一端在地面、另一端架高的坡地路段。
+UI.GuideKinds_cut	適用於低於地面 4～11 m 的露天軌道。
+UI.GuideKinds_cross	適用於兩條軌道立體交叉的地方。下層軌道與地面齊平，上層軌道比它高約 10 m。
+UI.GuideKinds_head	適用於軌道的盡頭。請將車站終點設在軌道末端。
+UI.GuideKindsNote	類型會自動判定
+UI.GuideKindsNoteText	根據軌道高度和地形判定。部分車站設計不支援所有類型。
+UI.GuideTracks	鋪設軌道
+UI.GuideTracksa	使用「鋪設軌道」頁面
+UI.GuideTracksaText	選擇單線或雙線進行鋪設。選擇「合併為一條」後，可將並排的 2～6 條軌道作為一條來鋪設。高度可在畫面左側的面板中調整。
+UI.GuideTracksb	若要在軌道之間設置月臺
+UI.GuideTracksbText	請將軌道間距設為 9.6 m 以上（高架為 9.9 m 以上），最大 19.3 m。可按 0.1 m 微調。
+UI.GuideTracksc	軌道間距較小時
+UI.GuideTrackscText	月臺會設在軌道外側。請保持「外側也設月臺」開啟。
+UI.GuideTrackse	若要讓列車轉到相鄰軌道
+UI.GuideTrackseText	選擇「建造橫渡線」，然後在軌道上點擊起點和終點。需要有 2 條以上同方向的軌道，或雙向通行的軌道。
+UI.GuideTracksd	也可使用已有的軌道
+UI.GuideTracksdText	用遊戲內建軌道工具鋪設的軌道，以及用 Road Builder 製作的四線軌道也能使用。一座車站最多可包含 16 條軌道，總寬不超過 140 m。
+UI.GuideLimits	哪些軌道可以建站
+UI.GuideLimitsa	長度：80～480 m
+UI.GuideLimitsaText	指起點與終點之間的長度。可容納的車廂數顯示在「車站最大長度」下方。
+UI.GuideLimitsb	彎道：半徑 150 m 以上
+UI.GuideLimitsbText	站房建在軌道上方時，該處的彎道半徑須在 300 m 以上。車站寬度超過 80 m 時，建議站內所有彎道的半徑都在 180 m 以上。
+UI.GuideLimitsc	坡度：最大 3%
+UI.GuideLimitscText	站房所在位置的坡度不能超過 1.5%。
+UI.GuideLimitsd	高度：左圖中的藍色範圍
+UI.GuideLimitsdText	高架車站的軌道比地面高 5～20 m，下沉式車站的軌道比地面低 4～11 m。地面車站的軌道與地面的高差不能超過 1.5 m。
+UI.GuideLimitse	不符合條件時
+UI.GuideLimitseText	會變成紅色並顯示原因。請調整起點和終點的位置，或整平地面。
+UI.GuideExtras	車站的附加設施
+UI.GuideExtrasa	月臺與柱子
+UI.GuideExtrasaText	跨線天橋、電扶梯、大型拱頂、月臺門。也可以在單線軌道兩側都設月臺。高架車站還可選擇支柱的間距、形狀和粗細。
+UI.GuideExtrasb	站前
+UI.GuideExtrasbText	可從公車與計程車停靠區、5 種廣場、自行車停車場和商業大樓中選擇一項。
+UI.GuideExtrasc	商店
+UI.GuideExtrascText	高架橋下的商店，或車站上方 5～20 層的大樓。會有公司進駐營業。
+UI.GuideExtrasd	第 2 處出入口
+UI.GuideExtrasdText	選好站房位置後，再次點擊軌道，即可增設站房或驗票閘門。
+UI.GuideExtrase	標示牌
+UI.GuideExtraseText	在選單右上角的「標示牌設定」中，可以選擇標示牌語言和站名的顯示方式。
+UI.Guide2	如何建造車站
+UI.Guide2a	選擇車站設計和樣式
+UI.Guide2aText	位於下方選單的左側。即使之後更改，已選的軌道也會保留。
+UI.Guide2b	在軌道上點擊起點和終點
+UI.Guide2bText	請使用已鋪設的地面或高架軌道。右鍵返回上一步；尚未選擇任何內容時，右鍵會關閉選單。目前還不能在隧道中的軌道上建站。
+UI.Guide2c	選擇此車站的設定
+UI.Guide2cText	只會列出該車站可用的設定。繼續點擊軌道，可以選擇站房的位置。
+UI.Guide2d	按下紅色的「生成」按鈕
+UI.Guide2dText	按鈕為灰色時還不能建造。原因顯示在「概覽與生成」中。
+UI.Guide3	預覽顏色的含義
+UI.Guide3a	站房
+UI.Guide3aText	車站建築會建在黃色區域。
+UI.Guide3b	出入口
+UI.Guide3bText	乘客進出車站的地方。附近需要有道路或人行道。
+UI.Guide3c	月臺、樓梯等
+UI.Guide3cText	沿著軌道，從起點延伸到終點。
+UI.Guide3d	可選位置
+UI.Guide3dText	點擊即可將站房或出入口設在那裡。
+UI.Guide3e	無法建造的位置
+UI.Guide3eText	原因會顯示在游標旁和選單中。
+UI.Guide4	車站建成之後
+UI.Guide4a	設為路線停靠站
+UI.Guide4aText	在「設定路線」頁面中，像遊戲內建的車站一樣將它選為停靠站。
+UI.Guide4b	連接道路或人行道
+UI.Guide4bText	如果出入口出現未連接人行道的圖示，請在附近興建道路或人行道。
+UI.Guide4c	後續增建或重建
+UI.Guide4cText	點選車站，可以增設公車與計程車停靠區或地鐵出入口。高架月臺下的支柱可以用拆除工具逐根移除。若要變更其他設定，需先拆除車站再重建。
+UI.Guide4d	移除本模組之前
+UI.Guide4dText	請先拆除所有用 Station Maker 建造的車站，以及所有用「合併為一條」鋪設的軌道。
+UI.Hint	在已鋪設的軌道上點擊車站的起點和終點。
+UI.Kind	車站設計與樣式
+UI.SignsTitle	標示牌設定（所有車站）
+UI.Set	此車站的設定
+UI.Set_ground	地面車站設定
+UI.Set_elevated	高架車站設定
+UI.Set_road	道路上方車站設定
+UI.Set_slope	坡地車站設定
+UI.Set_cut	下沉式車站設定
+UI.Set_cross	交叉車站設定
+UI.Set_head	盡頭式車站設定
+UI.SetNothing	此設計的車站會按原樣建造，沒有可用的設定。
+UI.SetNone	選擇軌道上的起點，再沿著軌道將游標移向終點。車站達到足夠長度後，此處就會顯示該車站可用的設定。
+UI.Form_ground	地面
+UI.Form_elevated	高架
+UI.Form_road	道路上方
+UI.Form_slope	坡地
+UI.Form_cut	下沉式
+UI.Form_cross	交叉
+UI.Form_head	盡頭式
+UI.Page_Hall	站房
+UI.Page_Platforms	月臺
+UI.Page_Posts	柱子
+UI.Page_Extras	建築與裝飾
+UI.Page_Beside	站前
+UI.LookBy	作者：
+UI.PluginsBad	外掛錯誤：
+UI.Neighbours	將相鄰軌道納入車站
+UI.Cross	將交叉軌道納入車站
+UI.NeighboursNote	軌道間距為 9.6～19.3 m（高架軌道為 9.9～19.3 m）時，會設置島式月臺。
+UI.Outside	外側也設月臺
+UI.SingleSide	單線的月臺
+UI.SingleSide0	一側
+UI.SingleSide1	另一側
+UI.SingleSide2	兩側
+UI.SingleSideNote0	只在軌道的一側設置。點擊軌道的左側或右側也可以選擇。
+UI.SingleSideNote1	月臺只設在軌道的一側，位置與選擇「一側」時相反。
+UI.SingleSideNote2	兩側都設置，兩個方向的列車可以使用不同的月臺。
+UI.OutsideNote	為沒有島式月臺的最外側軌道設置側式月臺。
+UI.Inside	樓梯設在站房內
+UI.InsideNoteOn	通往月臺的樓梯在站房內折返上行。
+UI.InsideNoteOff	通往月臺的樓梯較長，從站房向外筆直延伸。也可以加裝電扶梯。
+UI.Report	回報問題
+UI.Idea	送出建議
+UI.Hall	站房長度
+UI.Hall0	15 m
+UI.Entry	地面站房
+UI.Entry0	軌道上方
+UI.Entry1	軌道旁
+UI.Entry2	僅驗票閘門
+UI.EntryNote0	橫跨軌道的站房。可由樓梯下到每座月臺。
+UI.EntryNote1	建在軌道旁的站房。通過驗票閘門即可直接進入近側月臺，前往其他月臺需走跨線天橋。
+UI.EntryNote2	不建站房，只在月臺後方設驗票閘門的小站。前往其他月臺需走跨線天橋。
+UI.EntrySlope	車站建在斜坡上時，此設定適用於與地面齊平的一側。
+UI.Hall1	30 m
+UI.Hall2	45 m
+UI.Hall3	75 m
+UI.Hall4	120 m
+UI.HallNote0	標準長度的站房。較短的車站也能使用。
+UI.HallNote1	長度為標準的 2 倍。月臺也需要更長。
+UI.HallNote2	站內的販賣部和長椅更多。適合較長的車站。
+UI.HallNote3	大型站房，適合站內軌道較長且近乎筆直的車站。高架車站會設 3 處通往月臺的樓梯。
+UI.HallNote4	最長的站房，適合站內軌道特別長且近乎筆直的車站。高架車站會設 3 處通往月臺的樓梯。若站房位於軌道上方，從驗票閘門到樓梯需要走一小段路。
+UI.Tower	車站上方大樓
+UI.TowerNote0	不建大樓。選擇樓層數後，車站將位於新建的大樓內。
+UI.TowerNote5	在車站上方建造一棟 5 層的商業大樓。大樓獨立於車站，會有服飾店進駐。
+UI.TowerNote10	在車站上方建造一棟 10 層的商業大樓。大樓獨立於車站，會有電器行進駐。
+UI.TowerNote15	在車站上方建造一棟 15 層的商業大樓。大樓獨立於車站，會有餐廳進駐。
+UI.TowerNote20	在車站上方建造一棟 20 層的商業大樓。大樓獨立於車站，會有餐廳進駐。
+UI.Tower0	無
+UI.Mall	用大樓代替廣場（樓層數）
+UI.MallNote0	站前不放置任何設施。可以選擇上方的圖片或大樓樓層數。
+UI.MallNote25	公車和計程車都能在此停靠載客。須設有計程車車庫才能提供計程車服務。
+UI.MallNote1	帶花壇的廣場（裝飾）。
+UI.MallNote21	鋪有石板、種有行道樹的廣場（裝飾）。
+UI.MallNote22	設有景觀水池的廣場（裝飾）。
+UI.MallNote23	帶大型頂棚的廣場（裝飾）。
+UI.MallNote24	木地板廣場（裝飾）。
+UI.MallNote2	自行車停車場（裝飾）。
+UI.MallNote3	這是一棟獨立於車站的 3 層商業大樓，會有食品店進駐。
+UI.MallNote6	這是一棟獨立於車站的 6 層商業大樓，會有服飾店進駐。
+UI.MallNote10	這是一棟獨立於車站的 10 層商業大樓，會有電器行進駐。
+UI.MallNote15	這是一棟獨立於車站的 15 層商業大樓，會有餐廳進駐。
+UI.MallAgain	再次點擊可恢復為「無」。
+UI.Square1	花壇
+UI.Square21	石板與行道樹
+UI.Square22	景觀水池
+UI.Square23	帶頂棚
+UI.Square24	木地板
+UI.Square2	自行車
+UI.Square25	公車與計程車
+UI.Links	與附近車站相連
+UI.LinksNote	開啟後，會用帶頂棚的通道連接 120 m 以內的車站，乘客無需出站繞行即可轉乘。
+UI.Facing	出入口朝向
+UI.Facing0	軌道旁
+UI.Facing1	交叉道路
+UI.FacingNote0	設在軌道旁。點擊選擇站房位置時，游標所在的一側會成為正面。
+UI.FacingNote1	設在站房端部，朝向從車站下方橫穿的道路。站房會移到緊靠道路的位置。
+UI.SideDoors	側面出入口
+UI.SideDoors0	無
+UI.SideDoors1	一側
+UI.SideDoors2	兩側
+UI.SideDoorsNote0	出入口只設在交叉道路一側。
+UI.SideDoorsNote1	在站房側面增設 1 處設有驗票閘門的出入口。點選道路近側的白線時，出入口會設在游標所在的一側。
+UI.SideDoorsNote2	在站房的兩個側面也增設帶驗票閘門的出入口。
+UI.OverRoad	在道路上方建造站房
+UI.OverRoadNote	適用於軌道有一半以上沿著下方道路延伸的情況（高度約 12 m 以上）。
+UI.GreatRoof	大型拱頂
+UI.GreatRoofNote	用一個拱形屋頂覆蓋所有軌道和月臺（最大寬度 70 m）。
+UI.Shops	高架下的商店
+UI.ShopsNote	在高架車站的軌道下方建造一排設有拱門的商店（低密度商業）。有道路經過的地方會留空。
+UI.Posts	柱間距
+UI.Posts0	10 m
+UI.Posts1	15 m
+UI.Posts2	20 m
+UI.Posts3	無
+UI.PostsNote0	在月臺下方約每 10 m 設一根柱子（標準）。建成後可以逐根拆除。
+UI.PostsNote1	在月臺下方約每 15 m 設一根柱子。建成後可以逐根拆除。
+UI.PostsNote2	在月臺下方約每 20 m 設一根柱子。建成後可以逐根拆除。
+UI.PostsNote3	月臺下方不設柱子，只保留支撐軌道的柱子（遊戲內建）。
+UI.PostShape	柱子形狀
+UI.PostShape0	方形
+UI.PostShape1	圓形
+UI.PostShapeNote0	稜角分明的方柱（標準）。
+UI.PostShapeNote1	圓柱。只有頂端是承托月臺的方形柱頭。
+UI.PostSize	柱子粗細
+UI.PostSize0	細
+UI.PostSize1	標準
+UI.PostSize2	稍粗
+UI.PostSize3	粗
+UI.PostSizeNote0	外觀簡潔的細柱（約 0.4 m）。
+UI.PostSizeNote1	標準粗細的柱子（約 0.6 m）。
+UI.PostSizeNote2	比標準稍粗的柱子（約 0.9 m）。
+UI.PostSizeNote3	與遊戲內建高架軌道的柱子一樣粗（約 2.3 m）。
+UI.FootBridge	跨線天橋
+UI.FootBridgeNote	可從站房或驗票閘門跨越軌道，前往其他月臺。
+UI.Doors	月臺門
+UI.DoorsNote	齊胸高的帶門護欄。僅作裝飾，門不會開啟。
+UI.Turning	折返用橫渡線
+UI.TurningNoteOn	在車站兩端建造橫渡線，供列車轉入對向軌道。若要設定在本站折返的路線，必須開啟此選項。
+UI.TurningNoteOff	不建造橫渡線，因此無法設定在本站折返的路線。適合列車無需折返的中途站。
+UI.Escalators	電扶梯
+UI.EscalatorsNote	通往月臺的每處樓梯有一半會改為電扶梯。樓梯設在站房內時，如果站房夠長，還會有從 1 樓直達月臺的電扶梯。
+UI.PlanExtras	裝飾
+UI.Page0	建造車站
+UI.Page1	鋪設軌道
+UI.Page2	設定路線
+UI.Ways	軌道類型
+UI.WaysNote	在右側更改數量和間距後，圖示也會隨之變化。
+UI.Rail0	鐵路
+UI.Rail1	地鐵
+UI.Unit0	單線
+UI.Unit1	單線
+UI.Unit2	雙線
+UI.Unit0Way	（雙向）
+UI.Unit1Way	（單向）
+UI.Unit2Twice	四線
+UI.WayMany	{0}×{1}
+UI.WayIsland	{0}＋月臺＋{0}
+UI.WayIslands	{0}×{1}＋月臺×{2}
+UI.OtherTracks	其他軌道
+UI.Abreast	並排方式
+UI.Count	並排數量
+UI.Doubles	並排鋪設 {0} 組雙線（共 {1} 條軌道）。
+UI.Gap	軌道間距
+UI.GapOne	數量設為 2 以上時，可以指定間距並同時鋪設。
+UI.GapSingle	即使只有 1 條軌道，也能建造僅設一座側式月臺的車站。
+UI.GapNarrow	若要在中間設置島式月臺，軌道間距需在 9.6 m 以上。以目前間距，車站只會有外側月臺（有 3 條以上軌道時，內側軌道為通過線）。
+UI.GapIsland	中間可以設置島式月臺。
+UI.GapViaduct	地面車站可以在中間設置島式月臺。若要建高架車站，請將軌道間距設為 9.9 m 以上。
+UI.GapTotal	全部並排後寬度為 {0} m，無法合為一座車站（最大 140 m）。請減少數量或縮小間距。
+UI.GapWide	間距過大，無法合為一座車站（最大 19.3 m）。
+UI.HowApart	獨立軌道
+UI.HowOne	合併為一條
+UI.HowCross	建造橫渡線
+UI.CrossTitle	橫渡線
+UI.CrossNote	在已鋪設的軌道上建造橫渡線，讓列車可以轉到相鄰軌道。
+UI.CrossStep0	在軌道上點擊橫渡線的起點。
+UI.CrossStep1	在同一條軌道上點擊終點。越長，曲線越平緩。
+UI.CrossStep2	選擇形狀和要連接的軌道，然後按下「建造橫渡線」。
+UI.CrossStep3	點擊已建成的橫渡線，可以更改或刪除。
+UI.CrossEnd	終點
+UI.CrossStart	起點
+UI.CrossPairs	要連接的軌道
+UI.CrossPairsNote	從起點朝終點看，軌道由左至右依序編號。
+UI.CrossNoPairs	沒有可連接的軌道
+UI.CrossShape	形狀
+UI.CrossShape3	交叉橫渡線
+UI.CrossShape1	向右
+UI.CrossShape2	向左
+UI.CrossLength	長度
+UI.CrossLeast	至少需要 {0} m
+UI.CrossStage0	請選擇起點
+UI.CrossStage1	請選擇終點
+UI.CrossStage2	可以建造
+UI.CrossStage3	此處無法建造
+UI.CrossStage4	正在建造……
+UI.CrossStage5	已選取的橫渡線
+UI.CrossMake	建造橫渡線
+UI.CrossRemove	刪除此橫渡線
+UI.CrossLive	更改會立即生效。
+UI.CrossCount	全市橫渡線：{0} 處
+UI.OneTitle	軌道排列
+UI.OneWays	行駛方向
+UI.OneWay0	左右分向
+UI.OneWay1	交替
+UI.OneWay2	雙向
+UI.OneWay3	單向
+UI.OneTurn	點擊圖中的箭頭也能改變方向。
+UI.OneKept	已儲存的排列
+UI.OneSave	儲存此軌道排列
+UI.OneSaved	此排列已儲存
+UI.OneFullList	最多可儲存 30 個
+UI.OneLaid	用過的軌道排列
+UI.OneRemoveHint	拖曳可調整順序，按右鍵可刪除。
+UI.OneRestore	恢復預設排列
+UI.OneRemove	要從清單中刪除此排列嗎？
+UI.OneRemoveNote	已鋪設的軌道會保留。
+UI.OneRemoveYes	刪除
+UI.OneRemoveNo	取消
+UI.Joint	銜接段長度
+UI.JointNote	指不同排列的軌道相接之處。越長，彎曲越平緩。
+UI.Joint0	遊戲預設
+UI.Joint1	較短
+UI.Joint2	標準
+UI.Joint3	較長
+UI.OneSet0	4 線
+UI.OneSet1	4 線＋中央月臺
+UI.OneSet2	4 線＋2 座月臺
+UI.OneSet3	3 線
+UI.OneSet4	2 線＋月臺
+UI.OneSet5	6 線
+UI.OneCount	軌道數量
+UI.OneGapAll	全部間距
+UI.OneGapOf	左起第 {0} 個
+UI.OneGaps	軌道間距
+UI.OneAll	全部
+UI.OneMixed	不一致
+UI.OneRoom	灰色區域可以設置島式月臺。
+UI.OneRoomLow	建造地面車站時，可以在灰色區域設置島式月臺。若要建高架車站，請將間距設為 9.9 m 以上。
+UI.OneFull	間距總和不得超過 60 m。
+UI.OneHigh	鋪設高架軌道時，建議間距總和不超過 40 m。否則，軌道會從橋墩兩側向外伸出很遠。
+UI.OneWait	正在準備軌道……
+UI.OneFailed	無法依此排列鋪設軌道。請透過「回報問題」告訴我們。
+UI.OneNoRoom	若要在中間設置島式月臺，請將間距設為 9.6 m 以上（高架為 9.9 m 以上）。
+UI.TrackNote	高度、彎曲方式和吸附可在左側面板中更改。
+UI.ToStations	建造車站
+UI.NewLine	新增路線
+UI.AllLines	全市火車與地鐵路線
+UI.LinesNote	點擊路線，可以設定顏色、名稱、車輛數等。
+UI.NoLines	還沒有火車路線。
+UI.Overview	交通總覽
+UI.Stop	# 站
+UI.Stops	# 站
+UI.Vehicle	# 列車
+UI.Vehicles	# 列車
+UI.Locked	未解鎖
+UI.Options	車站設定
+UI.Choose	軌道
+UI.Step1	點擊起點
+UI.Step2	點擊終點
+UI.StepHall	站房位置與朝向（可選）
+UI.StepHead	盡頭式車站的站房
+UI.HeadEnd	軌道盡頭
+UI.HeadOver	軌道上方
+UI.StepMore	第 2 處（可選）
+UI.Further0	驗票閘門
+UI.Further1	地面站房
+UI.Further2	軌道上方
+UI.Again	右鍵：返回上一步
+UI.Shut	右鍵：關閉
+UI.Build	生成
+UI.Plan	概覽與生成
+UI.PlanNone	在軌道上選擇起點和終點後，此處會顯示車站概覽。
+UI.PlanKind	類型
+UI.PlanLength	長度
+UI.PlanCurve	彎道 / 坡度
+UI.PlanPlatforms	月臺
+UI.PlanTrains	可容納列車
+UI.PlanCross	交叉軌道
+UI.PlanHall	站房位置
+UI.PlanExits	出入口
+UI.Stage0	尚未選擇起點
+UI.Stage1	尚未選擇終點
+UI.Stage2	可以生成
+UI.Stage3	此處無法建造
+UI.Stage4	正在建造……
+UI.Keys	快速鍵：{0}
+UI.KeysNone	無
+UI.Fold	收起
+UI.Unfold	展開
+UI.Longest	車站最大長度
+UI.LongestNote	即使終點選得更遠，車站長度也不會超過設定值。
+UI.Language	標示牌語言
+UI.LanguageNote	所有用本工具建造的車站，標示牌都會改用所選語言。
+UI.Names	在標示牌上顯示站名
+UI.Signs	標示牌設定
+UI.NamesNote	選取車站並為其命名後，站名會顯示在標示牌上。
+UI.On	開
+UI.Off	關
+Shops under the Tracks	高架下的商店
+Shops under the tracks of a station.	位於車站軌道下方的商店。
+Station Column	月臺支柱
+A column under an elevated platform. Each column can be removed on its own.	支撐高架月臺的柱子。可以逐根拆除。
+Store Building	車站商店
+A commercial building made with the station.	與車站一同建造的商業大樓。
+Building above the Station	車站上方大樓
+A commercial building over the station.	建在車站上方的商業大樓。
+Train Station	火車站
+A station made along a track.	沿著軌道建造的車站。
+ticket gates	驗票閘門
+a hall beside the tracks	地面站房
+a hall	站房
+Hall beside the tracks and a footbridge, 	地面站房與跨線天橋，
+Ticket gates and a footbridge, 	驗票閘門與跨線天橋，
+Hall beside the tracks, 	地面站房，
+Ticket gates only, 	僅驗票閘門，
+Ticket gates, 	驗票閘門，
+; 	；
+, footbridge	·跨線天橋
+both sides	兩側
+one side	一側
+Entrance {0}: 	第 {0} 處：
+the ground at the plaza site varies in height by {0:0.0} m (maximum allowed 1.2 m). Level the ground first	站前廣場的地面有 {0:0.0} m 的高差（最多允許 1.2 m）。請先平整地面
+the outdoor stairs won't fit. Move the entrance farther away from other halls and the end of the platforms, or turn on "Stairs inside the station hall"	戶外樓梯放不下。請將站房移到離其他站房和月臺兩端較遠的位置，或開啟「樓梯設在站房內」
+a road or building is in the way of the plaza in front of it (16 m × 8 m)	前方廣場（16 m × 8 m）的位置有道路或建築
+Ticket gates cannot be placed: 	無法設置驗票閘門：
+This hall cannot be built: 	無法建造此站房：
+Only ticket gates will be built because a hall cannot be built beside the tracks: 	無法建造地面站房，將只設驗票閘門：
+there is no platform on that side	那一側沒有月臺
+the track curves too sharply for a hall {0:0} m long (a radius of about {1:0} m is needed); place it where the curve is gentler	此處彎道過急，無法建造寬 {0:0} m 的站房（所需的曲線半徑約為 {1:0} m）。請選擇彎道較緩的位置
+it is on the inside of the curve, so the building's ends overlap the platform	位於彎道內側，建築兩端會與月臺重疊
+the ground there is {0:0.0} m higher than the platform floor	建築位置的地面比月臺面高 {0:0.0} m
+the ground there is {0:0.0} m higher than the plaza in front of it	建築位置的地面比前方廣場高 {0:0.0} m
+the ground there is {0:0.0} m lower than the plaza in front of it	建築位置的地面比前方廣場低 {0:0.0} m
+a road or track is in the way	有道路或軌道阻擋
+a road or track is too close (about {0:0.0} m is needed behind the platform)	離道路或軌道太近（月臺後方約需 {0:0.0} m）
+there is no room beside the road for the stairs and plaza	路旁沒有設置樓梯和廣場的空間
+The hall will be built over the road, with stairs and elevators up from 	站房將建在道路上方。通往站房的樓梯和電梯設在
+both sidewalks	兩側人行道
+the sidewalk on one side	一側人行道
+A hall over a road cannot have a "Building above the station"	站房位於道路上方時，無法加蓋「車站上方大樓」
+A hall over a road cannot have a store building or plaza in front of it	道路上方的站房無法附設站前大樓或廣場
+If the hall is over a road, you cannot add a second entrance with a hall or ticket gates (right-click to undo)	道路上方的站房還不能增設第 2 處站房或驗票閘門（可用右鍵取消）
+If the track were {0:0.0} m higher, the hall could be built over the road	軌道再高 {0:0.0} m，就可以在道路上方建造站房
+A hall over the road needs a sidewalk at least 3.3 m wide, or a flat, empty strip of land about 9 m wide beside the road (plus room for columns on the other side)	若要在道路上方建造站房，需要至少 3.3 m 寬的人行道，或路旁約 9 m 寬的平坦空地（道路另一側也要預留空間設置柱子）
+Note: on one side, the stairs do not fit on the sidewalk, so they go beside the road (no buildings can be placed there)	注意：有一側的人行道容不下樓梯，因此樓梯將建在路旁（該處無法再建造其他建築）
+Note: the stairs do not fit on the sidewalk, so they go beside the road (no buildings can be placed there)	注意：人行道容不下樓梯，因此樓梯將建在路旁（該處無法再建造其他建築）
+a station cannot be built on the lower track	下層軌道上無法建造車站
+the selected part of the upper track is not over the lower station	所選的上層軌道路段未經過下層車站上方
+the upper track is too low and hits the roof of the lower station; raise it by {0:0.0} m (height difference now {1:0.0} m)	上層軌道過低，會撞到下層車站的屋頂。請再抬高 {0:0.0} m（目前高差 {1:0.0} m）
+the upper and lower stations would run into each other where they cross	上下兩座車站的結構會在交叉處重疊
+the upper and lower platforms cannot be joined by stairs or a passage; make one of the stations longer or turn on "Add outer platforms" (they also cannot be joined if the tracks cross at too shallow an angle)	無法用樓梯或通道連接上下月臺。請加長其中一座車站，或開啟「外側也設月臺」（交叉角度太小時也無法連接）
+there is no place near the crossing for a hall with ticket gates	交叉處附近沒有空間興建設有驗票閘門的站房
+an internal error in the mod	模組內部錯誤
+Not included in the station	不納入車站
+ (height difference {0:0.0} m)	（高差 {0:0.0} m）
+it belongs to another station or building	與之交叉的軌道屬於其他車站或建築物
+the crossing track is of an unsupported type (it includes a road or tram tracks, or the tracks are less than 3.4 m apart)	不支援與之交叉的軌道類型（該路段還包含車道或路面電車軌道，或軌道間距小於 3.4 m）
+one track is only {0:0.0} m above the other (about 10 m is needed)	上下軌道的高差只有 {0:0.0} m（約需 10 m）
+A track crosses here (height difference {0:0.0} m). Keep the cursor still to check whether one station can serve both tracks	此處有軌道交叉（高差 {0:0.0} m）。讓游標停留片刻，即可檢查能否合為一座車站
+The height difference between this track and the crossing track is only {0:0.0} m (about 10 m is needed)	與交叉軌道的高差只有 {0:0.0} m（約需 10 m）
+The crossing track can't be included in the station: 	交叉軌道無法納入車站：
+it cannot be joined to the upper station	無法與上層車站連接
+, a transfer floor in between, with {0} set(s) of stairs down to the lower platforms	，中間設轉乘層，通往下層月臺的樓梯 {0} 處
+, {0} set(s) of stairs to the upper platforms	，通往上層月臺的樓梯 {0} 處
+One station that includes the crossing track (height difference {0:0.0} m; {1} lower platform(s){2})	將交叉軌道一併納入，合為一座車站（軌道高差 {0:0.0} m，下層月臺 {1} 座{2}）
+With a height difference of {0:0.0} m or more between the tracks, a transfer floor can also be built between the upper and lower platforms (now {1:0.0} m)	軌道高差達到 {0:0.0} m 以上時，還可以在上下月臺之間設置轉乘層（目前 {1:0.0} m）
+There is no room here for a transfer floor between the upper and lower platforms (the tracks cross at too shallow an angle, or the station is too short)	此處無法在上下月臺之間設置轉乘層（交叉角度太小，或車站太短）
+PlanKind\tElevated station	PlanKind\t高架車站（高
+PlanKind\tCrossing station, upper track	PlanKind\t交叉車站（上層軌道高
+Lower level: {0:0} m long, {1} platform(s), {2} track(s)	下層車站長 {0:0} m，{1} 座月臺、{2} 股道
+, {0} set(s) of ticket gates	、驗票閘門 {0} 處
+the lower track: 	下層軌道：
+the upper track: 	上層軌道：
+a station cannot be placed there	無法建造車站
+the lower track is not at ground level (crossing over an elevated track or a trench is not supported yet)	下層軌道不在地面上（目前還不支援下層為高架或下沉式軌道的交叉車站）
+the upper and lower platforms cannot be joined by stairs or a passage	無法用樓梯或通道連接上下月臺
+Ground along the track is {0:0.0} m higher than the track; level it or choose another place	沿線有一處地面比軌道高 {0:0.0} m。請平整地面或調整位置
+On a slope: the hall is on the side at ground level, and the platforms stand on columns where the ground falls away (up to {0:0.0} m)	坡地車站：站房設在與地面齊平的一側，地勢較低處的月臺由立柱支撐（最大落差 {0:0.0} m）
+On a slope: the hall is on the side at ground level; the ground falls away by up to {0:0.0} m	坡地車站：站房設在與地面齊平的一側（地面最大落差 {0:0.0} m）
+The ground falls away too steeply beside an entrance; choose another place	出入口旁的地面下降過急。請調整位置
+In a trench, the hall is built over the tracks	因為是下沉式車站，站房將建在軌道上方
+This hall cannot be built here: 	無法建造此站房：
+Your selection for "Ground station hall" is not available here, so the hall will be built over the tracks: 	無法依所選方案建站，將改在軌道上方建造站房：
+there are no platforms outside the outermost tracks (turn on "Add outer platforms" to add them)	最外側軌道的外面沒有月臺（開啟「外側也設月臺」後可以建造）
+the station is shorter than the hall (a hall {0:0} m long needs a station of at least {1:0} m; now {2:0} m)	車站長度小於站房寬度（站房寬 {0:0} m，車站長度至少應為 {1:0} m，目前為 {2:0} m）
+it is too close to the end of the platforms	離月臺端部太近
+there is no room behind the platforms	月臺後方沒有空間
+there is no place for the footbridge to the other platforms (the ground falls away too steeply, or it is too close to the end of the platforms)	沒有空間架設通往其他月臺的跨線天橋（地勢驟降，或離月臺端部太近）
+the footbridge to the other platforms needs at least {0:0} m of platform on one side of the hall or ticket gates	要架設通往其他月臺的跨線天橋，月臺須從站房或驗票閘門往一側延伸至少 {0:0} m
+some platforms cannot be reached; turn on "Footbridge" in the "Platforms" tab	會有無法到達的月臺。請在「月臺」分頁中開啟「跨線天橋」
+, and the platforms are joined by a footbridge	，各月臺之間由跨線天橋連接
+ (the platforms are not joined to each other)	（月臺之間互不相通）
+Ticket gates in the hall beside the tracks lead straight onto the platform	站房設在軌道一側，乘客從站房通過驗票閘門即可直接進入月臺
+; ticket gates on the opposite platform	；對側月臺設驗票閘門
+Ticket gates at the back of 	本站不設站房，驗票閘門設在
+the platforms on both sides	兩側月臺後方
+the platform on one side	一側月臺後方
+A store building or a building above the station needs a hall over the tracks	只有站房建在軌道上方時，才能加蓋「車站上方大樓」和「站前」建築
+The stations of this city could not be prepared before the city was loaded, so they are not shown now.\n\nPlease load the same city again without saving. The stations will be shown as before.	未能在載入這座城市前準備好車站，因此車站暫時無法顯示。\n\n請勿儲存，直接重新載入這座城市。車站就會恢復顯示。
+Some tracks of this city could not be prepared before the city was loaded, so they are not shown now.\n\nPlease load the same city again without saving. The tracks will be shown as before.	未能在載入這座城市前準備好部分軌道，因此這些軌道暫時無法顯示。\n\n請勿儲存，直接重新載入這座城市。這些軌道就會恢復顯示。
+Some tracks of this city could not be prepared, so they are not shown now.\n\nPlease do not save this city, and check that Station Maker is up to date. If it is and the problem remains, please use "Report a problem" in the menu.	這座城市的部分軌道未能建立，因此暫時無法顯示。\n\n請勿儲存這座城市，並確認 Station Maker 是否為最新版本。若使用最新版本仍有此問題，請透過選單中的「回報問題」告訴我們。
+Stations cannot be made in this session (see Logs/StationMaker.log)	本次遊戲執行期間無法建造車站（原因見 Logs/StationMaker.log）
+Building the station hall…	正在建造站房……
+Getting the tracks ready at the ends of the station…	正在整理車站兩端的軌道……
+Click a train track to set the station's start point / right-click to close the menu	在火車軌道上點選要設為車站起點的位置　/　按右鍵關閉選單
+Click to set the start of the station	點擊確定車站起點
+Choose the end point on the track	請在軌道上選擇終點
+One set of ticket gates on a lower platform can no longer be built: 	地面月臺上有 1 處驗票閘門已無法設置：
+There is one hall; ticket gates can be added in the white areas of the lower platforms	本站設有 1 處站房。可以在地面月臺的白色區域增設驗票閘門
+This kind of station cannot have further halls or ticket gates	這種類型的車站無法增設第 2 處站房或驗票閘門
+There can be at most {0} halls and sets of ticket gates in total	站房和驗票閘門合計最多 {0} 處
+Click to put {0} here as number {1} ({2})	點擊在此處設置第 {1} 處{0}（{2}）
+Click to add an entrance facing the crossing road ({0}{1})	點擊設置朝向此交叉道路的出入口（{0}{1}）
+, plus a side entrance on the cursor's side	，游標所在的一側也會增設出入口
+Click to choose where the hall goes and which way it faces ({0}{1})	點擊確定站房的位置和朝向（{0}{1}）
+, facing the cursor's side	，游標一側為正面
+The hall cannot be placed here	此處無法設置站房
+Click a white part of the track to add entrance {0} too (optional)	點擊軌道的白色部分，可以增設第 {0} 處出入口（可選）
+right-click to remove entrance {0}	右鍵取消第 {0} 處
+right-click to choose the hall's location again	右鍵重新選擇站房位置
+right-click to choose the end point again	右鍵重新選擇終點
+Choose the design in the menu and press "Build" / 	請在選單中選擇設計，然後按下「生成」　/　
+Click a white part of the upper track to choose where the hall with ticket gates goes (optional)	點擊上層軌道的白色部分，可以選擇帶驗票閘門的站房位置（可選）
+Click either side of a white part of the track to choose where the hall or ticket gates go and which way they face (optional)	點擊軌道白色部分的左側或右側，可以選擇站房或驗票閘門的位置和朝向（可選）
+Click a white line across the tracks to add an entrance facing the crossing road	點擊橫跨軌道的白線，可以設置朝向交叉道路的出入口
+Click a white area on a lower platform to add ticket gates (up to {0} locations, optional)	點擊地面月臺的白色位置，可以增設驗票閘門（最多 {0} 處，可選）
+Choose the design in the menu and press "Build" / right-click to choose the end point again	請在選單中選擇設計，然後按下「生成」　/　右鍵重新選擇終點
+Right-click to choose the end point again	右鍵重新選擇終點
+Click to set the end point / right-click to choose the start point again	點擊確定終點　/　右鍵重新選擇起點
+Internal error in the mod: the station layout could not be calculated here. Change the start point, end point, or settings	模組發生內部錯誤，無法計算此處的車站形狀。請更改起點、終點或設定
+Length {0:0} m (at least {1:0} m needed)	長度 {0:0} m（需要 {1:0} m 以上）
+This design needs at least {0} tracks (now {1})	此設計的車站需要 {0} 條以上的軌道（目前 {1} 條）
+a crossing station	交叉車站
+a station of this design	此設計的車站
+There are {0} tracks side by side here; {1} can have at most {2}, with at most {3:0} m between the outer tracks	這段路線上有 {0} 條並排的軌道。{1}最多可有 {2} 條，且最外側兩條軌道的間距不得超過 {3:0} m
+There is no room for a platform (the tracks are too close together or too far apart, or there are too many)	沒有設置月臺的空間（軌道間距過窄或過寬，或軌道數量過多）
+the tracks are in a trench	軌道位於下沉式路段
+Too close to the end of the platforms for a hall over the tracks; choose a place nearer the middle	離月臺端部太近，無法在軌道上方建造站房。請選擇更靠近中央的位置
+A hall this long needs a station of at least {0:0} m (now {1:0} m)	若要建造這麼長的站房，車站長度至少應為 {0:0} m（目前為 {1:0} m）
+ (longest)	（最大）
+Front	正面
+Facing the crossing road	交叉道路一側
+, plus one side	＋一個側面
+, plus both sides	＋兩個側面
+Both sides	兩側
+One side	一側
+Elevated station{0}, {1:0.0} m high	高架車站{0}（高 {1:0.0} m）
+ with one side at ground level	·一側與地面齊平
+In a trench, up to {0:0.0} m deep	下沉式車站（最深 {0:0.0} m）
+On a slope, hall on the ground-level side, up to {0:0.0} m high	坡地車站（站房設在與地面齊平的一側，最高處離地 {0:0.0} m）
+On the ground	地面車站
+ (railway and subway)	（鐵路和地鐵）
+{0} for {1} track(s)	{0} 座月臺、{1} 股道
+Beyond the track ends (terminus)	軌道盡頭
+, {0}-story building above{1}	＋上方大樓 {0} 層{1}
+, {0}	＋{0}
+Terminus: the hall is built beyond the track ends, so passengers board without stairs	盡頭式車站：站房建在軌道盡頭（無需上下樓梯即可乘車）
+A road or building is in the way at the place you chose, so the hall goes to the nearest free place ({0})	所選位置有道路或建築，站房將設在最近的空位（{0}）
+The hall goes where the track is close to the ground ({0})	站房將設在軌道接近地面的位置（{0}）
+The hall goes where curves and slopes are gentle ({0})	站房將設在彎道和坡度較緩的位置（{0}）
+Both railway and subway trains will stop here	火車和地鐵都會在此車站停靠
+A road or building is on one side of the track, so platforms go on one side only	軌道一側有道路或建築，因此只在另一側設置月臺
+Platforms will be built on both sides of the track. When you set a line's stops, you can choose a different platform for each direction	在軌道兩側設置月臺。設定路線停靠站時，可以為兩個方向選擇不同的月臺
+There is no room for a platform between the tracks, so the platforms go on the outside	軌道之間無法設置月臺，將設在外側
+Elevated, 	高架車站　
+In a trench, 	下沉式車站　
+On a slope, 	坡地車站　
+On the ground, 	地面車站　
+{0} platform(s) for {1} track(s)	{0} 座月臺、{1} 股道
+, plus {0} track(s) passing through	（另有 {0} 條通過線）
+toward the start point	靠近起點處
+toward the end point	靠近終點處
+near the middle	中央附近
+Note: {0}, a track that is not part of the station overlaps a platform (its trains would pass through it). 	注意：{0}有不屬於車站的軌道與月臺重疊（列車會穿過月臺）。
+Move the station or turn off "Add outer platforms"	請移動車站，或關閉「外側也設月臺」
+Move the station, or move that track away	請移動車站，或移開該軌道
+Reducing "Hall length" may let you build here	縮短「站房長度」後，或許可以建造
+Entrance: at the front, beyond the track ends (connect the plaza path to a sidewalk or road so passengers can reach the station)	出入口：軌道盡頭的站房正面（將廣場上的小徑接到人行道或道路，乘客就會前來）
+Connect the end of the path in front of the entrance to a sidewalk or road so passengers can reach the station	將出入口前的小徑末端接到人行道或道路，乘客就會前來
+Entrances at the end of the hall facing the crossing road, and on 	出入口：站房端部（朝向交叉道路），以及站房
+Entrance at the end of the hall, facing the crossing road	出入口：站房端部（朝向交叉道路）
+An entrance on one side only (other side: 	出入口：僅一側（另一側：
+)	）
+Entrances on both sides (a road is close on the other side, so the plaza there is only {0:0.0} m deep)	出入口：兩側（另一側離道路較近，廣場進深縮小為 {0:0.0} m）
+Entrances on both sides (connect the end of each path to a sidewalk or road so passengers can reach the station)	出入口：兩側（將小徑末端接到人行道或道路，乘客就會前來）
+The entrance cannot face the crossing road, so it goes beside the tracks	無法設置朝向交叉道路的出入口，將設在軌道旁
+: 	：
+Note: no road within 8 m of the station plaza; electricity and water come from roads, so build a road nearby later	注意：站前廣場周圍 8 m 內沒有道路。車站需要透過道路接通水電，建成後請將道路延伸至廣場附近
+Note: there is a large step between the ground and the entrance on the other side; level the ground after building	注意：另一側的出入口與地面高差較大。建成後請平整地面
+its height differs by {0} (at most {1:0.0} m)	高度相差 {0}（最多 {1:0.0} m）
+it does not run along the whole station, or its height or direction changes	沒有延伸到車站端部，或中途高度或方向有變化
+{0} can have at most {1} tracks, with at most {2:0} m between the outer tracks ({3:0} track(s) on this side left out)	{0}最多可有 {1} 條軌道，且最外側兩條軌道相距不能超過 {2:0} m（已排除此側的 {3:0} 條）
+a station	一座車站
+the gap widens to {0} {1} (at most {2:0.0} m in the middle, {3:0} m elsewhere)	{1}間距擴大到 {0}（中央最大 {2:0.0} m，其他位置最大 {3:0} m）
+the gap is only {0} {1} (at least {2:0.0} m needed in the middle, {3:0.0} m at the ends)	{1}間距只有 {0}（中央需要 {2:0.0} m 以上，端部需要 {3:0.0} m 以上）
+the gap changes too quickly {0}	{0}間距變化過急
+The adjacent track can't be included in the station: 	相鄰軌道無法納入車站：
+A road or track is in the way of the station plaza (16 m × 8 m); move the station or move the road away	站前廣場（16 m × 8 m）的位置有道路或軌道。請調整車站位置，或移開道路
+A building is in the way of the station plaza (16 m × 8 m); move the station	站前廣場（16 m × 8 m）的位置有建築。請調整車站位置
+a road or track is in the way of the station plaza (16 m × 8 m)	站前廣場（16 m × 8 m）的位置有道路或軌道
+a building is in the way of the station plaza (16 m × 8 m)	站前廣場（16 m × 8 m）的位置有建築
+The ground at the station plaza has a height difference of {0:0.0} m (2 m at most); level it or move the station	站前廣場的地面有 {0:0.0} m 的高差（最多 2 m）。請平整地面或調整位置
+The ground at the station plaza and the hall floor differ in height by {0:0.0} m; level the ground or move the station	站前廣場的地面與站房地板相差 {0:0.0} m。請平整地面或調整位置
+the ground height differs by {0:0.0} m; it can be added once the ground is level	與地面有 {0:0.0} m 的高差，平整地面後可以設置
+Too short (at least {0:0} m needed)	太短（需要 {0:0} m 以上）
+Too long (at most {0:0} m)	太長（最大 {0:0} m）
+Curve too tight (radius {0:0} m, at least {1:0} m needed{2})	彎道過急（半徑 {0:0} m，需要 {1:0} m 以上{2}）
+; wider stations need gentler curves	。車站越寬，所需的彎道半徑就越大
+Too steep ({0:0.0}%, at most {1:0.0}%)	坡度過大（{0:0.0}%，最大 {1:0.0}%）
+Curve too tight under the hall (radius {0:0} m, at least {1:0} m needed)	站房下方的彎道過急（半徑 {0:0} m，需要 {1:0} m 以上）
+Too steep under the hall ({0:0.0}%, at most {1:0.0}%)	站房下方的坡度過大（{0:0.0}%，最大 {1:0.0}%）
+In some places, the ground beside the track is {0:0.0} m higher than the track. A station cannot be both elevated and in a trench, so level the ground or choose another location	軌道旁有比軌道高 {0:0.0} m 的地面。一座車站不能同時跨越高架和下沉路段，請平整地面或調整位置
+The track is low in the middle, and there is no room for the hall where the track is high enough ({0:0.0} m or more). Level the ground there or extend the station toward the higher side	軌道中央過低，而高度足夠（{0:0.0} m 以上）的位置無法設置站房。請平整該處地面，或將車站向較高的一側延長
+Even at its highest, the track is only {0:0.0} m above the ground (an elevated station needs at least {1:0.0} m somewhere; a ground station must stay within {2:0.0} m everywhere)	軌道最高處也只高出地面 {0:0.0} m（高架車站的軌道至少須有一處離地 {1:0.0} m 以上，地面車站則須整段軌道與地面的高低差都不超過 {2:0.0} m）
+In the middle the track is only {0:0.0} m above the ground (at least {1:0.0} m for an elevated station; within {2:0.0} m everywhere for a ground station)	軌道中央只高出地面 {0:0.0} m（高架車站此處須離地至少 {1:0.0} m，地面車站整段軌道與地面的高低差不得超過 {2:0.0} m）
+The track is too high ({0:0.0} m above the ground in the middle, at most {1:0} m)	軌道過高（中央高出地面 {0:0.0} m，最多 {1:0} m）
+The ground where the hall stands in the middle varies in height by {0:0.0} m (at most {1:0.0} m); level it	車站中央預定興建站房的位置有 {0:0.0} m 的地面高低差（最多 {1:0.0} m）。請平整地面
+At an elevated station, tracks with a platform between them must be at least {0:0.0} m apart (now {1:0.0} m)	在高架車站的兩條軌道之間設置月臺時，軌道間距至少要有 {0:0.0} m（目前為 {1:0.0} m）
+The track is fairly low, so the ground floor of the hall is set {0:0.0} m below the ground to give enough headroom	軌道較低，站房一樓的地板將設在地面下方 {0:0.0} m 處，以確保室內淨高足夠
+Note: the ground floor will have a low ceiling (about {0:0.0} m); turn on "Stairs inside the station hall" to lower the floor for more headroom	注意：一樓的天花板較低（距地板約 {0:0.0} m）。開啟「樓梯設在站房內」後，可降低地板以增加室內淨高
+The hall goes where the track is high enough, {0:0} m from the middle toward the {1}	站房將設在軌道高度足夠的位置（中央往{1}方向 {0:0} m）
+Elevated station: the track is {0:0.0} m above the ground {1}	高架車站：軌道{1}高出地面 {0:0.0} m
+at the hall	在站房處
+in the middle	在中央
+Note: the ground beside the track is uneven (up to +{0:0.0} m / {1:0.0} m); level it after building for a better look	注意：軌道旁的地面不平整（最大 +{0:0.0} m / {1:0.0} m）。建成後平整一下會更美觀
+The halls are too close together to fit the stairs outside; move them apart or turn on "Stairs inside the station hall"	站房之間太近，戶外樓梯放不下。請拉開距離，或開啟「樓梯設在站房內」
+With the hall on the higher side, the stairs outside would reach past the end of the platforms; turn on "Stairs inside the station hall" or extend the station toward the higher side	站房移到較高的一側後，戶外樓梯會超出月臺端部。請開啟「樓梯設在站房內」，或將車站向較高的一側延長
+Stairs of this height need a station of at least {0:0} m	要設置這麼高的樓梯，車站長度至少需要 {0:0} m
+The slope of the track makes the ceiling too low at one end of the hall	由於軌道有坡度，站房一端的天花板會過低
+ is where a wall of the building above the station would be; move the station or set "Building above the station" to "None"	與大樓外牆的預定位置重疊。請移動車站，或將「車站上方大樓」設為「無」
+A road or track runs where the hall or the foot of its stairs would be; choose another place (roads under the platforms are fine)	站房或樓梯底部的位置有道路或軌道。請調整位置（道路從月臺下方經過沒有問題）
+, or reduce "Hall length"	，或縮短「站房長度」
+A building stands where the hall or its stairs would be; choose another place	站房或樓梯的位置有建築。請調整位置
+Tracks that belong to a building cannot be used	無法在建築附屬的軌道上建造
+This track is not supported because it is combined with a road or tram track or because the track spacing is less than 3.4 m	不支援此軌道（同一路段還設有車道或路面電車軌道，或軌道間距小於 3.4 m）
+There is a switch, railroad crossing or intersection inside the station	車站範圍內有轉轍器、平交道或路口
+The station hall could not be built (see Logs/StationMaker.log)	無法建造站房（詳情見 Logs/StationMaker.log）
+The station is ready. Connect the end of the path in front of it to a sidewalk or road so that passengers can use it	車站已建成。將站前的小徑末端接到人行道或道路，乘客即可使用車站
+The station hall is ready	站房已建成
+Note: the parts for bus stops and taxi stands could not be found in this game, so they cannot be placed	注意：遊戲中找不到公車站或計程車招呼站所需的元件，無法設置
+the road is only {0:0} m away	離道路只有 {0:0} m
+another hall or entrance is there	有其他站房或出入口
+on the inside of the curve it would overlap the station	位於彎道內側，會與車站重疊
+the ground height differs by {0:0.0} m	地面高度相差 {0:0.0} m
+Note: there is no road within 8 m of the front of the store building. Until there is one, its shops stay closed and it gets no electricity or water	注意：站前大樓正面 8 m 以內沒有車道。興建車道之前，商店不會營業，也沒有水電供應
+Note: there is no road in front of the bus and taxi entrance. Buses and taxis can enter once there is a road within 8 m of the front of the lot (the side of the green strip facing the road)	注意：公車和計程車的出入口前沒有車道。在場地正面（綠色長條靠道路的一側）8 m 以內鋪設車道後，車輛即可進出
+Note: the store building or plaza cannot be placed in front of the station ({0}). It needs a flat area {1} m wide and {2} m deep next to the station plaza. If you proceed, the station will be built without it	注意：無法設置站前大樓或廣場（{0}）。站前廣場旁需要寬 {1} m × 深 {2} m 的平坦場地。若直接建造，將不包含這些設施
+There is only one track. Choose a double track, or one laid with "One wide track"	只有 1 條軌道。請選擇雙線軌道，或用「合併為一條」鋪設的軌道
+Tracks that carry trains in opposite directions cannot be connected. You need at least two tracks that carry trains in the same direction or one track that allows travel in both directions	無法連接方向相反的軌道。需要有 2 條以上同方向的軌道，或雙向通行的軌道
+Choose the tracks to link	請選擇要連接的軌道
+Too long; {0:0} m at most	太長。請控制在 {0:0} m 以內
+The curve is too tight; choose a place where the track is straighter	彎道過急。請選擇更平緩的位置
+Too short; {0:0} m more needed	太短。還需要 {0:0} m
+The length was adjusted to stay clear of nodes and other crossovers.	已調整長度，以避開軌道接頭和其他橫渡線。
+This crossover connects two tracks that carry trains in the same direction, so it crosses the tracks between them that carry trains in the opposite direction.	連接的是同方向的軌道，因此會跨越中間的反方向軌道。
+Making the crossover…	正在建造橫渡線……
+Click to select this crossover (change or remove)	點擊選擇此橫渡線（更改或刪除）
+Change or remove it in the menu / right-click to deselect	可在選單中更改或刪除　/　右鍵取消選擇
+Click a track to set the start point for the crossover / right-click to close the menu	點擊要作為橫渡線起點的軌道　/　右鍵關閉選單
+Click to set the start	點擊確定起點
+Choose the end point on the track / right-click to choose the start point again	請在軌道上選擇終點　/　右鍵重新選擇起點
+Click to set the end point ({0:0} m) / right-click to choose the start point again	點擊確定終點（{0:0} m）　/　右鍵重新選擇起點
+Right-click to choose the start point again	右鍵重新選擇起點
+Choose the shape in the menu and press "Build crossover" / right-click to choose the end point again	請在選單中選擇形狀，然後按下「建造橫渡線」　/　右鍵重新選擇終點
+At least one pair stays linked; to remove the crossover, press "Remove this crossover"	至少要連接 1 組。若要移除，請按「刪除此橫渡線」
+Too short to link this pair; {0:0} m more needed	長度不足，無法連接這一組。還需要 {0:0} m
+Crossover removed; the tracks stay as they are	橫渡線已刪除，軌道仍保留
+There is a switch or railroad crossing between the start point and the end point, or the tracks are not connected	起點和終點之間有轉轍器或平交道，或軌道沒有相連
+This section has {0} nodes; choose a section with at most one	區間內有 {0} 處軌道接頭。請選擇最多包含 1 處接頭的區間
+This section already has a crossover; click it to change it	此區間已有橫渡線。若要修改，請點擊該橫渡線
+The track layout changes within this section; choose a section where it does not	這段軌道的排列方式中途發生了變化。請選擇軌道排列一致的區間
+Too short here; choose a place farther from nodes and other crossovers	此處可用的軌道長度不足，無法建造。請選擇遠離軌道接頭和其他橫渡線的位置
+This track is not supported	不支援此軌道
+Not possible in a tunnel	無法在隧道中的軌道上建造
+Not possible at station platforms; stay at least {0:0} m away from their ends	無法在車站月臺處建造。請與月臺端部保持 {0:0} m 以上的距離
+The curve is too tight; choose a place where the track is straighter, or a shorter section	彎道過急。請選擇更平緩的位置，或更短的區間
+The curve changes within this section; choose a place where the track is straight or keeps the same curve	這段軌道的曲率發生了變化。請選擇直線路段或曲率固定的彎道
+The slope changes within this section; choose a place where the slope stays the same	這段軌道的坡度發生了變化。請選擇坡度一致的區間
+It could not be built here: a new column cannot be placed under the track. Try a slightly different place	無法在此處建造：軌道下方無法設置新的柱子。請稍微移動位置
+The crossover could not be built; check whether the track has changed, and try again	無法建造橫渡線。請確認軌道是否有變化，然後再試一次
+The crossover could not be built (reason in Logs/StationMaker.log)	無法建造橫渡線（原因見 Logs/StationMaker.log）
+Crossover built ({0:0} m)	橫渡線已建成（{0:0} m）
+This hall stands beside the tracks, so the first place you choose must be where the tracks are close to the ground	此站房建在軌道旁。請選擇軌道接近地面的路段作為第一個位置
+The hall cannot be built beyond the track ends, so it will be built over the tracks: 	無法在軌道盡頭建造站房，將改在軌道上方建造：
+the tracks are too close together or too far apart at their ends	軌道末端的間距過小或過大
+the tracks are off the ground in places (only ground stations are supported)	部分路段的軌道未貼近地面（僅支援地面車站）
+the ground beyond the tracks is {0:0.0} m higher than the platforms	軌道末端前方的地面比月臺高 {0:0.0} m
+the ground beyond the tracks is {0:0.0} m lower than the tracks (up to {1:0.0} m allowed)	軌道末端前方的地面比軌道低 {0:0.0} m（最多 {1:0.0} m）
+the ground beyond the tracks varies in height by {0:0.0} m (up to {1:0.0} m allowed)	軌道末端前方的地面高低差為 {0:0.0} m（最多 {1:0.0} m）
+a track extends beyond the station. Line up the ends of all the tracks entering the station	有軌道延伸到了車站盡頭以外。請將所有進站軌道的末端對齊
+a road is within {0:0} m beyond the track ends (a space {1:0} m wide is needed)	從軌道盡頭往前 {0:0} m 以內有道路（需要寬 {1:0} m 的空間）
+a building is within {0:0} m beyond the track ends (a space {1:0} m wide is needed)	從軌道盡頭往前 {0:0} m 以內有建築（需要寬 {1:0} m 的空間）
+The entrance cannot face the side you chose, so it faces the other side: 	正面出入口無法設在所選的一側，將改設在另一側：
+Room for about {0} subway cars	大約可容納：地鐵列車 {0} 節
+Room for about {0} standard / {1} high-speed train cars	大約可容納：普通列車 {0} 節 / 高速列車 {1} 節
+{0} subway cars	地鐵 {0} 節
+{0} standard / {1} high-speed cars	普通 {0} 節 / 高速 {1} 節
+Note: the game's own subway train ({0} cars, {1:0} m) is longer than the platforms	注意：遊戲內建的地鐵列車（{0} 節，{1:0} m）會超出月臺
+Note: the game's own passenger train ({0} cars, {1:0} m) is longer than the platforms	注意：遊戲內建的客運列車（{0} 節，{1:0} m）會超出月臺
+Station sample: straight (clearer glass)	車站範例：直線（玻璃透明度較高）
+Station sample: curve 300 m (medium-tint glass)	車站範例：半徑 300 m 的彎道（玻璃透明度中等）
+Station sample: curve 300 m, 1.5% slope (darker glass)	車站範例：半徑 300 m 的彎道＋1.5% 坡度（玻璃透明度較低）
+Station sample: straight (old)	車站範例：直線（舊版）
+{0:0} to {1:0} m from the end	距終點 {0:0}～{1:0} m
+{0:0} to {1:0} m from the start	距起點 {0:0}～{1:0} m
+Dark red shows what needs to be fixed ({0}{1})	需要修正的路段以深紅色顯示（{0}{1}）
+, and {0} more	，另有 {0} 處
+The tracks on either side of a platform are only {0:0.0} m apart at their closest (at least {1:0.0} m needed). Make the station shorter, or move the tracks farther apart	月臺兩側軌道的間距，最窄處只有 {0:0.0} m（至少需要 {1:0.0} m）。請縮短車站長度，或加大軌道間距
+Could not work out the track layout here; try a slightly different place	無法辨識此處的軌道排列。請調整位置
+about {0:0} m from the end	距終點約 {0:0} m
+about {0:0} m from the start	距起點約 {0:0} m
+The track layout could not be read in the dark red area ({0}). Check that the track nodes line up both horizontally and vertically	無法辨識深紅色路段（{0}）的軌道排列。請檢查此處的軌道接頭是否有左右或上下錯位
+General	一般
+Keybinds	按鍵綁定
+Signs	標示牌
+Menu	選單
+Support	支援
+Language on signs	標示牌語言
+Changes the language on the signs of all stations made with Station Maker.	所有用 Station Maker 建造的車站，標示牌都會改用所選語言。
+Show station name on signs	在標示牌上顯示站名
+Select a station and give it a name, and the name will show on the signs.	選取車站並為其命名後，站名會顯示在標示牌上。
+Always show the guide	每次都顯示使用指南
+Shows the guide every time you open the menu. When this is off, you can still open it with "Guide" at the top right of the menu.	開啟後，每次開啟選單時都會顯示使用指南。關閉時，仍可透過選單右上角的「使用指南」開啟。
+Report a problem	回報問題
+Creates a zip file for your report on this computer, then opens the GitHub report page in your browser. Nothing is sent automatically.	在這台電腦上產生回報用的 zip 檔，並在瀏覽器中開啟 GitHub 的回報頁面。不會自動傳送任何內容。
+Suggest an idea	送出建議
+Opens the GitHub page for ideas in your browser.	在瀏覽器中開啟 GitHub 的建議頁面。
+Version	版本
+The version of this mod.	本模組的版本。
+Open or close the menu	開啟或關閉選單
+Opens or closes the Station Maker menu. You can also change this key by clicking the shortcut shown at the top right of the menu.	開啟或關閉 Station Maker 選單。點選選單右上角的「快速鍵」也可以變更此按鍵。
+Open "Build stations"	開啟「建造車站」
+Opens the menu on the "Build stations" tab. Press the key again to close the menu.	直接開啟選單中的「建造車站」分頁。再按一次可關閉選單。
+Open "Lay tracks"	開啟「鋪設軌道」
+Opens the menu on the "Lay tracks" tab. Press the key again to close the menu.	直接開啟選單中的「鋪設軌道」分頁。再按一次可關閉選單。
+Open "Set up lines"	開啟「設定路線」
+Opens the menu on the "Set up lines" tab. Press the key again to close the menu.	直接開啟選單中的「設定路線」分頁。再按一次可關閉選單。
+Build a crossover	建造橫渡線
+Opens the "Lay tracks" tab with the crossover tool selected. Press the key again to close the menu.	開啟「鋪設軌道」分頁並選取橫渡線工具。再按一次可關閉選單。
+Build the station	生成車站
+Same as the "Build" button in the menu. Works only when the start and end points are set and the station can be built. No key is assigned by default.	與選單中的「生成」按鈕相同。僅在選好起點和終點且可以建造車站時有效。預設未指派按鍵。
+Reset keybinds	重設按鍵綁定
+Restores all Station Maker keybinds to their defaults.	將 Station Maker 的所有按鍵綁定還原為預設值。
+. 	。
+Side of the road toward the start point: 	道路靠起點一側：
+Side of the road toward the end point: 	道路靠終點一側：
+there must be {0:0} m to the end of the platforms (now {1:0} m)	到月臺端部至少需要 {0:0} m（目前 {1:0} m）
+Icon at the top left	畫面左上角的圖示
+Shows the Station Maker icon at the top left of the screen. When this is off, you can still open the menu with the keyboard shortcut or the icon on the bottom bar.	在畫面左上角顯示 Station Maker 圖示。關閉後，仍可按快速鍵或點選底部工具列上的圖示開啟選單。
+Icon on the bottom bar	底部工具列的圖示
+Shows the Station Maker icon on the bar at the bottom of the screen. When this is off, you can still open the menu with the keyboard shortcut or the icon at the top left.	在畫面底部的工具列上顯示 Station Maker 圖示。關閉後，仍可按快速鍵或點選左上角的圖示開啟選單。
+Reset menu settings	重設選單設定
+Restores all station and track settings in the menu to their defaults. Existing stations and tracks, saved layouts, the options on this page, and keybinds are not changed.	將選單中的車站和軌道設定全部還原為預設值。既有的車站和軌道、已儲存的排列、本頁的選項以及按鍵綁定都不受影響。
+Restore all station and track settings in the menu to their defaults?	要將選單中的車站和軌道設定全部還原為預設值嗎？
+Detailed logging	詳細記錄
+Writes more details to the log for investigating problems. The game may run slightly slower while this is on, so normally leave it off. To report a problem, turn this on, make the problem happen again, and then click "Report a problem".	在記錄檔中寫入更多資訊，用於調查問題。開啟期間遊戲可能會稍微變慢，平時請保持關閉。回報問題時，請先開啟此項並重現問題，然後點選「回報問題」。
+To avoid a road or building, the hall goes to the nearest free place ({0})	為避開道路或建築，站房將設在最近的空位（{0}）

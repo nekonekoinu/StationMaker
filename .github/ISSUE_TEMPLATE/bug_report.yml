@@ -1,0 +1,57 @@
+name: Bug report / 不具合の報告
+description: Something does not work as expected. / 思ったとおりに動かない、エラーが出る、ゲームが落ちる。
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for reporting. The easiest way is the **"Report a problem"** button in the Station Maker menu: it makes a zip of the logs and the records of your stations, shows it in File Explorer, and opens this form with the versions filled in. Please attach that zip below.
+        Japanese or English is fine.
+
+        報告ありがとうございます。Station Maker のメニューの **「不具合を報告」** を押すと、ログと駅の記録をまとめた zip を作ってエクスプローラーで表示し、版を記入した状態でこのページを開きます。その zip を下に添付してください。
+        日本語で書いて大丈夫です。
+  - type: input
+    id: mod-version
+    attributes:
+      label: Mod version / MOD の版
+      description: Filled in by the button. Otherwise see Paradox Mods. / ボタンから開くと記入済みです。
+      placeholder: "0.81.2"
+    validations:
+      required: true
+  - type: input
+    id: game-version
+    attributes:
+      label: Game version / ゲームの版
+      placeholder: "1.7.0f1"
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened? / 何が起きましたか
+      description: What you did, what you saw, and what you expected instead. / 何をしたら、何が起きたか。本当はどうなるはずだったか。
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How to make it happen / 起こす手順
+      description: If you know the steps, list them. Include the station type (Ground, Elevated, Slope, etc.), the design and variant, and whether it happened while placing a new station or with one already built. / 手順が分かれば、順番に書いてください。駅の種類（地上、高架、斜面など）、デザインとパターン、配置中か建てた後かも教えてください。
+      placeholder: |
+        1.
+        2.
+        3.
+  - type: textarea
+    id: attachments
+    attributes:
+      label: Zip and screenshots / zip と画面写真
+      description: |
+        Drag the zip made by "Report a problem" here, and screenshots if you have them. Without the button: Logs/StationMaker.log in AppData/LocalLow/Colossal Order/Cities Skylines II.
+        「不具合を報告」で作った zip と、あれば画面写真をここにドラッグしてください。ボタンを使えないときは、AppData/LocalLow/Colossal Order/Cities Skylines II の中の Logs/StationMaker.log を添付してください。
+    validations:
+      required: true
+  - type: textarea
+    id: other-mods
+    attributes:
+      label: Other mods that may matter / 関係がありそうなほかの MOD
+      description: "Mods that change tracks, roads, buildings or demolition, for example. The zip already lists your code mods. / 線路、道路、建物、撤去を変える MOD など。コード MOD の一覧は zip にも入っています。"

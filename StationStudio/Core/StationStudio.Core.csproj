@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The station generator. No Unity or game references, so the same code runs in the preview tool and later in the mod. -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <Nullable>disable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <DebugType>none</DebugType>
+  </PropertyGroup>
+  <ItemGroup><EmbeddedResource Include="recipes\*.json" LogicalName="recipe.%(Filename)%(Extension)" /></ItemGroup>
+</Project>

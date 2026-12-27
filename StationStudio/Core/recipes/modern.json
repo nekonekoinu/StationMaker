@@ -1,0 +1,36 @@
+{
+  // What a station of this kind looks like. Where tracks, platforms and stairs are is not decided here but by the tracks
+  // the player laid, so a station keeps working when its recipe is missing or has changed.
+  "id": "modern",
+  "version": 1,
+  "title": { "ja": "木の天井・白い鉄骨", "en": "Timber and white steel", "zh-HANS": "木质天花板与白色钢架", "zh-HANT": "木質天花板與白色鋼架" },
+  // the picture beside its name is station-display-ui/look-<id>.png
+
+  // built in this order: names of parts the program knows
+  "parts": ["platform", "stairs", "canopy", "furniture", "street", "concourse"],
+
+  "canopy": { "share": 0.84, "bay": 8, "wires": 40 },
+
+  // Platforms with a wall at the back: a set of things every so many metres, "at" = distance from the middle of the station.
+  "side": {
+    "every": 48,
+    "items": [
+      { "item": "bench", "at": [28, 30.4, 44] },
+      { "item": "vending", "at": [33.3, 34.5] },
+      { "item": "bins", "at": [35.7] },
+      { "item": "posters", "at": [38.55] },
+      { "item": "sign", "at": [25.4, 41.4] },
+      { "item": "name", "at": [25.6] },
+      { "item": "clock", "at": [31.9] }
+    ]
+  },
+
+  // Platforms between two tracks: one thing between each two columns, over and over.
+  "island": ["sign", "bench", "name", "vending", "bench", "posters", "clock", "bench"],
+
+  // Strength of the lamps on the floors over the hall of an elevated station.
+  "upstairs": 0.95,
+
+  // Replaces materials: "what the program would use": "what to use".
+  "materials": {}
+}

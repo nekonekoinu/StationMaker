@@ -1,0 +1,23 @@
+{
+  // White and bright: the canopies cover nearly the whole platforms. Only a look; every kind of train stops at it.
+  "id": "express",
+  "base": "modern",
+  "version": 1,
+  "title": { "ja": "白い天井・長い屋根", "en": "White, long canopies", "zh-HANS": "白色天花板与长雨棚", "zh-HANT": "白色天花板與長雨棚" },
+  "canopy": { "share": 0.95, "bay": 8, "wires": 40 },
+  "side": {
+    "every": 48,
+    "items": [
+      { "item": "bench", "at": [28, 30.4, 40, 42.4] },
+      { "item": "vending", "at": [33.3, 34.5] },
+      { "item": "bins", "at": [35.7] },
+      { "item": "posters", "at": [38.55] },
+      { "item": "sign", "at": [25.4, 37.4, 49.4] },
+      { "item": "name", "at": [25.6, 45.6] },
+      { "item": "clock", "at": [31.9] }
+    ]
+  },
+  "island": ["sign", "bench", "name", "sign", "vending", "bench", "clock", "bench"],
+  "upstairs": 0.8,
+  "materials": { "Wood": "Panel", "SteelDark": "Alu", "Paver": "FloorTile" }
+}

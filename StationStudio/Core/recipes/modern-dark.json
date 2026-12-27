@@ -1,0 +1,8 @@
+{
+  "id": "modern-dark",
+  "base": "modern",
+  "version": 1,
+  "title": { "ja": "金属の天井・黒い鉄骨", "en": "Metal and dark steel", "zh-HANS": "金属天花板与黑色钢架", "zh-HANT": "金屬天花板與黑色鋼架" },
+  "upstairs": 0.55,
+  "materials": { "SteelWhite": "SteelDark", "Wood": "Alu", "RoofMetal": "RoofDark" }
+}

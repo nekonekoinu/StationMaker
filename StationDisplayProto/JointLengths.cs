@@ -1,0 +1,505 @@
+using System;
+using System.Collections.Generic;
+using System.Reflection;
+using Colossal.Mathematics;
+using Colossal.Serialization.Entities;
+using Game;
+using Game.Common;
+using Game.Net;
+using Game.Prefabs;
+using Game.Simulation;
+using Game.Tools;
+using StationStudio;
+using Unity.Collections;
+using Unity.Entities;
+using Unity.Mathematics;
+using Edge = Game.Net.Edge;
+using Node = Game.Net.Node;
+
+namespace StationDisplayProto
+{
+    /// <summary>
+    /// Joints of the tracks this mod lays as one net, where the tracks lie at other places before it than behind it: made long enough for trains to go over them on wide
+    /// curves; and crossovers (Switches.cs), as long as the player wants them. The game gives such a place about 20 m whatever its nets are like. Its shape is not in the save, the game works it out whenever something there changes;
+    /// this runs right after that and right before the rails are made, so that these, the wires and the ground follow. Also in the preview.
+    /// </summary>
+    public partial class JointShapeSystem : GameSystemBase
+    {
+        /// <summary>Metres to the side below which nothing is done.</summary>
+        private const float Least = 0.25f;
+        private const float Shortest = 20f, Longest = 200f;
+        /// <summary>Metres for a track that goes 1 m to the side; for more it grows with the square root, which keeps the curves as wide. 25: 105 m, 35: 205 m, 50: 415 m at the narrowest.</summary>
+        private static readonly float[] s_Metres = { 0f, 25f, 35f, 50f };
+
+        private sealed class Leg
+        {
+            public Entity Edge; public bool AtStart, /* part of what is there already, while this is a preview */ Fixed;
+            public Segment Near, NewNear, Far, NewFar;       // the halves of the net, both from the joint on
+            public bool Deep;                                // the far one is changed as well
+            public EdgeNodeGeometry Node, NewNode;
+            public bool Same(Leg o) => Edge == o.Edge && AtStart == o.AtStart && JointShape.Same(NewNear, o.NewNear) && JointShape.Same(NewFar, o.NewFar) && JointShape.Same(NewNode, o.NewNode);
+        }
+
+        private sealed class Joint { public Leg A, B; public float Length; public float2 Heights; public int Number; }
+
+        private struct Count { public int Since, Frames, Last; }
+
+        private readonly Dictionary<Entity, Joint> m_Made = new Dictionary<Entity, Joint>();
+        private readonly Dictionary<Entity, Joint> m_Before = new Dictionary<Entity, Joint>();      // the last shape of those that are there, to tell whether anything is new
+        private readonly HashSet<Entity> m_Look = new HashSet<Entity>();
+        private int m_Number;
+        private SwitchRecords m_Switches;
+        private RailLaneSystem m_Rails;
+        private JointGroundSystem m_Ground;
+        private JointGroundSystem Ground => m_Ground ??= World.GetOrCreateSystemManaged<JointGroundSystem>();
+        private EntityQuery m_Nodes, m_Edges, m_Gone;
+        private bool m_All = true, m_Failed;
+        private int m_Way = -1;
+
+        protected override void OnCreate()
+        {
+            base.OnCreate();
+            m_Rails = World.GetOrCreateSystemManaged<RailLaneSystem>();
+            m_Switches = World.GetOrCreateSystemManaged<SwitchRecords>();
+            m_Nodes = GetEntityQuery(ComponentType.ReadOnly<Node>(), ComponentType.ReadOnly<Updated>(), ComponentType.Exclude<Deleted>());
+            m_Edges = GetEntityQuery(ComponentType.ReadOnly<Edge>(), ComponentType.ReadOnly<Updated>(), ComponentType.Exclude<Deleted>());
+            m_Gone = GetEntityQuery(ComponentType.ReadOnly<Node>(), ComponentType.ReadOnly<Deleted>());
+        }
+
+        protected override void OnGameLoaded(Context context)
+        {
+            base.OnGameLoaded(context);
+            m_Made.Clear(); m_Before.Clear(); m_Often.Clear(); m_Left.Clear(); m_Settle.Clear();
+            m_All = true;
+        }
+
+        protected override void OnUpdate()
+        {
+            try { Look(); }
+            catch (Exception e) { if (!m_Failed) Mod.Log.Error(e, "Could not make the joints of tracks longer"); m_Failed = true; }
+        }
+
+        private void Look()
+        {
+            if (!m_Gone.IsEmptyIgnoreFilter && m_Before.Count + m_Made.Count + m_Left.Count + m_Switches.Count > 0)
+                using (NativeArray<Entity> gone = m_Gone.ToEntityArray(Allocator.Temp))
+                    foreach (Entity n in gone) { Undo(n); if (m_Before.Remove(n)) Ground.Ask(); m_Often.Remove(n); m_Left.Remove(n); m_Settle.Remove(n); m_Switches.Drop(n); }
+            if (m_Way != Settings.Joints)
+            {
+                if (m_Way >= 0) Undo(new List<Entity>(m_Made.Keys));
+                m_Way = Settings.Joints;
+                m_All = true;
+                m_Left.Clear(); m_Often.Clear();
+            }
+            if (m_Made.Count > 512) Sweep();
+            bool all = m_All;
+            m_All = false;
+            if (!all && m_Nodes.IsEmptyIgnoreFilter && m_Edges.IsEmptyIgnoreFilter) return;
+            m_Look.Clear();
+            using (NativeArray<Entity> nodes = m_Nodes.ToEntityArray(Allocator.Temp)) foreach (Entity n in nodes) m_Look.Add(n);
+            using (NativeArray<Entity> edges = m_Edges.ToEntityArray(Allocator.Temp))
+                foreach (Entity e in edges) { Edge ends = EntityManager.GetComponentData<Edge>(e); m_Look.Add(ends.m_Start); m_Look.Add(ends.m_End); }
+            if (all) { m_Rails.AddNodes(m_Look); foreach (Switch s in m_Switches.All) m_Look.Add(s.Node); }
+            // mostly none by now, see Undo
+            foreach (Entity n in Back(m_Look)) m_Look.Add(n);
+            int made = 0; float least = float.MaxValue, most = 0f;
+            // A preview goes on from the joints that are there: those first. And crossovers before the others, which make do with what is left.
+            for (int pass = 0; pass < 4; pass++)
+                foreach (Entity n in m_Look)
+                {
+                    if (EntityManager.HasComponent<Temp>(n) != pass > 1 || m_Switches.At(n) == null != (pass % 2 == 1)) continue;
+                    Joint j = Make(n, all);
+                    if (pass > 1) continue;
+                    if (j == null) { if (m_Before.Remove(n)) Ground.Ask(); continue; }
+                    made++; least = math.min(least, j.Length); most = math.max(most, j.Length);
+                }
+            if (all && made > 0) Mod.Log.Info($"Joints of tracks: {made}, crossovers with them, are made {(made == 1 ? $"{least:0} m" : $"{least:0} to {most:0} m")} long");
+        }
+
+        // ------------------------------------------------------------ making one
+
+        private Joint Make(Entity node, bool all)
+        {
+            if (!EntityManager.Exists(node) || EntityManager.HasComponent<Deleted>(node) || !EntityManager.HasComponent<NodeGeometry>(node) || !EntityManager.HasBuffer<ConnectedEdge>(node)) return null;
+            if (!Legs(node, out Leg a, out Leg b)) return null;
+            bool preview = EntityManager.HasComponent<Temp>(node);
+            if (a.Node.m_MiddleRadius > 0f || b.Node.m_MiddleRadius > 0f) return null;
+            Switch own = m_Switches.At(node);
+            float wantA, wantB;
+            if (own != null)
+            {
+                bool first = math.dot(Out(a), own.Way) < 0f;
+                wantA = first ? own.Before : own.After; wantB = first ? own.After : own.Before;
+            }
+            else
+            {
+                if (s_Metres[m_Way] <= 0f) return null;
+                float aside = Aside(a, b);
+                if (aside < Least) return null;
+                wantA = wantB = math.clamp(s_Metres[m_Way] * math.sqrt(aside), Shortest, Longest) * 0.5f;
+            }
+            if (!preview && !all && Restless(node, a, b)) return null;
+
+            JointShape.Side sideA = SideOf(a, own != null), sideB = SideOf(b, own != null);
+            EdgeNodeGeometry nodeA = a.Node, nodeB = b.Node;
+            JointShape.Result r = JointShape.Stretch(ref sideA, ref sideB, ref nodeA, ref nodeB, wantA, wantB, own == null, out float reached, out float2 heights);
+            if (r != JointShape.Result.Done) return null;
+            a.NewNear = sideA.Near; a.NewFar = sideA.Far; a.Deep = !JointShape.Same(a.Far, a.NewFar); a.NewNode = nodeA;
+            b.NewNear = sideB.Near; b.NewFar = sideB.Far; b.Deep = !JointShape.Same(b.Far, b.NewFar); b.NewNode = nodeB;
+            Write(a, a.NewNear, a.NewFar, a.NewNode); Write(b, b.NewNear, b.NewFar, b.NewNode);
+            NodeGeometry g = EntityManager.GetComponentData<NodeGeometry>(node);
+            g.m_Bounds |= nodeA.m_Bounds | nodeB.m_Bounds;
+            EntityManager.SetComponentData(node, g);
+            Mark(node); Mark(a); Mark(b);
+
+            var j = new Joint { Number = ++m_Number, A = a, B = b, Length = reached, Heights = heights + m_Rails.Over(a.Edge) };
+            m_Made[node] = j;
+            if (preview) return j;
+            bool same = m_Before.TryGetValue(node, out Joint before) && before.A.Same(a) && before.B.Same(b);
+            m_Before[node] = j;
+            if (!all && !same) Ground.Ask();
+            if (!all && Applied(node, a, b) && m_Settled != UnityEngine.Time.frameCount) Later(node);
+            return j;
+        }
+
+        /// <summary>A crossover gets what it needs before a joint at the other end of the net does.</summary>
+        private JointShape.Side SideOf(Leg l, bool own)
+        {
+            Edge ends = EntityManager.GetComponentData<Edge>(l.Edge);
+            Entity far = l.AtStart ? ends.m_End : ends.m_Start;
+            Switch there = m_Switches.At(far);
+            var r = new JointShape.Side(l.Near, l.Far, own || there != null || Quiet(far));
+            if (there != null && !m_Made.ContainsKey(far))
+            {
+                float has = math.distance((l.Far.m_Left.d + l.Far.m_Right.d).xz * 0.5f, EntityManager.GetComponentData<Node>(far).m_Position.xz);
+                r.Room = math.max(0f, r.Room - math.max(0f, (math.dot(Leave(l.Edge, !l.AtStart), there.Way) < 0f ? there.Before : there.After) - has));
+            }
+            if (!own && m_Rails.AtStation(l.Edge) && m_Rails.Free(l.Edge, l.AtStart) is float free && !Site.IsBent(free))
+            {
+                Entity here = l.AtStart ? ends.m_Start : ends.m_End;
+                r.Room = math.clamp(free - math.distance((l.Near.m_Left.a + l.Near.m_Right.a).xz * 0.5f, EntityManager.GetComponentData<Node>(here).m_Position.xz), 0f, r.Room);
+            }
+            if (EntityManager.HasComponent<Owner>(l.Edge)) r.Room = 0f;     // tracks inside a station of the game or another mod stay where their platforms are
+            return r;
+        }
+
+        private float2 Leave(Entity edge, bool atStart)
+        {
+            Bezier4x3 c = EntityManager.GetComponentData<Curve>(edge).m_Bezier;
+            return math.normalizesafe(atStart ? MathUtils.StartTangent(c).xz : -MathUtils.EndTangent(c).xz);
+        }
+
+        /// <summary>There is no such joint there, which would need a part of the nets too.</summary>
+        private bool Quiet(Entity node)
+        {
+            if (!EntityManager.Exists(node) || !EntityManager.HasBuffer<ConnectedEdge>(node)) return true;
+            DynamicBuffer<ConnectedEdge> edges = EntityManager.GetBuffer<ConnectedEdge>(node, true);
+            bool preview = EntityManager.HasComponent<Temp>(node), ours = false;
+            Entity one = Entity.Null, two = Entity.Null;
+            for (int i = 0; i < edges.Length; i++)
+            {
+                Entity e = edges[i].m_Edge;
+                if (!EntityManager.HasComponent<Edge>(e) || EntityManager.HasComponent<Deleted>(e) || EntityManager.HasComponent<Temp>(e) != preview) continue;
+                Entity kind = EntityManager.GetComponentData<PrefabRef>(e).m_Prefab;
+                ours |= m_Rails.IsOurs(e);
+                if (one == Entity.Null) one = kind; else if (two == Entity.Null) two = kind; else return true;
+            }
+            return two == Entity.Null || one == two || !ours;
+        }
+
+        /// <summary>The way a net leaves the joint.</summary>
+        private static float2 Out(Leg l) => math.normalizesafe((MathUtils.Position(l.Near.m_Left, 0.25f) + MathUtils.Position(l.Near.m_Right, 0.25f) - l.Near.m_Left.a - l.Near.m_Right.a).xz);
+
+        /// <summary>How far to the side a track goes that goes on from one net to the other, the one that goes farthest.</summary>
+        private float Aside(Leg a, Leg b)
+        {
+            float2 At(Leg l, float across) => math.lerp(l.Near.m_Left.a, l.Near.m_Right.a, l.AtStart ? across : 1f - across).xz;
+            float2 way = math.normalizesafe(Out(b) - Out(a));
+            float r = 0f;
+            foreach ((float A, float B) t in m_Rails.GoOn(a.Edge, !a.AtStart, b.Edge, !b.AtStart))
+            {
+                float2 to = At(b, t.B) - At(a, t.A);
+                r = math.max(r, math.abs(to.x * way.y - to.y * way.x));
+            }
+            return r;
+        }
+
+        /// <summary>The two nets that meet at a node. False where there are others too, and at nodes that are none of our business.</summary>
+        private bool Legs(Entity node, out Leg a, out Leg b)
+        {
+            a = b = null;
+            bool preview = EntityManager.HasComponent<Temp>(node);
+            HashSet<Entity> copied = preview ? new HashSet<Entity>() : null;
+            Entity at = node, real = preview ? EntityManager.GetComponentData<Temp>(node).m_Original : Entity.Null;
+            for (int pass = 0; pass < 2; pass++)
+            {
+                if (at == Entity.Null || !EntityManager.Exists(at) || !EntityManager.HasBuffer<ConnectedEdge>(at)) break;
+                DynamicBuffer<ConnectedEdge> edges = EntityManager.GetBuffer<ConnectedEdge>(at, true);
+                for (int i = 0; i < edges.Length; i++)
+                {
+                    Entity e = edges[i].m_Edge;
+                    if (!EntityManager.Exists(e) || !EntityManager.HasComponent<Edge>(e) || EntityManager.HasComponent<Deleted>(e)) continue;
+                    bool temp = EntityManager.HasComponent<Temp>(e);
+                    if (temp && !preview) continue;
+                    if (temp)
+                    {
+                        Temp t = EntityManager.GetComponentData<Temp>(e);
+                        copied.Add(t.m_Original);
+                        if ((t.m_Flags & TempFlags.Delete) != 0) continue;
+                    }
+                    else if (preview && (EntityManager.HasComponent<Hidden>(e) || copied.Contains(e))) continue;
+                    Edge ends = EntityManager.GetComponentData<Edge>(e);
+                    if (ends.m_Start == ends.m_End || ends.m_Start != at && ends.m_End != at) return false;
+                    if (b != null) return false;
+                    var leg = new Leg { Edge = e, AtStart = ends.m_Start == at, Fixed = pass == 1 };
+                    if (a == null) a = leg; else b = leg;
+                }
+                if (!preview) break;
+                at = real;
+            }
+            if (b == null || a.Fixed || m_Switches.At(node) == null && (!m_Rails.IsOurs(a.Edge) && !m_Rails.IsOurs(b.Edge) || !MayGive(a) || !MayGive(b))) return false;
+            if (!Read(a) || !Read(b)) return false;
+            if (!b.Fixed) return true;
+            // the preview goes on from a joint that stays: from what it was like before it was made longer
+            if (!m_Made.TryGetValue(real, out Joint j) || !((j.A.Edge == b.Edge ? j.A : j.B.Edge == b.Edge ? j.B : null) is Leg its)) return false;
+            b.Near = its.Near; b.Far = its.Far; b.Node = its.Node;
+            return true;
+        }
+
+        /// <summary>The joints that are longer now than the game makes them, crossovers with them.</summary>
+        internal List<Entity> Longer()
+        {
+            var r = new List<Entity>();
+            foreach (Entity n in m_Made.Keys) if (EntityManager.Exists(n) && !EntityManager.HasComponent<Temp>(n) && !EntityManager.HasComponent<Deleted>(n)) r.Add(n);
+            return r;
+        }
+
+        internal bool IsSwitch(Entity node) => m_Switches.At(node) != null;
+
+        /// <summary>Tracks along platforms give a joint only what lies before these.</summary>
+        private bool MayGive(Leg l) => !m_Rails.AtStation(l.Edge) || m_Rails.Free(l.Edge, l.AtStart) >= 0f;
+
+        private bool Read(Leg l)
+        {
+            if (!EntityManager.HasComponent<EdgeGeometry>(l.Edge) || !EntityManager.HasComponent<StartNodeGeometry>(l.Edge) || !EntityManager.HasComponent<EndNodeGeometry>(l.Edge)) return false;
+            EdgeGeometry g = EntityManager.GetComponentData<EdgeGeometry>(l.Edge);
+            l.Near = l.AtStart ? g.m_Start : JointShape.Turn(g.m_End);
+            l.Far = l.AtStart ? g.m_End : JointShape.Turn(g.m_Start);
+            l.Node = l.AtStart ? EntityManager.GetComponentData<StartNodeGeometry>(l.Edge).m_Geometry : EntityManager.GetComponentData<EndNodeGeometry>(l.Edge).m_Geometry;
+            return true;
+        }
+
+        private void Write(Leg l, Segment near, Segment far, EdgeNodeGeometry node)
+        {
+            if (l.Fixed) return;
+            EdgeGeometry g = EntityManager.GetComponentData<EdgeGeometry>(l.Edge);
+            if (l.AtStart) { g.m_Start = near; g.m_End = far; EntityManager.SetComponentData(l.Edge, new StartNodeGeometry { m_Geometry = node }); }
+            else { g.m_End = JointShape.Turn(near); g.m_Start = JointShape.Turn(far); EntityManager.SetComponentData(l.Edge, new EndNodeGeometry { m_Geometry = node }); }
+            EntityManager.SetComponentData(l.Edge, g);
+        }
+
+        private void Mark(Entity e)
+        {
+            if (EntityManager.Exists(e) && !EntityManager.HasComponent<Deleted>(e) && !EntityManager.HasComponent<Updated>(e)) EntityManager.AddComponent<Updated>(e);
+        }
+
+        /// <summary>A net always together with the nodes at both its ends: these keep what lanes of it they join.</summary>
+        private void Mark(Leg l)
+        {
+            if (l.Fixed || !EntityManager.Exists(l.Edge) || EntityManager.HasComponent<Deleted>(l.Edge) || !EntityManager.HasComponent<Edge>(l.Edge)) return;
+            Mark(l.Edge);
+            bool temp = EntityManager.HasComponent<Temp>(l.Edge);
+            Edge ends = EntityManager.GetComponentData<Edge>(l.Edge);
+            foreach (Entity n in new[] { ends.m_Start, ends.m_End }) if (EntityManager.Exists(n) && EntityManager.HasComponent<Temp>(n) == temp) Mark(n);
+        }
+
+        /// <summary>How high the rails at a node may be, when it was made longer.</summary>
+        public bool Heights(Entity node, out float2 heights)
+        {
+            heights = 0f;
+            if (!m_Made.TryGetValue(node, out Joint j)) return false;
+            heights = j.Heights;
+            return true;
+        }
+
+        // ------------------------------------------------------------ and back again
+
+        /// <summary>The last one first: one that has taken much of a net may have changed what the next one there was made from.</summary>
+        private void Undo(List<Entity> nodes)
+        {
+            nodes.Sort((x, y) => m_Made[y].Number.CompareTo(m_Made[x].Number));
+            foreach (Entity n in nodes) Undo(n);
+        }
+
+        /// <summary>Gives both nets the shape again that the game made, as far as the game has not made a new one since.</summary>
+        private void Undo(Entity node)
+        {
+            if (!m_Made.TryGetValue(node, out Joint j)) return;
+            m_Made.Remove(node);
+            Undo(j.A); Undo(j.B);
+            Mark(node);
+        }
+
+        private void Undo(Leg l)
+        {
+            if (l.Fixed || !EntityManager.Exists(l.Edge) || EntityManager.HasComponent<Deleted>(l.Edge)) return;
+            var now = new Leg { Edge = l.Edge, AtStart = l.AtStart };
+            if (!Read(now)) return;
+            bool net = JointShape.Same(now.Near, l.NewNear) && (!l.Deep || JointShape.Same(now.Far, l.NewFar)), node = JointShape.Same(now.Node, l.NewNode);
+            if (!net && !node) return;
+            Write(l, net ? l.Near : now.Near, net && l.Deep ? l.Far : now.Far, node ? l.Node : now.Node);
+            Mark(l);
+        }
+
+        private void Sweep()
+        {
+            foreach (Entity n in new List<Entity>(m_Made.Keys)) if (!EntityManager.Exists(n)) m_Made.Remove(n);
+        }
+
+        /// <summary>
+        /// Before the game works out new shapes: where it is going to, the joints get their first shape back, and all those they share a net with. It takes what it finds there
+        /// for what the nets are like, and would make them from what is left of these.
+        /// </summary>
+        public void Undo()
+        {
+            if (m_Made.Count == 0 || m_Nodes.IsEmptyIgnoreFilter && m_Edges.IsEmptyIgnoreFilter) return;
+            try
+            {
+                var touched = new HashSet<Entity>();
+                using (NativeArray<Entity> nodes = m_Nodes.ToEntityArray(Allocator.Temp)) foreach (Entity n in nodes) touched.Add(n);
+                using (NativeArray<Entity> edges = m_Edges.ToEntityArray(Allocator.Temp))
+                    foreach (Entity e in edges) { Edge ends = EntityManager.GetComponentData<Edge>(e); touched.Add(ends.m_Start); touched.Add(ends.m_End); }
+                Back(touched);
+            }
+            catch (Exception e) { if (!m_Failed) Mod.Log.Error(e, "Could not give the joints of tracks their first shape back"); m_Failed = true; }
+        }
+
+        /// <summary>Undoes the joints at these nodes, at the other ends of nets that end there, and all that share a net with one of those.</summary>
+        private List<Entity> Back(HashSet<Entity> touched)
+        {
+            var next = new List<Entity>();
+            if (m_Made.Count == 0) return next;
+            foreach (Entity n in m_Made.Keys) if (touched.Contains(n) || Beside(n).Exists(touched.Contains)) next.Add(n);
+            for (int i = 0; i < next.Count; i++) foreach (Entity n in Beside(next[i])) if (m_Made.ContainsKey(n) && !next.Contains(n)) next.Add(n);
+            Undo(new List<Entity>(next));
+            return next;
+        }
+
+        /// <summary>The nodes at the other ends of the two nets of a joint.</summary>
+        private List<Entity> Beside(Entity node)
+        {
+            var r = new List<Entity>();
+            Joint j = m_Made[node];
+            foreach (Leg l in new[] { j.A, j.B })
+            {
+                if (!EntityManager.Exists(l.Edge) || !EntityManager.HasComponent<Edge>(l.Edge)) continue;
+                Edge ends = EntityManager.GetComponentData<Edge>(l.Edge);
+                r.Add(l.AtStart ? ends.m_End : ends.m_Start);
+            }
+            return r;
+        }
+
+        // ------------------------------------------------------------ keeping quiet
+
+        private const int Window = 90, Often = 45, SettleAfter = 30;
+        private readonly Dictionary<Entity, Count> m_Often = new Dictionary<Entity, Count>();
+        private readonly HashSet<Entity> m_Left = new HashSet<Entity>(), m_Settle = new HashSet<Entity>();
+        private int m_SettleAt, m_Settled = -1;
+
+        private bool Applied(Entity node, Leg a, Leg b) => EntityManager.HasComponent<Applied>(node) || EntityManager.HasComponent<Applied>(a.Edge) || EntityManager.HasComponent<Applied>(b.Edge);
+
+        /// <summary>
+        /// The game keeps making this one anew without anybody building there: the ground follows the tracks, something on that ground follows it, and the tracks follow that.
+        /// It is left as the game makes it then, until the player changes something there.
+        /// </summary>
+        private bool Restless(Entity node, Leg a, Leg b)
+        {
+            if (Applied(node, a, b)) { m_Left.Remove(node); m_Often.Remove(node); return false; }
+            if (m_Left.Contains(node)) return true;
+            int now = UnityEngine.Time.frameCount;
+            m_Often.TryGetValue(node, out Count c);
+            if (c.Frames > 0 && c.Last == now) return false;
+            if (c.Frames == 0 || now - c.Since > Window) c = new Count { Since = now };
+            c.Frames++; c.Last = now;
+            m_Often[node] = c;
+            if (c.Frames < Often) return false;
+            m_Often.Remove(node);
+            m_Left.Add(node);
+            Mark(node);
+            Mod.Log.Warn($"The joint {node.Index}:{node.Version} was made anew by the game in {c.Frames} of {now - c.Since + 1} frames; it stays as the game makes it");
+            return true;
+        }
+
+        /// <summary>
+        /// Once a frame, before the game looks at what has changed. A little after the player has built something its joints are made once more: while they are built they change
+        /// several times within a few frames, and the ground under them may be left at what it was in between.
+        /// </summary>
+        public void Settle()
+        {
+            if (m_Settle.Count == 0 || UnityEngine.Time.frameCount < m_SettleAt) return;
+            m_Settled = UnityEngine.Time.frameCount;
+            foreach (Entity n in m_Settle) Again(n);
+            m_Settle.Clear();
+        }
+
+        /// <summary>After something was built there; see Settle.</summary>
+        public void Later(Entity node) { m_Settle.Add(node); m_SettleAt = UnityEngine.Time.frameCount + SettleAfter; }
+
+        /// <summary>Has the game make the place anew, and this after it.</summary>
+        public void Again(Entity node)
+        {
+            if (!EntityManager.Exists(node) || EntityManager.HasComponent<Deleted>(node) || EntityManager.HasComponent<Temp>(node) || !EntityManager.HasBuffer<ConnectedEdge>(node)) return;
+            var edges = new List<Entity>();
+            DynamicBuffer<ConnectedEdge> all = EntityManager.GetBuffer<ConnectedEdge>(node, true);
+            for (int i = 0; i < all.Length; i++) if (!EntityManager.HasComponent<Temp>(all[i].m_Edge)) edges.Add(all[i].m_Edge);
+            Mark(node);
+            foreach (Entity e in edges) Mark(new Leg { Edge = e });
+        }
+    }
+
+    /// <summary>Right before the game works out the shapes of nets that have changed.</summary>
+    public partial class JointUndoSystem : GameSystemBase
+    {
+        private JointShapeSystem m_Joints;
+
+        protected override void OnCreate() { base.OnCreate(); m_Joints = World.GetOrCreateSystemManaged<JointShapeSystem>(); }
+
+        protected override void OnUpdate() => m_Joints.Undo();
+    }
+
+    /// <summary>
+    /// Has the game draw the fine ground around the camera anew once joints have changed, as it does when the camera has gone far. It keeps that ground at several degrees of
+    /// fineness and after a change draws only the part of it that the nets say, which leaves patches of what was there before.
+    /// Runs before TerrainSystem in the same phase.
+    /// </summary>
+    public partial class JointGroundSystem : GameSystemBase
+    {
+        private const int After = 15;
+        private const float Between = 2f;       // seconds
+
+        private TerrainSystem m_Ground;
+        private FieldInfo m_Ranges;
+        private int m_At = -1;
+        private float m_Last = float.MinValue;
+
+        protected override void OnCreate()
+        {
+            base.OnCreate();
+            m_Ground = World.GetOrCreateSystemManaged<TerrainSystem>();
+            m_Ranges = typeof(TerrainSystem).GetField("m_CascadeRanges", BindingFlags.NonPublic | BindingFlags.Instance);
+            if (m_Ranges?.FieldType != typeof(float4[])) { m_Ranges = null; Mod.Log.Warn("The game does not keep its ground as it did; patches under joints of tracks may stay until the camera has been far away"); }
+        }
+
+        public void Ask() => m_At = UnityEngine.Time.frameCount + After;
+
+        protected override void OnUpdate()
+        {
+            if (m_At < 0 || UnityEngine.Time.frameCount < m_At || UnityEngine.Time.realtimeSinceStartup - m_Last < Between) return;
+            m_At = -1;
+            m_Last = UnityEngine.Time.realtimeSinceStartup;
+            if (m_Ranges == null || m_Ground.freezeCascadeUpdates) return;
+            int first = TerrainSystem.baseLod + 1;
+            if (m_Ranges.GetValue(m_Ground) is float4[] ranges && first > 0) for (int i = first; i < ranges.Length; i++) ranges[i] = default;
+        }
+    }
+}

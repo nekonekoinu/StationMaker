@@ -1,0 +1,263 @@
+using System.Collections.Generic;
+using Game;
+using Game.Common;
+using Game.Net;
+using Game.Prefabs;
+using Game.Tools;
+using StationStudio;
+using Unity.Collections;
+using Unity.Entities;
+
+namespace StationDisplayProto
+{
+    /// <summary>
+    /// Lets trains turn round at a station. The game makes the tracks of its own stations usable in both directions (its
+    /// track has another piece for "a train stops here"), and where such a track meets a one-way one it leaves room for
+    /// rails from each track to the other. Its stops ask for that when they are placed together with tracks of their own;
+    /// ours stand at a track that was there before, so the same mark is put on the track here.
+    /// </summary>
+    public sealed class BothWays
+    {
+        private const CompositionFlags.Side Mark = CompositionFlags.Side.PrimaryStop;   // players cannot set this one on tracks
+        private const CompositionFlags.Side All = Mark | LowParapet.Ours | LowParapet.NoRailing;    // nor the others, see LowParapet
+
+        private readonly EntityManager m_Entities;
+        private readonly Site m_Site;
+        private readonly EntityQuery m_Marked;
+        private readonly HashSet<Entity> m_Renewed = new HashSet<Entity>();    // each track once is enough
+
+        public BothWays(World world, EntityQuery marked)
+        {
+            m_Entities = world.EntityManager;
+            m_Site = new Site(world);
+            m_Marked = marked;
+        }
+
+        /// <summary>Tracks a player laid that carry anything a player or this mod has added.</summary>
+        public static EntityQueryDesc Marked => new EntityQueryDesc
+        {
+            All = new[] { ComponentType.ReadOnly<Edge>(), ComponentType.ReadOnly<Upgraded>(), ComponentType.ReadOnly<PrefabRef>() },
+            None = new[] { ComponentType.ReadOnly<Owner>(), ComponentType.ReadOnly<Deleted>(), ComponentType.ReadOnly<Temp>() },
+        };
+
+        /// <summary>Marks the tracks under these stations and takes the mark off tracks whose station is gone. "tracks": all along the platforms, also those without
+        /// a stop. "wide": the nets with more than two tracks among them. A station over the tracks of another one comes right before that.</summary>
+        public void Update(IEnumerable<StationShape> stations, Dictionary<Entity, TrackEnd> tracks, Dictionary<Entity, WideTrack> wide, out int added, out int removed)
+        {
+            added = removed = 0;
+            var wanted = new Dictionary<Entity, (CompositionFlags.Side Left, CompositionFlags.Side Right)>();
+            StationShape over = null;
+            foreach (StationShape s in stations)
+            {
+                bool through = (over?.Cross?.Lower == s ? over : s).Dress?.Through ?? false;
+                over = s;
+                void Know(Entity e, bool stops)
+                {
+                    var end = new TrackEnd { Stops = stops, Turning = stops && !through, Free = m_Site.Free(s, e) };
+                    tracks[e] = tracks.TryGetValue(e, out TrackEnd had) ? TrackEnd.Both(had, end) : end;
+                }
+                foreach (Entity e in m_Site.TracksUnder(s, true)) Know(e, false);
+                foreach (Entity e in m_Site.TracksUnder(s))
+                {
+                    Know(e, true);
+                    wide.TryGetValue(e, out WideTrack before);
+                    if (m_Site.Serve(s, e, before) is WideTrack w) wide[e] = w;
+                    wanted.TryGetValue(e, out var marks);
+                    marks.Left |= Mark;
+                    marks.Right |= Mark;
+                    if (s.Cut != null)
+                    {
+                        marks.Left |= LowParapet.NoRailing;
+                        marks.Right |= LowParapet.NoRailing;
+                    }
+                    if (s.AnyElevated)
+                    {
+                        m_Site.PlatformsAt(s, e, out bool l, out bool r);
+                        marks.Left |= LowParapet.Ours | (l ? LowParapet.NoRailing : 0);
+                        marks.Right |= LowParapet.Ours | (r ? LowParapet.NoRailing : 0);
+                    }
+                    wanted[e] = marks;
+                }
+                // in a cutting no track keeps the game's walls, whether trains stop at it or not
+                if (s.Cut != null)
+                    foreach (Entity e in m_Site.TracksUnder(s, true))
+                    {
+                        wanted.TryGetValue(e, out var marks);
+                        marks.Left |= LowParapet.NoRailing;
+                        marks.Right |= LowParapet.NoRailing;
+                        wanted[e] = marks;
+                    }
+            }
+            var left = new List<Entity>();
+            using (NativeArray<Entity> marked = m_Marked.ToEntityArray(Allocator.Temp))
+            {
+                foreach (Entity e in marked) if (!wanted.ContainsKey(e) && Has(e) && m_Site.IsTrainTrack(e)) left.Add(e);
+            }
+            foreach (KeyValuePair<Entity, (CompositionFlags.Side Left, CompositionFlags.Side Right)> w in wanted)
+            {
+                Entity e = w.Key;
+                Upgraded u = m_Entities.HasComponent<Upgraded>(e) ? m_Entities.GetComponentData<Upgraded>(e) : default;
+                if ((u.m_Flags.m_Left & All) == w.Value.Left && (u.m_Flags.m_Right & All) == w.Value.Right) continue;
+                u.m_Flags.m_Left = (u.m_Flags.m_Left & ~All) | w.Value.Left;
+                u.m_Flags.m_Right = (u.m_Flags.m_Right & ~All) | w.Value.Right;
+                if (m_Entities.HasComponent<Upgraded>(e)) m_Entities.SetComponentData(e, u); else m_Entities.AddComponentData(e, u);
+                Refresh(e);
+                added++;
+            }
+            foreach (Entity e in left)
+            {
+                Upgraded u = m_Entities.GetComponentData<Upgraded>(e);
+                u.m_Flags.m_Left &= ~All;
+                u.m_Flags.m_Right &= ~All;
+                if (u.m_Flags == default) m_Entities.RemoveComponent<Upgraded>(e); else m_Entities.SetComponentData(e, u);
+                Refresh(e);
+                removed++;
+            }
+        }
+
+        /// <summary>Tracks marked by an older version still have their footpaths and twisted links; the game makes their lanes anew, and RailLaneSystem sorts them out.</summary>
+        public int Renew(IEnumerable<Entity> tracks)
+        {
+            int n = 0;
+            foreach (Entity e in tracks)
+            {
+                if (!m_Entities.HasBuffer<Game.Net.SubLane>(e) || m_Entities.HasComponent<Updated>(e)) continue;
+                bool old = false;
+                DynamicBuffer<Game.Net.SubLane> l = m_Entities.GetBuffer<Game.Net.SubLane>(e, true);
+                for (int i = 0; i < l.Length && !old; i++) old = m_Entities.HasComponent<Game.Net.PedestrianLane>(l[i].m_SubLane);
+                if (!old || !m_Renewed.Add(e)) continue;
+                Refresh(e);
+                n++;
+            }
+            return n;
+        }
+
+        public void Forget() => m_Renewed.Clear();
+
+        public static bool IsMarked(EntityManager entities, Entity e)
+        {
+            if (!entities.HasComponent<Upgraded>(e)) return false;
+            CompositionFlags f = entities.GetComponentData<Upgraded>(e).m_Flags;
+            return (f.m_Left & f.m_Right & Mark) != 0;
+        }
+
+        /// <summary>Carries any mark of ours.</summary>
+        private bool Has(Entity e)
+        {
+            if (IsMarked(m_Entities, e)) return true;
+            CompositionFlags f = m_Entities.HasComponent<Upgraded>(e) ? m_Entities.GetComponentData<Upgraded>(e).m_Flags : default;
+            return (f.m_Left & f.m_Right & LowParapet.NoRailing) != 0;
+        }
+
+        /// <summary>The track, what it is joined to, and the far ends of that: a node keeps links to lanes that no longer exist when only its track is made anew.</summary>
+        public void RefreshOne(IEnumerable<StationShape> stations)
+        {
+            foreach (StationShape s in stations) foreach (Entity e in m_Site.TracksUnder(s)) { Refresh(e); return; }
+        }
+
+        public void Refresh(Entity track)
+        {
+            var all = new HashSet<Entity> { track };
+            foreach (Entity node in Ends(track))
+            {
+                all.Add(node);
+                foreach (Entity next in Joined(node))
+                {
+                    all.Add(next);
+                    foreach (Entity far in Ends(next)) all.Add(far);
+                }
+            }
+            foreach (Entity e in all) if (!m_Entities.HasComponent<Updated>(e)) m_Entities.AddComponent<Updated>(e);
+        }
+
+        /// <summary>The same for a node and all that is joined to it.</summary>
+        public void RefreshNode(Entity node)
+        {
+            var all = new HashSet<Entity> { node };
+            foreach (Entity next in Joined(node)) { all.Add(next); foreach (Entity far in Ends(next)) all.Add(far); }
+            foreach (Entity e in all) if (!m_Entities.HasComponent<Updated>(e)) m_Entities.AddComponent<Updated>(e);
+        }
+
+        private Entity[] Ends(Entity track)
+        {
+            Edge e = m_Entities.GetComponentData<Edge>(track);
+            return new[] { e.m_Start, e.m_End };
+        }
+
+        private List<Entity> Joined(Entity node)
+        {
+            var r = new List<Entity>();
+            if (!m_Entities.HasBuffer<ConnectedEdge>(node)) return r;
+            DynamicBuffer<ConnectedEdge> edges = m_Entities.GetBuffer<ConnectedEdge>(node, true);
+            for (int i = 0; i < edges.Length; i++)
+            {
+                Entity e = edges[i].m_Edge;
+                if (m_Entities.HasComponent<Edge>(e) && !m_Entities.HasComponent<Deleted>(e) && !m_Entities.HasComponent<Temp>(e)) r.Add(e);
+            }
+            return r;
+        }
+
+        /// <summary>For the log: can trains use each track both ways, and can they change over at the ends?</summary>
+        public string Describe(StationShape s, System.Func<Entity, string> more)
+        {
+            List<Entity> tracks = m_Site.TracksUnder(s);
+            string text = "";
+            var ends = new HashSet<Entity>();
+            foreach (Entity t in tracks)
+            {
+                Count(t, out int lanes, out int both);
+                text += $"\n  track {t.Index}: {lanes} lanes, {both} usable both ways{more(t)}";
+                foreach (Entity n in Ends(t))
+                {
+                    bool outer = false;
+                    foreach (Entity e in Joined(n)) if (!tracks.Contains(e)) outer = true;
+                    if (outer) ends.Add(n);
+                }
+            }
+            foreach (Entity n in ends)
+            {
+                Count(n, out int links, out _);
+                int straight = int.MaxValue;
+                foreach (Entity e in Joined(n)) { Count(e, out int lanes, out _); straight = System.Math.Min(straight, lanes); }
+                text += $"\n  end {n.Index}: {links} links between tracks ({(links > straight ? "trains can change over" : "trains can only go straight on")})";
+            }
+            return text;
+        }
+
+        private void Count(Entity net, out int lanes, out int both)
+        {
+            lanes = both = 0;
+            if (!m_Entities.HasBuffer<Game.Net.SubLane>(net)) return;
+            DynamicBuffer<Game.Net.SubLane> l = m_Entities.GetBuffer<Game.Net.SubLane>(net, true);
+            for (int i = 0; i < l.Length; i++)
+            {
+                if (!m_Entities.HasComponent<Game.Net.TrackLane>(l[i].m_SubLane)) continue;
+                lanes++;
+                if ((m_Entities.GetComponentData<Game.Net.TrackLane>(l[i].m_SubLane).m_Flags & TrackLaneFlags.Twoway) != 0) both++;
+            }
+        }
+    }
+
+    /// <summary>Notices, at the end of the frame's changes, that tracks were laid or removed or a station was: what is under the stations may be another track now.</summary>
+    public partial class ChangeSystem : GameSystemBase
+    {
+        private DisplaySystem m_Display;
+
+        protected override void OnCreate()
+        {
+            base.OnCreate();
+            m_Display = World.GetOrCreateSystemManaged<DisplaySystem>();
+            var changed = new[] { ComponentType.ReadOnly<Created>(), ComponentType.ReadOnly<Deleted>(), ComponentType.ReadOnly<Applied>() };
+            RequireForUpdate(GetEntityQuery(
+                new EntityQueryDesc { All = new[] { ComponentType.ReadOnly<Edge>() }, Any = changed, None = new[] { ComponentType.ReadOnly<Temp>(), ComponentType.ReadOnly<Owner>() } },
+                new EntityQueryDesc { All = new[] { ComponentType.ReadOnly<Game.Buildings.TransportStation>() }, Any = changed, None = new[] { ComponentType.ReadOnly<Temp>() } }));
+        }
+
+        protected override void OnUpdate()
+        {
+            m_Display.TracksChanged();
+            // SupplySystem no longer runs after the last station is bulldozed.
+            m_Display.NetsChanged();
+        }
+    }
+}
