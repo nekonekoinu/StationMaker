@@ -81,19 +81,29 @@ namespace StationDisplayProto
             return post;
         }
 
-        /// <summary>The names of all columns there are.</summary>
-        public static IEnumerable<string> PostNames => s_Posts.Keys;
+        /// <summary>
+        /// Makes the columns parts of the station, as the game's own stations have them: they go where it goes and come and go with it. -1: they stand on the ground. That alone would put
+        /// their feet at the height of the station's square; how they keep their own is up to DisplaySystem.SettlePosts, once the game has taken in their prefabs.
+        /// </summary>
+        private static void PutPosts(StaticObjectPrefab station, Info info)
+        {
+            Game.Objects.Transform back = ObjectUtils.InverseTransform(info.Built);
+            info.PostPlaces = info.Posts.Select(p => ObjectUtils.WorldToLocal(back, new Game.Objects.Transform(Working.F(p.Post.At), quaternion.RotateY(p.Post.Heading)))).ToArray();
+            ObjectSubObjects parts = station.GetComponent<ObjectSubObjects>();
+            if (parts == null) { parts = station.AddComponent<ObjectSubObjects>(); parts.m_SubObjects = Array.Empty<ObjectSubObjectInfo>(); }
+            parts.m_SubObjects = parts.m_SubObjects.Concat(info.Posts.Select((p, i) => new ObjectSubObjectInfo { m_Object = p.Prefab, m_Position = info.PostPlaces[i].m_Position, m_Rotation = info.PostPlaces[i].m_Rotation, m_ParentMesh = -1, m_Probability = 100 })).ToArray();
+        }
     }
 
-    // The columns under elevated platforms as things of their own (0.58): they belong to nobody, so the game's bulldozer takes them away one by one and
-    // nothing brings them back. Only when their station goes do those that are left go with it.
+    // The columns under elevated platforms. From 0.58 to 0.81 they belonged to nobody, so that the bulldozer took them away one by one. But then they stayed behind when another mod moved the
+    // station. Now they are parts of it, as with the game's own stations; single ones can be taken away with a mod that removes parts of buildings.
     public partial class DisplaySystem
     {
         /// <summary>From a column's top down to where the deck of the tracks beside it ends: up there it is no obstacle, or changing a track in the station would be refused.</summary>
         private const float DeckDepth = 1.6f;
 
         private Site m_Around;
-        private readonly HashSet<string> m_WithPosts = new HashSet<string>();      // the stations with such columns that stand in this city
+        private readonly HashSet<Entity> m_PostsSeen = new HashSet<Entity>();      // the stations in this city whose columns were looked at
 
         /// <summary>As Settle for a station: neither hidden by what is built over it nor moved with the ground. False: the game has not set it up yet.</summary>
         private bool SettlePost(StaticObjectPrefab prefab, Post post)
@@ -108,81 +118,119 @@ namespace StationDisplayProto
             g.m_Bounds.max.y = top;
             g.m_Size.y = top;
             EntityManager.SetComponentData(e, g);
+            if (!EntityManager.HasComponent<CollisionVolumeData>(e)) EntityManager.AddComponentData(e, new CollisionVolumeData { m_Size = 0.1f });       // see Upgrades.Guard
             return true;
         }
 
-        private bool SettlePosts(Library.Info info)
+        /// <summary>
+        /// The columns of a station and where their feet are. The game puts a part that stands on the ground at the height of its building, unless it hangs by its top: then it goes as far down from
+        /// there as it is high, wherever that is. So their places are told by their tops. (As parts in the air they would be under the ground for the game, and not be seen, where that falls away from the square.)
+        /// </summary>
+        private bool SettlePosts(StaticObjectPrefab station, Library.Info info)
         {
-            bool all = true;
-            foreach ((StaticObjectPrefab prefab, Post post) in info.Posts) all &= SettlePost(prefab, post);
-            return all;
+            if (info.Posts.Length == 0) return true;
+            var kinds = new HashSet<Entity>();
+            foreach ((StaticObjectPrefab prefab, Post post) in info.Posts) { if (!SettlePost(prefab, post)) return false; kinds.Add(m_Prefabs.GetEntity(prefab)); }
+            Entity e = m_Prefabs.GetEntity(station);
+            if (!EntityManager.HasBuffer<Game.Prefabs.SubObject>(e)) return false;
+            DynamicBuffer<Game.Prefabs.SubObject> parts = EntityManager.GetBuffer<Game.Prefabs.SubObject>(e);
+            int there = 0;
+            for (int i = 0; i < parts.Length; i++)
+            {
+                Game.Prefabs.SubObject p = parts[i];
+                if (!kinds.Contains(p.m_Prefab)) continue;
+                there++;
+                if ((p.m_Flags & SubObjectFlags.AnchorTop) != 0) continue;       // done already
+                float above = EntityManager.HasComponent<PlaceableObjectData>(p.m_Prefab) ? EntityManager.GetComponentData<PlaceableObjectData>(p.m_Prefab).m_PlacementOffset.y : 0f;
+                p.m_Flags |= SubObjectFlags.AnchorTop | SubObjectFlags.OnGround;
+                p.m_Position.y += EntityManager.GetComponentData<ObjectGeometryData>(p.m_Prefab).m_Bounds.max.y - above;
+                parts[i] = p;
+            }
+            return there > 0;
         }
 
-        private void PlacePosts(EntityCommandBuffer buffer, Library.Info info)
+        /// <summary>The columns that are parts of this station.</summary>
+        private List<Entity> OwnPosts(Entity station, HashSet<Entity> kinds)
         {
-            int seed = 100;
-            foreach ((StaticObjectPrefab prefab, Post post) in info.Posts)
+            var r = new List<Entity>();
+            if (!EntityManager.HasBuffer<Game.Objects.SubObject>(station)) return r;
+            DynamicBuffer<Game.Objects.SubObject> parts = EntityManager.GetBuffer<Game.Objects.SubObject>(station, true);
+            for (int i = 0; i < parts.Length; i++)
             {
-                float3 at = Working.F(post.At);
-                quaternion turn = quaternion.RotateY(post.Heading);
-                Entity e = buffer.CreateEntity();
-                buffer.AddComponent(e, new CreationDefinition { m_Prefab = m_Prefabs.GetEntity(prefab), m_Flags = CreationFlags.Permanent, m_RandomSeed = seed++ });
-                buffer.AddComponent(e, new ObjectDefinition { m_ParentMesh = -1, m_Position = at, m_LocalPosition = at, m_Rotation = turn, m_LocalRotation = turn, m_Scale = 1f, m_Intensity = 1f, m_Probability = 100, m_PrefabSubIndex = -1 });
-                buffer.AddComponent(e, default(Updated));
-                buffer.AddComponent(e, default(Deleted));
+                Entity p = parts[i].m_SubObject;
+                if (EntityManager.Exists(p) && !EntityManager.HasComponent<Deleted>(p) && EntityManager.HasComponent<PrefabRef>(p) && kinds.Contains(EntityManager.GetComponentData<PrefabRef>(p).m_Prefab)) r.Add(p);
             }
+            return r;
+        }
+
+        private HashSet<Entity> PostKinds(Library.Info info)
+        {
+            var r = new HashSet<Entity>();
+            foreach ((StaticObjectPrefab prefab, _) in info.Posts) r.Add(m_Prefabs.GetEntity(prefab));
+            return r;
         }
 
         /// <summary>
-        /// Looks which of the stations with columns are gone since the last time and takes away what is left of their columns: those at the very places
-        /// where they were put. One that somebody has moved stays, and so do those of a station that was already gone when the city was loaded.
+        /// Once for every station of a city: where the columns of a version before 0.82 stand, which belong to nobody, the station gets its own in their place. Those that are left where
+        /// a station was built that has been moved since go as well. A station without any keeps none: somebody took them away.
         /// </summary>
-        private void DropPosts()
+        private void RenewPosts()
         {
-            var standing = new HashSet<Entity>();
-            using (NativeArray<PrefabRef> buildings = m_Buildings.ToComponentDataArray<PrefabRef>(Allocator.Temp)) foreach (PrefabRef p in buildings) standing.Add(p.m_Prefab);
-            var gone = new List<Library.Info>();
-            foreach (StaticObjectPrefab p in m_Shapes.Values)
+            Dictionary<Entity, StationShape> ours = WorkingStations();
+            using NativeArray<Entity> stations = m_Buildings.ToEntityArray(Allocator.Temp);
+            var elsewhere = new List<(Entity, StationShape, Library.Info)>();
+            foreach (Entity e in stations)
             {
-                if (!(Library.Of(p) is Library.Info i) || i.Posts.Length == 0) continue;
-                if (standing.Contains(m_Prefabs.GetEntity(p))) m_WithPosts.Add(p.name);
-                else if (m_WithPosts.Remove(p.name)) gone.Add(i);
+                if (!ours.TryGetValue(EntityManager.GetComponentData<PrefabRef>(e).m_Prefab, out StationShape s) || !(Library.Of(m_Shapes[s.Name]) is Library.Info i) || i.Posts.Length == 0 || !m_PostsSeen.Add(e)) continue;
+                Renew(e, s, i, EntityManager.GetComponentData<Game.Objects.Transform>(e));
+                if (Now(e, s).IsMoved) elsewhere.Add((e, s, i));
             }
-            foreach (Library.Info i in gone) DropPosts(i);
+            // Left behind where the station was built. Only now: a copy of a station must not take the columns from under the one that still stands there.
+            foreach ((Entity e, StationShape s, Library.Info i) in elsewhere) Renew(e, s, i, i.Built);
+
+            void Renew(Entity e, StationShape s, Library.Info i, Game.Objects.Transform at)
+            {
+                List<Entity> loose = PostsAt(i, at);
+                if (loose.Count == 0) return;
+                int own = OwnPosts(e, PostKinds(i)).Count;
+                foreach (Entity p in loose) EntityManager.AddComponent<Deleted>(p);
+                if (own == 0 && !EntityManager.HasComponent<Updated>(e)) EntityManager.AddComponent<Updated>(e);
+                Mod.Log.Info($"{s.Name} {e.Index}: {loose.Count} columns that belonged to nobody are gone; " + (own == 0 ? $"the station gets {i.Posts.Length} of its own" : $"it has {own} of its own already"));
+            }
         }
 
-        private void DropPosts(Library.Info info)
+        /// <summary>A station was put into the city: are its columns there, at the right height?</summary>
+        private void SeePosts(Order o)
         {
-            List<Entity> left = PostsAt(info);
-            foreach (Entity e in left) EntityManager.AddComponent<Deleted>(e);
-            Mod.Log.Info($"{info.Shape.Name} is gone: {left.Count} of its {info.Posts.Length} columns were still there and go with it");
+            if (!(Library.Of(o.Prefab) is Library.Info i) || i.Posts.Length == 0 || o.Placed == Entity.Null || !EntityManager.Exists(o.Placed)) return;
+            m_PostsSeen.Add(o.Placed);
+            List<Entity> there = OwnPosts(o.Placed, PostKinds(i));
+            float off = 0f;
+            foreach (Entity e in there)
+            {
+                float3 at = EntityManager.GetComponentData<Game.Objects.Transform>(e).m_Position;
+                off = math.max(off, i.Posts.Min(p => math.distance(Working.F(p.Post.At), at)));
+            }
+            string text = $"{i.Shape.Name}: {there.Count} of {i.Posts.Length} columns stand" + (there.Count == 0 ? "" : $", at most {off:0.00} m from their places; the first is {there[0].Index}, hidden by something else: {there.Count(e => EntityManager.HasComponent<Overridden>(e))}, with an elevation: {there.Count(e => EntityManager.HasComponent<Game.Objects.Elevation>(e))}, "
+                + $"seen from level {EntityManager.GetComponentData<ObjectGeometryData>(EntityManager.GetComponentData<PrefabRef>(there[0]).m_Prefab).m_MinLod} on, the station from {EntityManager.GetComponentData<ObjectGeometryData>(m_Prefabs.GetEntity(o.Prefab)).m_MinLod}");
+            if (there.Count == i.Posts.Length && off < 0.1f) Mod.Log.Info(text); else Mod.Log.Warn(text);
         }
 
-        /// <summary>A station was put into the city, or the game would not have it.</summary>
-        private void SeePosts(Order o, bool made)
-        {
-            if (!(Library.Of(o.Prefab) is Library.Info i) || i.Posts.Length == 0) return;
-            if (!made) { DropPosts(i); return; }
-            m_WithPosts.Add(o.Prefab.name);
-            List<Entity> there = PostsAt(i);
-            Mod.Log.Info($"{i.Shape.Name}: {there.Count} of {i.Posts.Length} columns stand" + (there.Count == 0 ? "" : $"; the first is {there[0].Index}, hidden by something else: {there.Count(e => EntityManager.HasComponent<Overridden>(e))}, with an elevation: {there.Count(e => EntityManager.HasComponent<Game.Objects.Elevation>(e))}, "
-                + $"seen from level {EntityManager.GetComponentData<ObjectGeometryData>(EntityManager.GetComponentData<PrefabRef>(there[0]).m_Prefab).m_MinLod} on, the station from {EntityManager.GetComponentData<ObjectGeometryData>(m_Prefabs.GetEntity(o.Prefab)).m_MinLod}"));
-        }
-
-        /// <summary>The columns of a station that stand where they were put.</summary>
-        private List<Entity> PostsAt(Library.Info info)
+        /// <summary>The columns that belong to nobody and stand where those of this station would, if it stood there.</summary>
+        private List<Entity> PostsAt(Library.Info info, Game.Objects.Transform station)
         {
             var r = new List<Entity>();
             var area = new Bounds2(float.MaxValue, float.MinValue);
-            foreach ((_, Post post) in info.Posts) area |= Working.F(post.At).xz;
-            using NativeList<Entity> near = (m_Around ??= new Site(World)).Things(MathUtils.Expand(area, 2f));
             var kinds = new Dictionary<Entity, List<float3>>();
-            foreach ((StaticObjectPrefab prefab, Post post) in info.Posts)
+            for (int i = 0; i < info.Posts.Length; i++)
             {
-                Entity kind = m_Prefabs.GetEntity(prefab);
+                float3 at = ObjectUtils.LocalToWorld(station, info.PostPlaces[i].m_Position);
+                area |= at.xz;
+                Entity kind = m_Prefabs.GetEntity(info.Posts[i].Prefab);
                 if (!kinds.TryGetValue(kind, out List<float3> places)) kinds[kind] = places = new List<float3>();
-                places.Add(Working.F(post.At));
+                places.Add(at);
             }
+            using NativeList<Entity> near = (m_Around ??= new Site(World)).Things(MathUtils.Expand(area, 2f));
             for (int i = 0; i < near.Length; i++)
             {
                 Entity e = near[i];

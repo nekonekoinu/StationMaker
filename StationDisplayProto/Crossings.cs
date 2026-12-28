@@ -20,10 +20,10 @@ namespace StationDisplayProto
 
         private Crossing.Footing FootingOf(StationShape s)
         {
-            if (m_Footings.TryGetValue(s.Name, out Crossing.Footing f)) return f;
-            if (m_OwnFooting.Name == s.Name) return m_OwnFooting.Footing;
+            if (m_Footings.TryGetValue(s.Key, out Crossing.Footing f)) return f;
+            if (m_OwnFooting.Name == s.Key) return m_OwnFooting.Footing;
             f = new Crossing.Footing(s);
-            m_OwnFooting = (s.Name, f);
+            m_OwnFooting = (s.Key, f);
             return f;
         }
 
@@ -33,20 +33,22 @@ namespace StationDisplayProto
             List<StationShape> r = m_Display.Standing(true);
             if (m_Under != null) r.Add(m_Under);
             r.RemoveAll(o => V3.Distance(new V3(o.Line.Origin.X, 0f, o.Line.Origin.Z), new V3(line.Origin.X, 0f, line.Origin.Z)) > (o.Line.Length + line.Length) / 2f + math.abs(o.Line.Mid) + math.abs(line.Mid) + reach + o.Plan.Shift + 70f);
-            foreach (StationShape o in r) if (!m_Footings.ContainsKey(o.Name)) m_Footings[o.Name] = new Crossing.Footing(o);
+            foreach (StationShape o in r) if (!m_Footings.ContainsKey(o.Key)) m_Footings[o.Key] = new Crossing.Footing(o);
             return r;
         }
 
         /// <summary>No column of the new station may stand in another one.</summary>
         private void KeepOff(List<float3> at, bool[] taken, Alignment line, float more)
         {
-            foreach (StationShape o in Near(line, 60f)) for (int i = 0; i < taken.Length; i++) if (!taken[i]) taken[i] = m_Footings[o.Name].Covers(N(at[i]), Crossing.Beside + more);
+            foreach (StationShape o in Near(line, 60f)) for (int i = 0; i < taken.Length; i++) if (!taken[i]) taken[i] = m_Footings[o.Key].Covers(N(at[i]), Crossing.Beside + more);
+            foreach (V3[] way in WaysNear(line, 60f)) for (int i = 0; i < taken.Length; i++) if (!taken[i]) taken[i] = Passage.Beside(way, N(at[i]), Crossing.Beside + more, 20f, 6f);      // a column is given by its foot, and that may stand far below
         }
 
         // ------------------------------------------------------------ over and under each other
 
         private (string Name, int Frame) m_MetFor;
         private (Crossing.Why Why, float More) m_Met;
+        private bool m_MetWay;                  // a covered way of another station
 
         private long m_MetTook;
         private const long MostMeeting = 5;     // milliseconds
@@ -58,6 +60,7 @@ namespace StationDisplayProto
             if (m_MetFor.Name == shape.Name && UnityEngine.Time.frameCount - m_MetFor.Frame < 60) return m_Met;
             m_Met = default;
             var clock = System.Diagnostics.Stopwatch.StartNew();
+            m_MetWay = OnWay(shape);
             foreach (StationShape o in Near(shape.Line, 60f))
             {
                 Crossing.Why why = Crossing.Look(shape, o, FootingOf, out float more);
@@ -72,6 +75,7 @@ namespace StationDisplayProto
 
         private void TellMet((Crossing.Why Why, float More) met, bool beside)
         {
+            if (met.Why == Crossing.Why.None && m_MetWay) Refuse("ここには、ほかの駅の連絡通路があります。先にその通路を撤去するか、駅の位置をずらしてください", En("Another station's covered walkway is in the way. Demolish that walkway first, or choose a different position for the new station"));
             switch (met.Why)
             {
                 case Crossing.Why.Same:
@@ -126,7 +130,7 @@ namespace StationDisplayProto
                 if (m_Site.InHall(bent, there, reach) != Site.Thing.Nothing) return true;
                 if (m_Site.OnSquare(bent, there, 1) != Site.Thing.Nothing && m_Site.OnSquare(bent, there, -1) != Site.Thing.Nothing) return true;
                 foreach (StationShape o in near)
-                    for (float d = -reach; d <= reach; d += 3f) for (float x = -half; x <= half; x += 3f) if (m_Footings[o.Name].Covers(new V3(0f, top, 0f) + Flat(StationShape.ToMap(own, bent.Map(new V3(x, 0f, d)))), 1f)) return true;
+                    for (float d = -reach; d <= reach; d += 3f) for (float x = -half; x <= half; x += 3f) if (m_Footings[o.Key].Covers(new V3(0f, top, 0f) + Flat(StationShape.ToMap(own, bent.Map(new V3(x, 0f, d)))), 1f)) return true;
                 return false;
             }
             finally { m_Site.Floor = before; }
@@ -203,9 +207,9 @@ namespace StationDisplayProto
         private List<V3[]> FindLinks(StationShape shape, bool now)
         {
             int frame = UnityEngine.Time.frameCount;
-            if (m_LinkFor.Name == shape.Name && frame - m_LinkFor.Frame < 240) return m_Links;
+            if (!now && m_LinkFor.Name == shape.Name && frame - m_LinkFor.Frame < 240) return m_Links;       // what is made is looked at anew
             if (m_LinkSeen.Name != shape.Name) m_LinkSeen = (shape.Name, frame);
-            if (!now && frame - m_LinkSeen.Frame < 12) { m_Links.Clear(); m_LinkMissing = false; return m_Links; }
+            if (!now && frame - m_LinkSeen.Frame < 12) { m_Links.Clear(); m_LinkFor = default; m_LinkMissing = false; return m_Links; }
             m_LinkFor = (shape.Name, frame);
             m_Links.Clear();
             m_LinkMissing = false;
@@ -241,7 +245,7 @@ namespace StationDisplayProto
                     V3[] laid = Passage.Lay(way, from, to, Ground);
                     if (laid == null) continue;
                     List<V3> places = Passage.Places(laid, from, to);
-                    if (places.Exists(p => FootingOf(shape).Covers(p, 0.2f)) || near.Exists(x => places.Exists(p => m_Footings[x.Name].Covers(p, 0.2f)))) continue;
+                    if (places.Exists(p => FootingOf(shape).Covers(p, 0.2f)) || near.Exists(x => places.Exists(p => m_Footings[x.Key].Covers(p, 0.2f)))) continue;
                     looks++;
                     if (places.Count > 0 && m_Site.At(places.ConvertAll(F)) != Site.Thing.Nothing) continue;
                     m_Links.Add(laid);
@@ -264,7 +268,7 @@ namespace StationDisplayProto
         private void DrawLinks(Game.Rendering.OverlayRenderSystem.Buffer buffer)
         {
             UnityEngine.Color color = m_Allowed ? s_GoodHall : BadHall;
-            foreach (V3[] way in m_Shape.Links)
+            foreach (V3[] way in m_Shape.Passages)
                 for (int i = 1; i < way.Length; i++)
                 {
                     float3 a = F(way[i - 1]), b = F(way[i]);

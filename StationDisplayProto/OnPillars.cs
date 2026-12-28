@@ -40,11 +40,11 @@ namespace StationDisplayProto
             m_Raised = raised;
         }
 
-        public static EntityQueryDesc Raised => new EntityQueryDesc
+        public static EntityQueryDesc[] Raised => DisplaySystem.WithOwned(new EntityQueryDesc
         {
             All = new[] { ComponentType.ReadOnly<Edge>(), ComponentType.ReadOnly<Elevation>(), ComponentType.ReadOnly<PrefabRef>() },
             None = new[] { ComponentType.ReadOnly<Owner>(), ComponentType.ReadOnly<Deleted>(), ComponentType.ReadOnly<Temp>() },
-        };
+        });
 
         /// <summary>Puts the tracks of these stations on pillars and gives those whose station is gone their own height back. The changed ones have to be made anew.</summary>
         public List<Entity> Update(IEnumerable<StationShape> stations, out int up, out int back)

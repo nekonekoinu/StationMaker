@@ -3,7 +3,7 @@
  *
  * Id: StationDisplayProto
  * Author: nekonekoinu
- * Version: 0.81.2
+ * Version: 0.86.6
  * Dependencies:
  *
  * (The game reads the lines above up to the first one without a colon; "Dependencies:" must be there, even empty.)
@@ -89,6 +89,7 @@ const mall$ = bindValue(GROUP, "mall", 0);
 const greatRoof$ = bindValue(GROUP, "greatRoof", false);
 const doors$ = bindValue(GROUP, "doors", false);
 const turning$ = bindValue(GROUP, "turning", true);
+const joined$ = bindValue(GROUP, "joined", true);
 const escalators$ = bindValue(GROUP, "escalators", true);
 const footBridge$ = bindValue(GROUP, "footBridge", true);
 const shops$ = bindValue(GROUP, "shops", false);
@@ -292,18 +293,19 @@ const Options = ({ text, signs }) => {
     const names = useValue(names$);
     const values = {
         Entry: useValue(entry$), Hall: useValue(hall$), Escalators: useValue(escalators$), Inside: useValue(inside$), OverRoad: useValue(overRoad$), Facing: useValue(facing$), SideDoors: useValue(sideDoors$),
-        SingleSide: useValue(singleSide$), Outside: useValue(outside$), FootBridge: useValue(footBridge$), Doors: useValue(doors$), Turning: useValue(turning$),
+        SingleSide: useValue(singleSide$), Outside: useValue(outside$), FootBridge: useValue(footBridge$), Doors: useValue(doors$), Turning: useValue(turning$), Joined: useValue(joined$),
         Tower: useValue(tower$), GreatRoof: useValue(greatRoof$), Links: useValue(links$), Shops: useValue(shops$), Posts: useValue(posts$), PostSize: useValue(postSize$), PostShape: useValue(postShape$),
     };
     const mall = useValue(mall$);
     const [wanted, setWanted] = React.useState("Hall");
     const width = 398, inner = width - 20;
-    if (signs) return h(Card, { title: text("SignsTitle", "Signs (all stations)"), width },
-        h(Field, { title: text("Names", "Show station name on signs"), note: text("NamesNote", "Select a station and give it a name to show it on the signs.") }, h(Toggle, { on: names, onClick: () => send("toggleNames") })),
+    if (signs) return h(Card, { title: text("SignsTitle", "Settings"), width },
+        h(Field, { title: text("Names", "Show station name on signs"), note: text("NamesNote", "Applies to all stations. Select a station and give it a name to show it on the signs.") }, h(Toggle, { on: names, onClick: () => send("toggleNames") })),
         h(Field, { title: text("Language", "Language on signs"), note: text("LanguageNote", "Changes the signs of all stations made with this tool.") },
             h(Key, { label: "<", onClick: () => send("stepLanguage", -1) }),
             h("div", { style: { width: "66rem", marginLeft: "3rem", fontSize: "13rem", textAlign: "center", flexShrink: 0 } }, language),
-            h(Key, { label: ">", onClick: () => send("stepLanguage", 1) })));
+            h(Key, { label: ">", onClick: () => send("stepLanguage", 1) })),
+        h(Field, { title: text("Joined", "Make tracks part of the station"), note: text("JoinedNew", "Applies to stations you build from now on. Existing stations don't change.") + " " + text(values.Joined ? "JoinedNoteOn" : "JoinedNoteOff", "") }, h(Toggle, { on: values.Joined, onClick: () => send("toggleJoined") })));
 
     const shown = {};
     (fields || "").split("\n").filter((l) => l).forEach((l) => { const [key, why] = l.split("\t"); shown[key] = why || ""; });
@@ -328,7 +330,7 @@ const Options = ({ text, signs }) => {
     ];
     const pages = [
         ["Hall", { Entry: choice("Entry", "setEntry", three("Entry")), Hall: choice("Hall", "setHall", [0, 1, 2, 3, 4].map((n) => [n, text("Hall" + n, "" + n)])), Facing: choice("Facing", "setFacing", [0, 1].map((n) => [n, text("Facing" + n, "" + n)])), SideDoors: choice("SideDoors", "setSideDoors", three("SideDoors")), Escalators: toggle("Escalators"), Inside: toggle("Inside"), OverRoad: toggle("OverRoad") }],
-        ["Platforms", { SingleSide: choice("SingleSide", "setSingle", three("SingleSide")), Outside: toggle("Outside"), FootBridge: toggle("FootBridge"), Doors: toggle("Doors"), Turning: toggle("Turning") }],
+        ["Platforms", { SingleSide: choice("SingleSide", "setSingle", three("SingleSide")), Outside: toggle("Outside"), FootBridge: toggle("FootBridge"), Doors: toggle("Doors"), Turning: toggle("Turning"), Joined: toggle("Joined") }],
         ["Posts", { Posts: choice("Posts", "setPosts", [0, 1, 2, 3].map((n) => [n, text("Posts" + n, "" + n)])), PostShape: choice("PostShape", "setPostShape", [0, 1].map((n) => [n, text("PostShape" + n, "" + n)])), PostSize: choice("PostSize", "setPostSize", [0, 1, 2, 3].map((n) => [n, text("PostSize" + n, "" + n)])) }],
         ["Extras", { Tower: choice("Tower", "setTower", [0, 5, 10, 15, 20].map((n) => [n, n === 0 ? text("Tower0", "None") : "" + n])), GreatRoof: toggle("GreatRoof"), Links: toggle("Links"), Shops: toggle("Shops") }],
         ["Beside", { Beside: beside }],
@@ -550,6 +552,8 @@ const One = ({ text, own }) => {
     const kept = own.saved.some((l) => l.name === own.name), whole = own.saved.length >= 30;
     // Dragging one of the saved to another place: while the button is down the others make room for it. A press without moving chooses it.
     const [drag, setDrag] = React.useState(null), [order, setOrder] = React.useState([]);     // order: as the player left them, until the game has it too
+    const names = own.saved.map((l) => l.name).join("|");
+    React.useEffect(() => { setOrder([]); }, [names]);       // the game has it now, or the list is another one
     const held = React.useRef(null), boxes = React.useRef({});
     let saved = own.saved.map(called);
     if (order.length === saved.length && saved.every((l) => order.indexOf(l.name) >= 0)) saved.sort((a, b) => order.indexOf(a.name) - order.indexOf(b.name));
@@ -858,7 +862,7 @@ const Panel = () => {
     const [help, setHelp] = React.useState(false);
     // closed since the menu was opened: with the box ticked it comes back the next time
     const [read, setRead] = React.useState(false);
-    React.useEffect(() => { if (!active) { setWanted(null); setHelp(false); setRead(false); } }, [active]);
+    React.useEffect(() => { if (!active) { setWanted(null); setHelp(false); setRead(false); setSigns(false); } }, [active]);
     React.useEffect(() => { setWanted((w) => (w === false ? null : w)); }, [aside]);
     React.useEffect(() => { setWanted(null); }, [page]);        // turned to with a key
     if (!active) return null;
@@ -879,7 +883,7 @@ const Panel = () => {
                 h(Pill, { end: true },
                     folded && page === 0 ? h(Build, { text, small: true }) : null,
                     !folded ? h(Key, { plain: true, label: text("GuideKey", "Guide"), lit: guide, onClick: guide ? closeGuide : () => setHelp(true) }) : null,
-                    !folded && page === 0 ? h(Key, { plain: true, label: text("Signs", "Signs"), lit: signs, onClick: () => setSigns(!signs) }) : null,
+                    !folded && page === 0 ? h(Key, { plain: true, label: text("Signs", "Settings"), lit: signs, onClick: () => setSigns(!signs) }) : null,
                     !folded ? h(Key, { plain: true, label: text("Report", "Report a problem"), onClick: () => send("report") }) : null,
                     !folded ? h(Key, { plain: true, label: text("Idea", "Suggest an idea"), onClick: () => send("idea") }) : null,
                     !folded ? h(Key, { plain: true, label: text("Keys", "Shortcut: {0}").replace("{0}", keys || text("KeysNone", "none")), onClick: () => send("askKeys") }) : null,
@@ -933,11 +937,28 @@ const withToolbarButton = (registry) => (Strip) => {
     return (props) => h(React.Fragment, null, h(ToolbarButton), h(Strip, props));
 };
 
+// In the game's panel of a selected station (StationTracksSection.cs).
+const SECTIONS = "game-ui/game/components/selected-info-panel/";
+const withTracks = (registry) => (all) => {
+    const Section = registry.get(SECTIONS + "shared-components/info-section/info-section.tsx", "InfoSection");
+    const Row = registry.get(SECTIONS + "shared-components/info-row/info-row.tsx", "InfoRow");
+    all["StationDisplayProto.StationTracksSection"] = ({ whole, stuck }) => {
+        const text = useText();
+        return h(Section, { disableFocus: true, tooltip: whole ? text("TracksWholeNote", "") : text("TracksApartNote", "") },
+            h(Row, { disableFocus: true, uppercase: true, left: text("TracksOf", "Tracks inside the station"), right: whole ? text("TracksWhole", "Part of the station") : text("TracksApart", "Separate from the station") }),
+            h(Row, { disableFocus: true, subRow: true, right: h(Key, { label: whole ? text("TracksPart", "Separate") : text("TracksJoin", "Make part of the station"), onClick: () => send("changeTracks") }) }),
+            stuck ? h("div", { style: { padding: "2rem 0 6rem 0", fontSize: "13rem", lineHeight: "17rem", color: "rgba(222, 190, 120, 1)" } }, text("TracksStuck", "A line has no route because trains cannot turn back here. Check that the station has not shifted off or along its tracks.")) : null);
+    };
+    return all;
+};
+
 const register = (registry) => {
     registry.append("GameTopLeft", MenuButton);
     registry.append("Game", Panel);
     try { registry.extend(STRIP + ".tsx", "ToolbarButtonStrip", withToolbarButton(registry)); }
     catch (e) { try { trigger(GROUP, "log", "no button in the bar at the bottom: " + e); } catch (x) { /* the C# side is not there */ } }
+    try { registry.extend(SECTIONS + "selected-info-sections/selected-info-sections.tsx", "selectedInfoSectionComponents", withTracks(registry)); }
+    catch (e) { try { trigger(GROUP, "log", "nothing about tracks in the panel of a station: " + e); } catch (x) { /* the C# side is not there */ } }
     try { trigger(GROUP, "log", "UI module registered"); } catch (e) { /* the C# side is not there */ }
 };
 

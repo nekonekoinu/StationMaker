@@ -76,14 +76,13 @@ Station halls come in five lengths, from 15 to 120 m. At ground stations, you ca
 
 Where a road passes under an elevated station, the entrance can face that road instead of being beside the tracks. This needs a station hall of 30 m or longer. You can add entrances on one or both sides of the hall as well.
 
-At elevated stations, you can choose the thickness and shape (square or round) of the columns that support the platforms and space them 10, 15, or 20 m apart. You can also leave out the columns. Each column is a separate object, so you can bulldoze individual columns to make room for a road.
+At elevated stations, you can choose the thickness and shape (square or round) of the columns that support the platforms and space them 10, 15, or 20 m apart. You can also leave out the columns. The columns are part of the station. To remove only some of them, for example to make room for a road, use a mod that can bulldoze parts of a building, such as Better Bulldozer.
 
 Other options vary by station type.
 
 * A footbridge, working escalators (at elevated stations with a long enough hall, they run straight from the ground floor to the platforms), an arched roof, and platform doors. The doors are decorative and don't open or close.
 * Low-density commercial shops under the elevated tracks or a 5- to 20-story commercial building above the station.
 * Five station plaza designs, bike parking, bus and taxi stops, and store buildings in front of the station.
-* A covered walkway to a nearby station.
 
 Stations have nighttime lighting. You can choose the language on the signs in the settings and display the name you give your station.
 
@@ -101,6 +100,7 @@ These are my current plans. The order and details may change.
 
 * **More kinds of crossing stations** — Support for elevated over elevated, elevated over underground, and ground level over underground, plus a station hall that encloses the lower platforms so the whole station looks like one building.
 * **Underground stations** — Stations on underground (tunnel) tracks, along with underground walkways.
+* **Walkways between stations** — Walkways you can draw along any route, elevate, and make as wide as you like.
 * **Two-level stations** — One station for tracks stacked one above the other: ground level and elevated, or both elevated.
 * **More station designs** — Such as a high-speed rail station and a small wooden station.
 * **Fixed-layout stations** — Stations with a set layout and only limited customization, such as the number of platforms or an elevated-only version.
@@ -117,8 +117,10 @@ Have an idea? Click **Suggest an idea** in the Station Maker menu, or leave a co
 
 * Tram and freight stations aren't supported.
 * Very tight curves and grades steeper than about 3% prevent construction. The preview will tell you why.
+* **The tracks inside a new station are part of it.** Demolishing the station also removes them. Tracks outside the platforms stay. To keep the tracks, select the station and click **Separate** in its info panel before you demolish it. You can turn this off in the menu before building a station.
+* You can move a station with the game's Relocate tool or with Move It. The tracks inside the station move with it unless you have separated them. The commercial buildings and the shops under elevated tracks that were built with the station also move with it. After using the Relocate tool, reconnect the tracks outside the station, because they stay where they are. A moved station does not adapt to the terrain or roads at its new location, so choose a place with similar terrain, especially for stations over a road, on a slope, or in a trench. The Relocate tool doesn't work for stations whose tracks have been separated. Click **Make part of the station** in the station's info panel first, or use Move It and select the tracks together with the station.
 * **This mod affects your save files.** Your station designs are stored in your city's save file. If you move to another PC or share your city with someone, the save file is all you need to copy. The person opening the save will still need Station Maker.
-* **Before removing Station Maker, demolish all the stations you built with it in each city.** If you remove or disable the mod, those stations will stop working. Tracks from the base game will stay in place.
+* **Before removing Station Maker, demolish all the stations you built with it in each city.** If you remove or disable the mod, those stations will stop working. To keep the tracks inside a station, click **Separate** in its info panel before you demolish it.
 * **Demolish tracks laid with "One wide track" as well before removing Station Maker.** They are part of this mod, so they can't be used without it.
 * If you load a city without Station Maker and then save it, your station designs will be lost from that save file. Even if you reinstall Station Maker later, you won't be able to restore the stations in that save.
 
@@ -222,14 +224,13 @@ MOD「Road Builder」で作った、3 本や 4 本の線路が 1 本にまとま
 
 高架駅の下を道路が横切る場所では、出入口を線路の脇ではなく、その道路に向けて付けることもできます（駅舎の長さ 30 m 以上）。さらに、駅舎の側面の片側か両側にも出入口を足せます。
 
-高架駅では、ホームを支える柱の間隔（10 m・15 m・20 m）・太さ・形（四角か丸）を選べます。柱なしにもできます。柱は1本ずつ独立しているので、道路を通したい場所の柱だけをゲームの撤去ツールで取り除けます。
+高架駅では、ホームを支える柱の間隔（10 m・15 m・20 m）、太さ、形（四角か丸）を選べます。柱なしにもできます。柱は駅の一部です。道路を通したい場所の柱だけを取り除くには、建物の付属物を撤去できる MOD（Better Bulldozer など）を使ってください。
 
 ほかにも、駅の形に応じて次のような設備を追加できます。
 
 * 跨線橋、動くエスカレーター（長い駅舎の高架駅では、1階からホームまで直通）、大屋根、ホーム柵。ホーム柵は飾りで、扉は開閉しません。
 * 高架下の店舗（低密度商業）、駅の上に建つ5〜20階の商業ビル。
 * 5種類の駅前広場、駐輪場、バス・タクシー乗り場、駅前の商業ビル。
-* 近くの駅と結ぶ連絡通路。
 
 夜には駅の照明が点きます。看板の言語は設定で選べるほか、駅に付けた名前を看板に表示できます。
 
@@ -247,6 +248,7 @@ MOD「Road Builder」で作った、3 本や 4 本の線路が 1 本にまとま
 
 * **クロス駅の拡張** — 高架どうしや、地下の線路とのクロス駅に対応します。下の駅を包み込む、一体感のある駅舎も追加します。
 * **地下の駅** — 地下（トンネル）の線路に作る駅と、地下通路。
+* **駅どうしを結ぶ連絡通路** — 好きなルートで引けて、高架にしたり幅を選んだりできる通路。
 * **2階建ての駅** — 上下に重なった線路を1つの駅にまとめます。「地上と高架」と「高架と高架」の両方に対応する予定です。
 * **新しい駅のデザイン** — 新幹線の駅や、木造の小さな駅など。
 * **形の決まった駅** — ホームの数や高架駅のみなど、限定的に調整できる駅。
@@ -263,8 +265,10 @@ MOD「Road Builder」で作った、3 本や 4 本の線路が 1 本にまとま
 
 * 路面電車（トラム）と貨物の駅には対応していません。
 * カーブが急すぎる場所や、勾配が約 3% を超える場所には駅を作れません。作れない理由はプレビューに表示されます。
+* **新しく作る駅では、駅の中の線路が駅の一部になります。** 駅を撤去すると、駅の中の線路も一緒に撤去されます。ホームの外の線路は残ります。駅の中の線路を残したいときは、撤去する前に駅を選び、情報パネルの**「切り離す」**を押してください。駅を作る前に、メニューでオフにもできます。
+* 駅は、ゲームの「再配置」か Move It で動かせます。駅の中の線路（切り離していない場合）と、駅と一緒に作った商業ビル・高架下の店も一緒に動きます。「再配置」では、駅の外の線路は元の場所に残るので、移動した後につなぎ直してください。移動先の地形や道路に合わせて駅の形が変わることはないので、似た地形の場所を選んでください（特に、道路の上・斜面・掘割の駅）。線路を切り離した駅は「再配置」できません。先に駅の情報パネルの**「駅の一部にする」**を押すか、Move It で線路も一緒に選んで動かしてください。
 * **この MOD はセーブデータに影響します。** 作った駅の形は、その都市のセーブデータに保存されます。別の PC に移すときや人に渡すときは、セーブデータだけで十分です。ただし、都市を開く側にも Station Maker が必要です。
-* **Station Maker を外す前に、この MOD で作った駅を都市からすべて撤去してください。** MOD を外したり無効にしたりすると、作った駅は使えなくなります。ゲーム本体の線路は、そのまま残ります。
+* **Station Maker を外す前に、この MOD で作った駅を都市からすべて撤去してください。** MOD を外したり無効にしたりすると、作った駅は使えなくなります。駅の中の線路を残したいときは、撤去する前に、駅の情報パネルの「切り離す」を押してください。
 * **「1 本にまとめる」で敷いた線路も、Station Maker を外す前に撤去してください。** この MOD の線路なので、MOD がないと使えません。
 * Station Maker がない状態で都市を開き、そのまま保存すると、駅の形の情報がセーブデータから失われます。あとで Station Maker を戻しても、そのセーブデータの駅は元に戻せません。
 
@@ -307,7 +311,7 @@ Station Maker を気に入っていただけたら、コーヒー 1 杯分の応
 	<Screenshot Value="Properties/Types_1.jpg" />
 	<Screenshot Value="Properties/Types_2.jpg" />
 	<Tag Value="Code Mod" />
-	<ModVersion Value="0.81.2-beta" />
+	<ModVersion Value="0.86.6-beta" />
 	<GameVersion Value="1.7.*" />
 	<ExternalLink Type="github" Url="https://github.com/nekonekoinu/StationMaker" />
 	<ExternalLink Type="kofi" Url="https://ko-fi.com/nekonekoinu" />

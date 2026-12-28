@@ -70,7 +70,7 @@ namespace StationStudio
             float store = meet; while (r.Y(Z(store)) - deep < r.Low + 2.1f && store < run) store += 0.1f;
             foreach (float x in new[] { x0 + 0.02f, x1 - 0.02f }) b.Quad(P(x, r.Low - 0.3f, Z(meet - 0.05f)), P(x, r.Low - 0.3f, Z(store)), P(x, r.Y(Z(store)) - deep + 0.05f, Z(store)), P(x, r.Y(Z(meet)) - deep + 0.02f, Z(meet - 0.05f)), P(x < cx ? -1f : 1f, 0f, 0f), Mat.Panel);
             b.Quad(P(x0 + 0.02f, r.Low - 0.3f, Z(store)), P(x1 - 0.02f, r.Low - 0.3f, Z(store)), P(x1 - 0.02f, r.Y(Z(store)) - deep + 0.05f, Z(store)), P(x0 + 0.02f, r.Y(Z(store)) - deep + 0.05f, Z(store)), P(0f, 0f, 1f), Mat.Wood);
-            b.Level = was; HangingSign(b, P(cx, s.PlatformTop + 2.42f, r.Top + 0.45f), 2.5f, SignExit, 0.5f);
+            b.Level = was; ExitDown(b, P(cx, s.PlatformTop + 2.42f, r.Top + 0.45f), 2.5f, 0.5f);
         }
 
         /// <summary>The rails round the opening over them, in the frame of a platform; s0, s1: its sides.</summary>

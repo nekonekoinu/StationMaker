@@ -39,7 +39,7 @@ namespace StationDisplayProto
         private static EffectPrefab s_PlatformLight, s_RoomLight;
 
         /// <summary>A generated station, before the game knows about it.</summary>
-        public sealed class Built { public GameModel[] Models; public List<Lamp> Lamps; public List<Belt> Belts; public List<Stand> Things; public int[] Widths /* of the lanes for people, see Elbow */; public Built Shop /* a building of its own beside it */, Tower /* and one on it */; public Built[] Rows /* and the shops under the tracks */; public Dictionary<string, Built> Posts /* the columns that are things of their own, by Post.Kind */; public long Milliseconds; /* brings colours or pictures of its own; null = the usual ones */ public Recipe Look; /* the files of its models */ public List<(string Name, long Size)> Files = new List<(string, long)>(); /* they are there from the last time, see Kept */ public bool Kept; /* where they are in the building */ public Bounds3? Around; }
+        public sealed class Built { public GameModel[] Models; public List<Lamp> Lamps; public List<Belt> Belts; public List<Stand> Things; public int[] Widths /* of the lanes for people, see Elbow */; public Built Shop /* a building of its own beside it */, Tower /* and one on it */; public Built[] Rows /* and the shops under the tracks */, Passages /* and the covered ways to other stations */; public Dictionary<string, Built> Posts /* the columns that are things of their own, by Post.Kind */; public long Milliseconds; /* brings colours or pictures of its own; null = the usual ones */ public Recipe Look; /* the files of its models */ public List<(string Name, long Size)> Files = new List<(string, long)>(); /* they are there from the last time, see Kept */ public bool Kept; /* where they are in the building */ public Bounds3? Around; }
 
         /// <summary>What has to be put right in the game's own data of a station, see DisplaySystem.Settle.</summary>
         public sealed class Info
@@ -64,9 +64,14 @@ namespace StationDisplayProto
                 if (Tower != null) yield return (Tower, TowerBounds, false);
                 for (int i = 0; i < Rows.Length; i++) yield return (Rows[i], RowBounds[i], true);
             }
+            /// <summary>The covered ways to other stations, see CoveredWays.cs.</summary>
+            public CoveredWay[] Passages = Array.Empty<CoveredWay>();
             public int[] Widths;
-            /// <summary>The columns that stand for themselves, see PostThings.cs.</summary>
+            /// <summary>The columns that are things of their own, see PostThings.cs, and where they stand in the station's coordinates.</summary>
             public (StaticObjectPrefab Prefab, Post Post)[] Posts = Array.Empty<(StaticObjectPrefab, Post)>();
+            public Game.Objects.Transform[] PostPlaces = Array.Empty<Game.Objects.Transform>();
+            /// <summary>Where the station was built. It may stand somewhere else by now, see MovedStations.cs.</summary>
+            public Game.Objects.Transform Built;
         }
 
         private static readonly Dictionary<StaticObjectPrefab, Info> s_Infos = new Dictionary<StaticObjectPrefab, Info>();
@@ -100,6 +105,7 @@ namespace StationDisplayProto
             if (shape.Mall != null && shape.Mall.Apart) station = WithShop(station, shape);
             if (shape.TowerApart) station = WithTower(station, shape);
             if (shape.Dress != null && shape.Dress.Let) station = WithRows(station, shape);
+            if (shape.Passages != null) station = WithPassages(station, shape);
             return shape.Dress?.Posts != null ? WithPosts(station, shape) : station;
         }
 
@@ -137,6 +143,7 @@ namespace StationDisplayProto
             foreach (GameModel m in b.Models) foreach (GamePart p in m.Parts) p.Forget();
             Forget(b.Shop); Forget(b.Tower);
             if (b.Rows != null) foreach (Built r in b.Rows) Forget(r);
+            if (b.Passages != null) foreach (Built p in b.Passages) Forget(p);
             if (b.Posts != null) foreach (Built p in b.Posts.Values) Forget(p);
         }
 
@@ -427,6 +434,8 @@ namespace StationDisplayProto
                 if (Shops.CanLet) for (int i = 0; i < b.Rows.Length; i++) rows.Add(MakeRow(shape, ways, b.Rows[i], i, glass, plate, at, turn, add));
                 else Mod.Log.Error($"{name}: the shops under the tracks cannot be made");
             }
+            var passages = new List<CoveredWay>();
+            if (b.Passages != null) for (int i = 0; i < b.Passages.Length; i++) passages.Add(MakePassage(shape, b.Passages[i], i, glass, plate, add));
             // The game puts a concrete base under a building, from the model's height 0 down to the ground. That height is the track's here:
             // on the ground nobody sees it, but on a viaduct it was a wall all the way down (0.8.2).
             Guests.Dressed guest = shape?.Guest == null ? null : Guests.Make(name, shape, at, turn, add);
@@ -458,7 +467,7 @@ namespace StationDisplayProto
                 System.Numerics.Vector3 InBuilding(System.Numerics.Vector3 v) { float3 p = at + math.rotate(turn, Working.F(v)); return new System.Numerics.Vector3(p.x, p.y, p.z); }
                 var facing = new List<StationStudio.Walkways.Facing>();
                 s_Infos[station] = new Info {
-                    Shape = shape, Bounds = guest?.Bounds ?? Around(b), Widths = b.Widths, Shop = shop, Tower = tower, TowerBounds = tower == null ? default : Around(b.Tower), Rows = rows.ToArray(), RowBounds = rows.Select((r, i) => Around(b.Rows[i])).ToArray(),
+                    Shape = shape, Built = new Game.Objects.Transform(Working.F(ways?.Origin ?? shape.Line.Origin), quaternion.RotateY(ways?.Heading ?? shape.Line.Heading)), Bounds = guest?.Bounds ?? Around(b), Widths = b.Widths, Shop = shop, Tower = tower, TowerBounds = tower == null ? default : Around(b.Tower), Passages = passages.ToArray(), Rows = rows.ToArray(), RowBounds = rows.Select((r, i) => Around(b.Rows[i])).ToArray(),
                     Belts = guest != null || b.Belts.Count == 0 ? null : b.Belts.Select(e => e.Moved(InBuilding)).ToArray(),
                     Frontage = guest != null || shape.Guest != null ? Array.Empty<float3[]>() : ways?.Frontage(shape, facing).Select(p => Array.ConvertAll(p, Working.F)).ToArray(), Facing = facing.ToArray()
                 };
@@ -470,6 +479,7 @@ namespace StationDisplayProto
                 var own = new List<PrefabBase>();
                 var posts = s_Infos[station].Posts = MakePosts(shape, b, glass, plate, own);
                 add.InsertRange(add.Count - 1, own);
+                if (posts.Length > 0) PutPosts(station, s_Infos[station]);
                 if (posts.Length > 0) Mod.Log.Info($"{name}: {posts.Length} columns of {posts.Select(p => p.Prefab).Distinct().Count()} kinds, {own.OfType<StaticObjectPrefab>().Count()} of them new");
             }
             return add;

@@ -47,6 +47,7 @@ namespace StationStudio
 
         /// <summary>
         /// Which of the rails that the game made in the middle of the stretch stay: every track goes straight on, and those that are linked. "first": the arm on the side of the start.
+        /// Where that leaves a track without any, or one direction without a way, because the tracks were changed since, the rails for it stay as well.
         /// Null when the two arms do not have the same number of tracks.
         /// </summary>
         public static bool[] Keep(IReadOnlyList<Straight.Arm> arms, IReadOnlyList<Straight.Rail> rails, int first, int shape, ICollection<(int A, int B)> pairs)
@@ -60,6 +61,17 @@ namespace StationStudio
                 if (x.Arm == x.Other) continue;
                 int from = x.Arm == first ? x.Track : x.OtherTrack, to = n - 1 - (x.Arm == first ? x.OtherTrack : x.Track);      // the other arm is seen the other way round
                 keep[r] = from == to || (shape & (from < to ? ToRight : ToLeft)) != 0 && pairs.Contains((Math.Min(from, to), Math.Max(from, to)));
+            }
+            var left = new HashSet<(int, int)>();
+            for (int r = 0; r < rails.Count; r++) if (keep[r]) { left.Add((rails[r].Arm, rails[r].Track)); left.Add((rails[r].Other, rails[r].OtherTrack)); }
+            for (int r = 0; r < rails.Count; r++) if (rails[r].Arm != rails[r].Other && (!left.Contains((rails[r].Arm, rails[r].Track)) || !left.Contains((rails[r].Other, rails[r].OtherTrack)))) keep[r] = true;
+            // can trains that come to the joint on this arm go on over this rail?
+            bool From(int arm, Straight.Rail x) => x.Arm != x.Other && arms[arm].Ways[x.Arm == arm ? x.Track : x.OtherTrack] >= 0 && arms[1 - arm].Ways[x.Arm == arm ? x.OtherTrack : x.Track] <= 0;
+            for (int arm = 0; arm < 2; arm++)
+            {
+                bool any = false;
+                for (int r = 0; r < rails.Count; r++) any |= keep[r] && From(arm, rails[r]);
+                for (int r = 0; r < rails.Count && !any; r++) keep[r] |= From(arm, rails[r]);
             }
             return keep;
         }

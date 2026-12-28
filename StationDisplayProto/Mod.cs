@@ -17,7 +17,7 @@ namespace StationDisplayProto
     /// </summary>
     public class Mod : IMod
     {
-        public const string Version = "0.81.2";
+        public const string Version = "0.86.6";
         /// <summary>Where the mod lies.</summary>
         public static string Folder { get; private set; } = "";
 
@@ -46,7 +46,7 @@ namespace StationDisplayProto
                 GameManager.instance.localizationManager.AddSource(locale, new MemorySource(Texts(locale)));
             }
             Settings.Load(GameManager.instance.localizationManager.activeLocaleId);
-            Log.Info($"Settings: longest {Settings.Longest} m, signs in {Settings.Language}, station names {Settings.Names}, crossing track {Settings.Cross}, ground hall {Settings.Entry}, further {Settings.Further}, footbridge {Settings.FootBridge}, great roof {Settings.GreatRoof}, doors {Settings.Doors}, turning {Settings.Turning}, escalators {Settings.Escalators}, shops {Settings.Shops}, tracks beside {Settings.Neighbours}, platforms outside {Settings.Outside}, stairs inside {Settings.Inside}, halls at the end of tracks {Settings.Terminus}, stories above {Settings.Tower}, stories beside {Settings.Mall}, covered ways {Settings.Links}, over roads {Settings.OverRoad}, hall {Settings.Hall}, look {Settings.Look}");
+            Log.Info($"Settings: longest {Settings.Longest} m, signs in {Settings.Language}, station names {Settings.Names}, crossing track {Settings.Cross}, ground hall {Settings.Entry}, further {Settings.Further}, footbridge {Settings.FootBridge}, great roof {Settings.GreatRoof}, doors {Settings.Doors}, turning {Settings.Turning}, tracks parts of it {Settings.Joined}, escalators {Settings.Escalators}, shops {Settings.Shops}, tracks beside {Settings.Neighbours}, platforms outside {Settings.Outside}, stairs inside {Settings.Inside}, halls at the end of tracks {Settings.Terminus}, stories above {Settings.Tower}, stories beside {Settings.Mall}, covered ways {Settings.Links}, over roads {Settings.OverRoad}, hall {Settings.Hall}, look {Settings.Look}");
             Shortcut.Start(this);
             Library.Start();
             // Before PrefabSystem: it sets up prefabs marked Created, and that mark is gone at the end of the frame.
@@ -56,24 +56,31 @@ namespace StationDisplayProto
             updateSystem.UpdateBefore<PreSerialize<DisplaySystem>, BeginPrefabSerializationSystem>(SystemUpdatePhase.Serialize);
             updateSystem.UpdateAfter<ForecourtAfterSave, EndPrefabSerializationSystem>(SystemUpdatePhase.Serialize);
             updateSystem.UpdateAt<SwitchRecords>(SystemUpdatePhase.Deserialize);     // does nothing there; the game keeps what registered systems have to say
+            updateSystem.UpdateBefore<MovedSystem, AllowBarrier<Game.Common.ModificationBarrier1>>(SystemUpdatePhase.Modification1);     // before anything of the game sees what the tools have done
             updateSystem.UpdateBefore<SwitchGuardSystem, Game.Tools.NodeReductionSystem>(SystemUpdatePhase.Modification2B);
             updateSystem.UpdateAfter<SwitchReleaseSystem, Game.Tools.NodeReductionSystem>(SystemUpdatePhase.Modification2B);
-            updateSystem.UpdateBefore<JointUndoSystem, Game.Net.GeometrySystem>(SystemUpdatePhase.Modification4);
+            updateSystem.UpdateAt<StopKeepSystem>(SystemUpdatePhase.Modification4);
+            JointUndoSystem.Register(updateSystem);
             updateSystem.UpdateAfter<JointShapeSystem, Game.Net.GeometrySystem>(SystemUpdatePhase.Modification4);
             updateSystem.UpdateBefore<RailLaneSystem, Game.Net.LaneReferencesSystem>(SystemUpdatePhase.Modification4B);
             updateSystem.UpdateAfter<DriveForkSystem, Game.Net.LaneReferencesSystem>(SystemUpdatePhase.Modification4B);
             updateSystem.UpdateAfter<SupplySystem, Game.Buildings.RoadConnectionSystem>(SystemUpdatePhase.Modification4B);
             updateSystem.UpdateAt<ChangeSystem>(SystemUpdatePhase.ModificationEnd);
             updateSystem.UpdateBefore<ZoneRoomSystem, Game.Tools.ValidationSystem>(SystemUpdatePhase.ModificationEnd);
+            updateSystem.UpdateBefore<HoldStopsSystem, Game.Tools.ValidationSystem>(SystemUpdatePhase.ModificationEnd);
+            updateSystem.UpdateAfter<NetsAgainSystem, Game.Tools.ValidationSystem>(SystemUpdatePhase.ModificationEnd);
             updateSystem.UpdateAt<JointGroundSystem>(SystemUpdatePhase.ModificationEnd);     // before TerrainSystem
             updateSystem.UpdateAt<PoleSystem>(SystemUpdatePhase.ModificationEnd);
             updateSystem.UpdateAt<EntranceSystem>(SystemUpdatePhase.ModificationEnd);
             updateSystem.UpdateBefore<PavementSystem, Game.Pathfind.LanesModifiedSystem>(SystemUpdatePhase.ModificationEnd);
+            updateSystem.UpdateAfter<MoveCheckSystem>(SystemUpdatePhase.ModificationEnd);     // behind ModificationEndBarrier
             updateSystem.UpdateAt<EscalatorSystem>(SystemUpdatePhase.Rendering);
             updateSystem.UpdateAt<StationToolSystem>(SystemUpdatePhase.ToolUpdate);
             updateSystem.UpdateAt<SwitchToolSystem>(SystemUpdatePhase.ToolUpdate);
             updateSystem.UpdateAt<StationToolTooltipSystem>(SystemUpdatePhase.UITooltip);
             updateSystem.UpdateAt<StationPanelSystem>(SystemUpdatePhase.UIUpdate);
+            updateSystem.UpdateAt<StopNameSystem>(SystemUpdatePhase.UIUpdate);
+            updateSystem.UpdateAfter<TrainWatchSystem, Game.Pathfind.PathfindResultSystem>(SystemUpdatePhase.MainLoop);     // before the simulation acts on them
         }
 
         /// <summary>What the game calls a station when nobody gave it a name.</summary>
@@ -108,13 +115,25 @@ namespace StationDisplayProto
                     en[$"Assets.NAME[{row}]"] = "Shops under the Tracks";
                     en[$"Assets.DESCRIPTION[{row}]"] = "Shops under the tracks of a station.";
                 }
+                foreach (Library.CoveredWay way in Library.Of(station)?.Passages ?? System.Array.Empty<Library.CoveredWay>())
+                {
+                    string w = way.Prefab.name;
+                    ja[$"Assets.NAME[{w}]"] = "連絡通路";
+                    ja[$"Assets.UPGRADE_NAME[{w}]"] = "連絡通路";
+                    ja[$"Assets.DESCRIPTION[{w}]"] = "近くの駅と結ぶ、屋根付きの通路です。";
+                    ja[$"Assets.UPGRADE_DESCRIPTION[{w}]"] = "近くの駅と結ぶ、屋根付きの通路です。";
+                    en[$"Assets.NAME[{w}]"] = "Covered Walkway";
+                    en[$"Assets.UPGRADE_NAME[{w}]"] = "Covered Walkway";
+                    en[$"Assets.DESCRIPTION[{w}]"] = "A covered walkway to a nearby station.";
+                    en[$"Assets.UPGRADE_DESCRIPTION[{w}]"] = "A covered walkway to a nearby station.";
+                }
                 foreach (var (post, _) in Library.Of(station)?.Posts ?? System.Array.Empty<(StaticObjectPrefab, StationStudio.Post)>())
                 {
                     if (!posts.Add(post.name)) continue;
                     ja[$"Assets.NAME[{post.name}]"] = "駅の柱";
-                    ja[$"Assets.DESCRIPTION[{post.name}]"] = "高架のホームを支える柱です。1 本ずつ撤去できます。";
+                    ja[$"Assets.DESCRIPTION[{post.name}]"] = "高架のホームを支える柱です。";
                     en[$"Assets.NAME[{post.name}]"] = "Station Column";
-                    en[$"Assets.DESCRIPTION[{post.name}]"] = "A column under an elevated platform. Each column can be removed on its own.";
+                    en[$"Assets.DESCRIPTION[{post.name}]"] = "A column under an elevated platform.";
                 }
                 string shop = Shops.Name(n);       // only some have one
                 ja[$"Assets.NAME[{shop}]"] = "駅前ビル";
@@ -240,7 +259,7 @@ namespace StationDisplayProto
             Ui("GuideExtrasd", "2 か所目の出入口", "A second entrance");
             Ui("GuideExtrasdText", "駅舎の場所を選んだ後、もう一度線路の上をクリックすると、駅舎や改札口を足せます。", "After choosing where the hall goes, click the track again to add another hall or ticket gates.");
             Ui("GuideExtrase", "看板", "Signs");
-            Ui("GuideExtraseText", "メニューの右上の「看板の設定」で、言語と駅名の表示を選べます。", "Under \"Signs\" at the top right of the menu, choose the language of the signs and whether to show the station name.");
+            Ui("GuideExtraseText", "メニューの右上の「設定」で、看板の言語と駅名の表示を選べます。", "Under \"Settings\" at the top right of the menu, choose the language of the signs and whether to show the station name.");
             Ui("Guide2", "駅の作り方", "How to make a station");
             Ui("Guide2a", "駅のデザインとパターンを選ぶ", "Choose a station design and variant");
             Ui("Guide2aText", "下のメニューの左側です。後で変えても、選んだ線路はそのまま残ります。", "On the left of the menu below. You can change them later; the tracks you chose stay selected.");
@@ -267,12 +286,12 @@ namespace StationDisplayProto
             Ui("Guide4b", "道路や歩道とつなぐ", "Connect it to a road");
             Ui("Guide4bText", "出入口に、歩行者の道がつながっていないという印が出たら、近くに道路か歩道を敷いてください。", "If an entrance shows the icon for a missing pedestrian connection, build a road or sidewalk near it.");
             Ui("Guide4c", "あとから足す・作り直す", "Add to it or rebuild it");
-            Ui("Guide4cText", "駅をクリックすると、バス・タクシー乗り場や地下鉄の出入口を足せます。高架のホームの柱は、撤去ツールで 1 本ずつ消せます。ほかの設定は、撤去して作り直します。", "Click the station to add bus and taxi stops or subway entrances. Columns under elevated platforms can be bulldozed one by one. For other changes, demolish and rebuild the station.");
+            Ui("Guide4cText", "駅をクリックすると、バス・タクシー乗り場や地下鉄の出入口を足せます。ほかの設定を変えるときは、駅を撤去して作り直します。", "Click the station to add bus and taxi stops or subway entrances. For other changes, demolish and rebuild the station.");
             Ui("Guide4d", "この MOD を外す前に", "Before you remove this mod");
             Ui("Guide4dText", "Station Maker で作った駅と、「1 本にまとめる」で敷いた線路を、すべて撤去してください。", "Demolish all stations made with Station Maker first, and all tracks laid with \"One wide track\".");
             Ui("Hint", "敷いてある線路の上で、駅の始点と終点をクリックします。", "Click the start and end points of the station on a track you have laid.");
             Ui("Kind", "駅のデザインとパターン", "Station design and variant");
-            Ui("SignsTitle", "看板の設定（すべての駅）", "Signs (all stations)");
+            Ui("SignsTitle", "設定", "Settings");
             Ui("Set", "この駅の設定", "Settings for this station");
             Ui("Set_ground", "地上駅の設定", "Ground station settings");
             Ui("Set_elevated", "高架駅の設定", "Elevated station settings");
@@ -386,9 +405,9 @@ namespace StationDisplayProto
             Ui("Posts1", "15 m", "15 m");
             Ui("Posts2", "20 m", "20 m");
             Ui("Posts3", "なし", "None");
-            Ui("PostsNote0", "ホームの下に、約 10 m おきに柱を立てます（標準）。建てた後で、1 本ずつ撤去できます。", "Columns under the platforms, about 10 m apart (default). Once built, they can be removed one by one.");
-            Ui("PostsNote1", "ホームの下に、約 15 m おきに柱を立てます。建てた後で、1 本ずつ撤去できます。", "Columns under the platforms, about 15 m apart. Once built, they can be removed one by one.");
-            Ui("PostsNote2", "ホームの下に、約 20 m おきに柱を立てます。建てた後で、1 本ずつ撤去できます。", "Columns under the platforms, about 20 m apart. Once built, they can be removed one by one.");
+            Ui("PostsNote0", "ホームの下に、約 10 m おきに柱を立てます（標準）。", "Columns under the platforms, about 10 m apart (default).");
+            Ui("PostsNote1", "ホームの下に、約 15 m おきに柱を立てます。", "Columns under the platforms, about 15 m apart.");
+            Ui("PostsNote2", "ホームの下に、約 20 m おきに柱を立てます。", "Columns under the platforms, about 20 m apart.");
             Ui("PostsNote3", "ホームの下に柱を立てません。線路を支える柱（ゲーム本体のもの）だけになります。", "No columns under the platforms. Only the game's own columns under the tracks remain.");
             Ui("PostShape", "柱の形", "Column shape");
             Ui("PostShape0", "四角", "Square");
@@ -411,6 +430,18 @@ namespace StationDisplayProto
             Ui("Turning", "折り返し用の渡り線", "Crossovers for turning back");
             Ui("TurningNoteOn", "駅の両端に、列車が反対向きの線路へ移るための渡り線ができます。この駅で折り返す路線に必要です。", "Crossovers at both ends of the station let trains change to the track for the other direction. Lines that turn back here need them.");
             Ui("TurningNoteOff", "渡り線を作りません。この駅で折り返す路線は作れなくなります。列車が通り抜けるだけの駅に向いています。", "No crossovers. Lines cannot turn back here. Best for stations that trains only pass through.");
+            Ui("Joined", "線路を駅の一部にする", "Make tracks part of the station");
+            Ui("JoinedNoteOn", "駅を撤去すると、駅の中の線路も一緒に撤去されます。駅を再配置すると、線路も一緒に動きます。", "Demolishing the station also removes the tracks inside it. Relocating the station moves these tracks too.");
+            Ui("JoinedNew", "これから作る駅に適用されます。前からある駅は変わりません。", "Applies to stations you build from now on. Existing stations don't change.");
+            Ui("JoinedNoteOff", "駅を撤去しても、線路は残ります。", "The tracks stay when the station is demolished.");
+            Ui("TracksOf", "駅の中の線路", "Tracks inside the station");
+            Ui("TracksWhole", "駅の一部", "Part of the station");
+            Ui("TracksApart", "駅とは別", "Separate from the station");
+            Ui("TracksJoin", "駅の一部にする", "Make part of the station");
+            Ui("TracksPart", "切り離す", "Separate");
+            Ui("TracksWholeNote", "駅を撤去すると、この線路も一緒に撤去されます。線路を残したいときは、先に切り離してください。", "Demolishing the station also removes these tracks. To keep them, separate them first.");
+            Ui("TracksStuck", "列車がここで折り返せないため、経路が見つからない路線があります。駅が線路からずれていないか確かめてください。", "A line has no route because trains cannot turn back here. Check that the station has not shifted off or along its tracks.");
+            Ui("TracksApartNote", "駅を撤去しても、この線路は残ります。", "These tracks stay when the station is demolished.");
             Ui("Escalators", "エスカレーター", "Escalators");
             Ui("EscalatorsNote", "ホームへの階段の半分が動きます。階段が建物の中にある駅では、駅舎が長ければ、1 階からホームまで直通のエスカレーターが付きます。", "Half of each staircase to the platforms is an escalator. With the stairs inside the hall, a long enough hall gets escalators from the ground floor straight to the platforms.");
             Ui("PlanExtras", "飾り", "Decorations");
@@ -566,8 +597,8 @@ namespace StationDisplayProto
             Ui("Language", "看板の言語", "Language on signs");
             Ui("LanguageNote", "このツールで作った駅すべての看板が変わります。", "Changes the signs of all stations made with this tool.");
             Ui("Names", "看板に駅名を出す", "Show station name on signs");
-            Ui("Signs", "看板の設定", "Signs");
-            Ui("NamesNote", "駅を選んで名前を付けると、看板に出ます。", "Select a station and give it a name to show it on the signs.");
+            Ui("Signs", "設定", "Settings");
+            Ui("NamesNote", "すべての駅に適用されます。駅を選んで名前を付けると、その名前が看板に出ます。", "Applies to all stations. Select a station and give it a name to show that name on the signs.");
             Ui("On", "オン", "On");
             Ui("Off", "オフ", "Off");
             return texts;

@@ -28,9 +28,14 @@ namespace StationDisplayProto
         private readonly EntityManager m_Entities;
         private readonly Game.Net.SearchSystem m_Nets;
         private readonly Game.Objects.SearchSystem m_Objects;
+        private readonly World m_World;
+        private static readonly Dictionary<Entity, Library.CoveredWay> s_NoWays = new Dictionary<Entity, Library.CoveredWay>();
+        /// <summary>Covered ways between stations are buildings for the game, but what it takes for their lot says nothing about where they are.</summary>
+        private Dictionary<Entity, Library.CoveredWay> Ways => m_World.GetExistingSystemManaged<DisplaySystem>()?.WayKinds() ?? s_NoWays;
 
         public Site(World world)
         {
+            m_World = world;
             m_Entities = world.EntityManager;
             m_Nets = world.GetOrCreateSystemManaged<Game.Net.SearchSystem>();
             m_Objects = world.GetOrCreateSystemManaged<Game.Objects.SearchSystem>();
@@ -263,9 +268,17 @@ namespace StationDisplayProto
             return r;
         }
 
-        private const float UnderTrack = 4.4f;      // less than Viaduct.Least: the station's own tracks are above this
+        internal const float UnderTrack = 4.4f;      // less than Viaduct.Least: the station's own tracks are above this
 
         private static bool Covers(Bezier4x3 street, float half, float3 p) => MathUtils.Distance(street.xz, p.xz, out float t) < half && math.abs(MathUtils.Position(street, t).y - p.y) < UnderTrack;
+
+        /// <summary>Is the place on the map within the street, however high that is there?</summary>
+        public static bool Under(Bezier4x3 street, float half, float3 p, out float y)
+        {
+            float d = MathUtils.Distance(street.xz, p.xz, out float t);
+            y = MathUtils.Position(street, t).y;
+            return d < half;
+        }
 
         public static bool Covers(Bezier4x3 street, float half, float3 p, out float y)
         {
@@ -351,7 +364,7 @@ namespace StationDisplayProto
                 Entity e = objects[i];
                 if (e == own || !Real(e) || !m_Entities.HasComponent<Game.Buildings.Building>(e) || !m_Entities.HasComponent<Game.Objects.Transform>(e)) continue;
                 Entity prefab = m_Entities.GetComponentData<PrefabRef>(e).m_Prefab;
-                if (m_Entities.HasComponent<BuildingData>(prefab)) r.Add(m_Entities.GetComponentData<Game.Objects.Transform>(e), (float2)m_Entities.GetComponentData<BuildingData>(prefab).m_LotSize * 4f);
+                if (m_Entities.HasComponent<BuildingData>(prefab) && !Ways.ContainsKey(prefab)) r.Add(m_Entities.GetComponentData<Game.Objects.Transform>(e), (float2)m_Entities.GetComponentData<BuildingData>(prefab).m_LotSize * 4f);
             }
             return r;
         }
@@ -383,6 +396,44 @@ namespace StationDisplayProto
             return Stands(points, area);
         }
 
+        private bool IsTunnel(Entity e) => m_Entities.HasComponent<Composition>(e) && m_Entities.GetComponentData<Composition>(e).m_Edge is Entity whole && m_Entities.HasComponent<NetCompositionData>(whole)
+            && (m_Entities.GetComponentData<NetCompositionData>(whole).m_Flags.m_General & CompositionFlags.General.Tunnel) != 0;
+
+        /// <summary>Does a road, a track, a path or a building lie under these tracks, or right beside where they stand? "own" does not count, nor what is as high as they are: they go on there.</summary>
+        public bool Crosses(Bezier4x3[] lines, float half, System.Func<Entity, bool> own)
+        {
+            using var points = new NativeList<float3>(256, Allocator.Temp);
+            var area = new Bounds2(float.MaxValue, float.MinValue);
+            foreach (Bezier4x3 c in lines)
+            {
+                int n = (int)math.clamp(math.ceil(MathUtils.Length(c) / 2f), 1f, 200f);
+                for (int i = 0; i <= n; i++) { float3 p = MathUtils.Position(c, i / (float)n); points.Add(in p); area |= p.xz; }
+            }
+            area.min -= half; area.max += half;
+            using (NativeList<Entity> nets = Find(true, area))
+                for (int i = 0; i < nets.Length; i++)
+                {
+                    if (!IsRoad(nets[i], out Bezier4x3 c, out float wide) || IsTunnel(nets[i])) continue;
+                    Bounds2 box = MathUtils.Bounds(c).xz;
+                    box.min -= wide + half; box.max += wide + half;
+                    if (!MathUtils.Intersect(box, area) || own(nets[i])) continue;
+                    for (int j = 0; j < points.Length; j++) if (MathUtils.Intersect(box, points[j].xz) && Under(c, wide + half, points[j], out float y) && y < points[j].y - 2.5f) return true;
+                }
+            using NativeList<Entity> objects = Find(false, area);
+            for (int i = 0; i < objects.Length; i++)
+            {
+                Entity e = objects[i];
+                if (!Real(e) || !m_Entities.HasComponent<Game.Buildings.Building>(e) || !m_Entities.HasComponent<Game.Objects.Transform>(e) || own(e)) continue;
+                Entity prefab = m_Entities.GetComponentData<PrefabRef>(e).m_Prefab;
+                if (!m_Entities.HasComponent<BuildingData>(prefab)) continue;
+                Game.Objects.Transform t = m_Entities.GetComponentData<Game.Objects.Transform>(e);
+                float2 lot = (float2)m_Entities.GetComponentData<BuildingData>(prefab).m_LotSize * 4f + half;
+                quaternion back = math.inverse(t.m_Rotation);
+                for (int j = 0; j < points.Length; j++) if (math.all(math.abs(math.rotate(back, points[j] - t.m_Position).xz) < lot)) return true;
+            }
+            return false;
+        }
+
         /// <summary>A road or track, but not a mere footpath.</summary>
         private bool IsStreet(Entity e, out Bezier4x3 curve, out float half)
             => IsRoad(e, out curve, out half) && (m_Entities.GetComponentData<NetData>(m_Entities.GetComponentData<PrefabRef>(e).m_Prefab).m_RequiredLayers & ~Layer.Pathway) != 0;
@@ -400,6 +451,11 @@ namespace StationDisplayProto
                 Game.Objects.Transform t = m_Entities.GetComponentData<Game.Objects.Transform>(e);
                 float2 lot = (float2)m_Entities.GetComponentData<BuildingData>(prefab).m_LotSize * 4f;
                 quaternion back = math.inverse(t.m_Rotation);
+                if (Ways.TryGetValue(prefab, out Library.CoveredWay way))
+                {
+                    for (int j = 0; j < points.Length; j++) if (Passage.Beside(way.Way, N(math.rotate(back, points[j] - t.m_Position)), 0.3f, 6f, 4f)) return true;
+                    continue;
+                }
                 for (int j = 0; j < points.Length; j++)
                 {
                     float3 p = math.rotate(back, points[j] - t.m_Position);
@@ -411,7 +467,7 @@ namespace StationDisplayProto
 
         public bool IsTrainTrack(Entity e)
         {
-            if (!IsRoad(e, out _, out _) || m_Entities.HasComponent<Owner>(e)) return false;
+            if (!IsRoad(e, out _, out _) || DisplaySystem.OfOther(m_Entities, e)) return false;
             return (m_Entities.GetComponentData<NetData>(m_Entities.GetComponentData<PrefabRef>(e).m_Prefab).m_RequiredLayers & Rail.Any) != 0;
         }
 
@@ -443,10 +499,12 @@ namespace StationDisplayProto
                     float t = j / (float)n;
                     float3 p = MathUtils.Position(c, t);
                     if (!survey.Locate(N(p), out float x, out float up, out float z)) { before = float.NaN; continue; }
-                    if (!float.IsNaN(before) && before * x <= 0f && math.abs(before) + math.abs(x) < 12f && math.abs(before) + math.abs(x) > 0.3f && math.abs(up) > 3f)
+                    if (!float.IsNaN(before) && before < 0f != x < 0f && math.abs(before) + math.abs(x) < 12f && math.abs(before) + math.abs(x) > 0.3f)
                     {
                         float at = (j - math.abs(x) / (math.abs(before) + math.abs(x))) / n;
-                        r.Add(new Crossed { At = new TrackPath.Point { Edge = found[i], T = at, Position = MathUtils.Position(c, at) }, Z = z, Up = up });
+                        float3 there = MathUtils.Position(c, at);
+                        if (!survey.Locate(N(there), out _, out float over, out float along)) { over = up; along = z; }
+                        if (math.abs(over) > 3f) r.Add(new Crossed { At = new TrackPath.Point { Edge = found[i], T = at, Position = there }, Z = along, Up = over });
                     }
                     before = x;
                 }
@@ -457,19 +515,32 @@ namespace StationDisplayProto
         /// <summary>How far aside to look for the tracks of a station of this layout.</summary>
         public static float Reach(Layout plan) => math.max(62f, Survey.Half(plan) + 25f);
 
-        /// <summary>Looks at all train tracks beside the line. "nets": what the numbers of the survey's lanes stand for, tracks and the nodes between them.</summary>
-        public Survey Look(Alignment line, out List<Entity> nets, float reach = 62f)
+        /// <summary>
+        /// Looks at all train tracks beside the line. "nets": what the numbers of the survey's lanes stand for, tracks and the nodes between them. "planned": a station is to be built there;
+        /// joints of tracks right behind its ends, where these go to the side, will begin there then, so the tracks are taken as they are without them.
+        /// </summary>
+        /// "plan": the tracks the station takes in; the joints of others beside them stay as they are.
+        public Survey Look(Alignment line, out List<Entity> nets, float reach = 62f, bool planned = false, Layout plan = null)
         {
             nets = new List<Entity>();
             var lanes = new List<Survey.Lane>();
             using NativeList<float3> points = Points(line, -reach, reach, line.Z0, line.Z1, 31f, out Bounds2 area);
             using NativeList<Entity> found = Find(true, area);
+            Dictionary<Entity, List<Bezier4x3>> unjoined = null;
+            if (planned)
+                try { unjoined = Unjoined(line, found, plan); }
+                catch (System.Exception e) { if (!s_UnjoinedFailed) Mod.Log.Error(e, "Could not tell what the tracks are like without their joints"); s_UnjoinedFailed = true; }
             for (int i = 0; i < found.Length; i++)
             {
                 Entity net = found[i];
                 if (nets.Contains(net) || !OnTrainTrack(net) || !m_Entities.HasBuffer<SubLane>(net)) continue;
-                int id = m_Entities.HasComponent<Owner>(net) ? -1 : nets.Count;     // tracks of other buildings can only be in the way
+                int id = DisplaySystem.OfOther(m_Entities, net) ? -1 : nets.Count;     // tracks of other buildings can only be in the way
                 nets.Add(net);
+                if (unjoined != null && unjoined.TryGetValue(net, out List<Bezier4x3> rails))
+                {
+                    foreach (Bezier4x3 c in rails) lanes.Add(new Survey.Lane { A = N(c.a), B = N(c.b), C = N(c.c), D = N(c.d), Id = id });
+                    continue;
+                }
                 DynamicBuffer<SubLane> l = m_Entities.GetBuffer<SubLane>(net, true);
                 for (int j = 0; j < l.Length; j++)
                 {
@@ -480,6 +551,68 @@ namespace StationDisplayProto
                 }
             }
             return new Survey(line, lanes);
+        }
+
+        private static bool s_UnjoinedFailed;
+
+        /// <summary>
+        /// The nets that lead from a planned station to a node behind its ends where the tracks go to the side, with their rails as they are up to that node, and these nodes without any.
+        /// Not where a station stands on the net already.
+        /// </summary>
+        private Dictionary<Entity, List<Bezier4x3>> Unjoined(Alignment line, NativeList<Entity> found, Layout plan)
+        {
+            const float inside = 0.3f, farthest = 60f;
+            RailLaneSystem rails = m_World.GetOrCreateSystemManaged<RailLaneSystem>();
+            JointShapeSystem joints = m_Joints ??= m_World.GetOrCreateSystemManaged<JointShapeSystem>();
+            Survey survey = null;
+            Dictionary<Entity, List<Bezier4x3>> r = null;
+            var ends = new Dictionary<Entity, bool2>();
+            for (int i = 0; i < found.Length; i++)
+            {
+                Entity node = found[i];
+                if (!Real(node) || !m_Entities.HasComponent<Game.Net.Node>(node) || !m_Entities.HasBuffer<ConnectedEdge>(node) || r != null && r.ContainsKey(node) || !OnTrainTrack(node) || !rails.GoesAside(node) || !rails.GivesWay(node, Entity.Null)) continue;
+                survey ??= new Survey(line);
+                DynamicBuffer<ConnectedEdge> edges = m_Entities.GetBuffer<ConnectedEdge>(node, true);
+                for (int j = 0; j < edges.Length; j++)
+                {
+                    Entity edge = edges[j].m_Edge;
+                    if (!Real(edge) || !IsTrainTrack(edge) || rails.AtStation(edge)) continue;
+                    Edge its = m_Entities.GetComponentData<Edge>(edge);
+                    bool start = its.m_Start == node;
+                    if (!start && its.m_End != node) continue;
+                    Bezier4x3 c = m_Entities.GetComponentData<Curve>(edge).m_Bezier;
+                    // the net begins at the end of the platforms or behind it, and leads in under them
+                    if (!survey.Locate(N(start ? c.a : c.d), out _, out float up, out float z, farthest) || math.abs(up) > 4f || z > line.Z0 + inside && z < line.Z1 - inside) continue;
+                    float2 way = start ? MathUtils.StartTangent(c).xz : -MathUtils.EndTangent(c).xz, along = (At(line, 0f, math.clamp(z, line.Z0, line.Z1 - 1f) + 1f) - At(line, 0f, math.clamp(z, line.Z0, line.Z1 - 1f))).xz;
+                    if (math.dot(way, along) > 0f != z < line.Mid) continue;
+                    if (plan != null && !TakesIn(plan, survey, c, start)) continue;
+                    ends.TryGetValue(edge, out bool2 which);
+                    if (start) which.x = true; else which.y = true;
+                    ends[edge] = which;
+                    (r ??= new Dictionary<Entity, List<Bezier4x3>>())[node] = new List<Bezier4x3>();
+                }
+            }
+            foreach (KeyValuePair<Entity, bool2> e in ends)
+            {
+                List<Bezier4x3> its = e.Value.x ? joints.Unjoined(e.Key, true) : joints.Rest(e.Key, false);
+                its.AddRange(e.Value.y ? joints.Unjoined(e.Key, false) : joints.Rest(e.Key, true));
+                r[e.Key] = its;
+            }
+            return r;
+        }
+
+        /// <summary>Is this net one of the tracks of the planned station, where it comes in under the platforms? One that never does is not told apart.</summary>
+        private static bool TakesIn(Layout plan, Survey survey, Bezier4x3 c, bool start)
+        {
+            const int n = 64;
+            for (int i = 0; i <= n; i++)
+            {
+                if (!survey.Locate(N(MathUtils.Position(c, start ? i / (float)n : 1f - i / (float)n)), out float x, out _, out float z)) continue;
+                float least = float.MaxValue, most = float.MinValue;
+                foreach (float t in plan.Tracks) { float at = plan.At(t, z); least = math.min(least, at); most = math.max(most, at); }
+                return x > least - 2.5f && x < most + 2.5f;     // a net of several tracks lies between them
+            }
+            return true;
         }
 
         private static V3 N(float3 v) => new V3(v.x, v.y, v.z);
@@ -554,8 +687,16 @@ namespace StationDisplayProto
                 last = i;
             }
             if (first < 0) return NoLimit;
+            // where the platforms begin between the last place behind them and the first one beside them
+            float Edge(int off, int on)
+            {
+                if (off < 0 || off > n) return on < n / 2 ? 0f : length;
+                float a = off / (float)n, b = on / (float)n;
+                for (int k = 0; k < 12; k++) { float m = (a + b) * 0.5f; if (survey.Locate(N(MathUtils.Position(c, m)), out _, out _, out _)) b = m; else a = m; }
+                return MathUtils.Length(c.xz, new Bounds1(0f, (a + b) * 0.5f));
+            }
             float each = length / n;
-            float2 r = math.max(0f, new float2(first - 1, n - last - 1) * each);
+            float2 r = math.max(0f, new float2(first == 0 ? 0f : Edge(first - 1, first), last == n ? 0f : length - Edge(last + 1, last)));
             if (shape.Plan.Spread == null || last - first < 2) return r;
 
             // Which track of the plan is which of this net, by the place where they fit best; from there on to both ends, how far the platforms' tracks go to the side.
@@ -577,9 +718,6 @@ namespace StationDisplayProto
             for (int i = last; i > best && (n - i) * each < reach; i--) if (pairs.Exists(p => Off(i, p.A, p.T) > aside)) { r.y = NoLimit; break; }
             return r;
         }
-
-        /// <summary>A joint as the game makes it takes about so many metres of a net.</summary>
-        private const float GameJoint = 10f;
 
         /// <summary>
         /// How many metres of the platforms of a station, from the start of its line and from its end, have the rails of a joint under them that was made longer, where trains may change over to
@@ -623,7 +761,11 @@ namespace StationDisplayProto
                     if (taken <= 0f || taken > 0.4f * shape.Line.Length) continue;
                     if (!known) { free = Free(shape, track); known = true; }
                     // where the platforms do not follow its rails it makes room for them as soon as they stand
-                    if (!joints.IsSwitch(node) && !IsBent(start ? free.x : free.y)) taken = math.min(taken, GameJoint);
+                    if (!joints.IsSwitch(node) && !IsBent(start ? free.x : free.y))
+                    {
+                        if (m_World.GetOrCreateSystemManaged<RailLaneSystem>().GivesWay(node, track)) continue;
+                        taken = math.min(taken, GameJoint);
+                    }
                     if (last) r.y = math.max(r.y, taken); else r.x = math.max(r.x, taken);
                 }
             }
@@ -631,6 +773,9 @@ namespace StationDisplayProto
         }
 
         private JointShapeSystem m_Joints;
+
+        /// <summary>A joint as the game makes it takes about so many metres of a net.</summary>
+        private const float GameJoint = 10f;
 
         /// <summary>A track ends there that is not one of these.</summary>
         private bool LeadsAway(Entity node, List<Entity> these)

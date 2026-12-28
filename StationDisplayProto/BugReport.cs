@@ -80,14 +80,14 @@ namespace StationDisplayProto
             using (var file = new FileStream(path, FileMode.Create, FileAccess.Write))
             using (var zip = new ZipArchive(file, ZipArchiveMode.Create))
             {
-                for (int age = 0; age < Journal.Sessions; age++) AddFile(zip, clean, Journal.Of(age), age == 0 ? "mod-this-session.log" : $"mod-{age}-before.log", long.MaxValue, notes);
+                for (int age = 0; age < Journal.Sessions; age++) AddFile(zip, clean, Journal.Of(age), age == 0 ? "mod-this-session.log" : $"mod-{age}-before.log", 4 * Tail, notes);
                 AddFile(zip, clean, Path.Combine(EnvPath.kUserDataPath, "Logs", "Modding.log"), "game-Modding.log", Tail, notes);
                 AddFile(zip, clean, Path.Combine(EnvPath.kUserDataPath, "Player.log"), "game-Player.log", Tail, notes);
                 AddFile(zip, clean, Path.Combine(EnvPath.kUserDataPath, "Player-prev.log"), "game-Player-prev.log", Tail, notes);
                 AddFile(zip, clean, Settings.File, "settings.txt", Tail, notes);
                 int stations = 0;
                 if (World.DefaultGameObjectInjectionWorld?.GetExistingSystemManaged<StationRecords>() is StationRecords records)
-                    foreach (StationBox.Entry s in records.All()) { stations++; Add(zip, "stations/" + (s.Name == "" ? s.Kind + " " + stations : s.Name) + ".txt", s.Text); }
+                    foreach (StationBox.Entry s in records.All()) { stations++; Add(zip, "stations/" + (s.Name == "" ? s.Kind + " " + stations : s.Name) + ".txt", clean.Clean(s.Text ?? "")); }
                 notes.Add($"stations: {stations} records (tracks and choices of each station of the cities that were open since the game started)");
                 Add(zip, "report.txt", clean.Clean(Summary(notes)));
             }
@@ -108,6 +108,8 @@ namespace StationDisplayProto
             t.AppendLine().AppendLine("Mistakes in plugins: " + Plugins.Troubles);
             t.AppendLine().AppendLine("Mods with a program:");
             Try(t, Mods);
+            t.AppendLine().AppendLine("Mods that change the parts of the game stations are made with (\"touches\": probably with less effect):");
+            Try(t, Compatibility.Report);
             t.AppendLine().AppendLine("Files:");
             foreach (string note in notes) t.AppendLine("  " + note);
             t.AppendLine().AppendLine("The name of the Windows user, Steam IDs, e-mail addresses and the name of the computer were replaced in every file.");
@@ -147,9 +149,16 @@ namespace StationDisplayProto
         private static void AddFile(ZipArchive zip, Cleaner clean, string path, string name, long limit, List<string> notes)
         {
             if (!File.Exists(path)) { notes.Add(name + ": there is none"); return; }
-            var info = new FileInfo(path);
-            Add(zip, name, clean.Clean(Read(path, limit, out bool cut)));
-            notes.Add($"{name}: written {info.LastWriteTime:yyyy-MM-dd HH:mm:ss}, {info.Length / 1024} KB{(cut ? ", only its end" : "")}");
+            string text, note;
+            try
+            {
+                text = clean.Clean(Read(path, limit, out bool cut));
+                var info = new FileInfo(path);
+                note = $"{name}: written {info.LastWriteTime:yyyy-MM-dd HH:mm:ss}, {info.Length / 1024} KB{(cut ? ", only its end" : "")}";
+            }
+            catch (Exception e) { notes.Add($"{name}: could not be read ({e.GetType().Name})"); return; }      // the others are worth having
+            Add(zip, name, text);
+            notes.Add(note);
         }
 
         /// <summary>A file that may still be written to; with a limit, its end from the start of a line.</summary>
@@ -187,6 +196,8 @@ namespace StationDisplayProto
 
             public Cleaner()
             {
+                // the folder of the user need not have the name of the user
+                m_Rules.Add((new Regex(@"([\\/]Users[\\/]{1,2})(?:[^\\/""'\r\n<>|:*?]|'(?=\w))+", RegexOptions.IgnoreCase), "$1<user>"));
                 string user = Environment.UserName, computer = Environment.MachineName;
                 if (!string.IsNullOrEmpty(user)) foreach (string form in new[] { user, Uri.EscapeDataString(user) }.Distinct())
                 {
@@ -195,7 +206,7 @@ namespace StationDisplayProto
                 }
                 if (!string.IsNullOrEmpty(computer) && computer.Length >= 3) m_Rules.Add((new Regex(@"(?<!\w)" + Regex.Escape(computer) + @"(?!\w)", RegexOptions.IgnoreCase), "<computer>"));
                 m_Rules.Add((new Regex(@"7656119\d{10}"), "<steam-id>"));
-                m_Rules.Add((new Regex(@"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}"), "<e-mail>"));
+                m_Rules.Add((new Regex(@"(?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}"), "<e-mail>"));
             }
 
             public string Clean(string text)

@@ -121,7 +121,7 @@ namespace StationDisplayProto
                 m_LotFront = On(apart ? -middle.x : 0f, half.y);
                 m_LotAway = away;
                 m = wheels ? new Mall(m.Storeys, side, deep, left, Known(low), Known(high), Known(way)) : way > Rotary.Spare ? new Mall(m.Storeys, side, deep, way: way, apart: apart) : m;
-                if (apart && Reach(m.Aside(shape.Spec) - middle.x) < 0f) Tell("注意：駅前ビルの正面から 8 m 以内に車道がありません。車道を通すまで、店は開かず、電気や水道も届きません", En("Note: there is no road within 8 m of the front of the store building. Until there is one, its shops stay closed and it gets no electricity or water"), TooltipColor.Warning);
+                if (apart && Reach(m.Aside(shape.Spec) - middle.x) < 0f) Tell("注意：駅前ビルの正面から 8 m 以内に車道がないので、駅につながる車道を使います。駅にも車道がつながっていないと、店は開きません", En("Note: there is no road within 8 m of the front of the store building, so it will use the road connected to the station. If no road is connected to the station either, the shops will stay closed"), TooltipColor.Warning);
                 if (!street && (low >= 0f || high >= 0f || way >= 0f)) Tell("注意：バスとタクシーの出入口の前に車道がありません。敷地の前（緑の帯の道路側）から 8 m 以内に車道を通すと、入れるようになります", En("Note: there is no road in front of the bus and taxi entrance. Buses and taxis can enter once there is a road within 8 m of the front of the lot (the side of the green strip facing the road)"), TooltipColor.Warning);
                 if (wheels)
                 {

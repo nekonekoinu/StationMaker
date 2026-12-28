@@ -63,18 +63,28 @@ namespace StationDisplayProto
             List<(Colossal.Mathematics.Bezier4x3 Line, float Half, bool Track)> streets = m_Site.Streets(line, Over.Widest + 10f, math.max(45f, end + 4f));
             float3 Map(float x, float y, float z) { float3 p = F(StationShape.ToMap(line, line.Map(new V3(x, 0f, z)))); p.y = y; return p; }
             float Earth(float x, float z) => TerrainUtils.SampleHeight(ref heights, Map(x, 0f, z));
+            float middle = line.Origin.Y, down = math.floor((ModernStation.Deck(line, m_Site.Extra) - ModernStation.GoodRoom) * 10f) / 10f;     // the floor, from the track
+            float hung = floor = middle + down;
+            // the highest one below the tracks: there may be a raised road over the one on the ground, and where it is as high as the floor there is no room either
             float high = top;
             for (float x = -half; x <= half; x += 2f)
                 for (float z = -end; z <= end; z += 2f)
-                    foreach (var s in streets) if (Site.Covers(s.Line, s.Half, Map(x, top, z), out float y)) high = math.max(high, y + (s.Track ? OverTracks : 0f));
-            float middle = line.Origin.Y, down = math.floor((ModernStation.Deck(line, m_Site.Extra) - ModernStation.GoodRoom) * 10f) / 10f;     // the floor, from the track
-            float hung = floor = middle + down;
+                    foreach (var s in streets) if (Site.Under(s.Line, s.Half, Map(x, top, z), out float y) && y > top - Site.UnderTrack && y < math.max(top + Site.UnderTrack, middle - 2f)) high = math.max(high, y + (s.Track ? OverTracks : 0f));
             if (floor - high < Over.Least) { m_OverLack = Over.Least - (floor - high); return null; }
 
             bool Clear(float x, float z, float around)
             {
-                foreach (var s in streets) if (Site.Covers(s.Line, s.Half + around, Map(x, high, z), out _)) return false;
+                // nothing from the ground up to the floor, however high the highest one below the hall is
+                float3 at = Map(x, high, z);
+                float from = math.min(high, TerrainUtils.SampleHeight(ref heights, at)) - Site.UnderTrack, to = math.max(high + Site.UnderTrack, hung + 2f);
+                foreach (var s in streets) if (Site.Under(s.Line, s.Half + around, at, out float y) && y > from && y < to) return false;
                 return true;
+            }
+            // a raised road over the pavement, which a column, a lift or a stair there would go through; "to": how high that is there
+            bool Passes(float x, float z, float around, float foot, float to)
+            {
+                foreach (var s in streets) if (Site.Under(s.Line, s.Half + around, Map(x, high, z), out float y) && y > foot + Site.UnderTrack && y < to) return true;
+                return false;
             }
             var beams = new List<float> { -Over.BeamZ, Over.BeamZ };
             if (m_Site.Extra > 6f) { beams.Add(1.5f - end); beams.Add(end - 1.5f); }
@@ -135,7 +145,13 @@ namespace StationDisplayProto
                     if (r > Over.Widest || (exit ? !Over.Room(r, wide, plan) : wide < Over.LeastPost)) continue;
                     var places = new List<float3>();
                     foreach (float z in at) { places.Add(Map(side * r, high, z)); if (exit) places.Add(Map(side * (r + wide - 1f), high, z)); }
-                    if (!m_Site.Built(places)) return r;
+                    foreach (float z in beams) fine &= !Passes(side * r, z, 0.5f, street, hung + 2f);
+                    if (exit)
+                    {
+                        fine &= !Passes(side * math.max(r + 0.9f, half + 1.35f), Over.LiftZ, 1.1f, street, hung + 3f);
+                        for (float z = foot; z < Over.LiftZ && fine; z += 1.5f) fine = !Passes(side * (r + 1.7f), z, 1.6f, street, math.lerp(street, hung, math.saturate((z - foot) / (Over.Begin - foot))) + 4f);
+                    }
+                    if (fine && !m_Site.Built(places)) return r;
                 }
                 wide = 0f;
                 return float.NaN;

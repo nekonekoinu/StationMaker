@@ -78,7 +78,7 @@ namespace StationDisplayProto
                 if (!m_HasStart) return m_NewsUntil > UnityEngine.Time.realtimeSinceStartup ? (m_News.Color == TooltipColor.Error ? "!" : "+") + m_News.Text : "";
                 if (m_Verdict.Count == 0) return "";
                 string r = "";
-                foreach (Line l in m_Verdict) if (l.Color != TooltipColor.Info) r += (r.Length > 0 ? "\n" : "") + (l.Color == TooltipColor.Error ? "!" : " ") + l.Text;
+                foreach (Line l in m_Verdict) if (l.Color != TooltipColor.Info) r += (r.Length > 0 ? "\n" : "") + (l.Color == TooltipColor.Error ? "!" : l.Color == TooltipColor.Success ? "+" : " ") + l.Text;
                 return r;
             }
         }
@@ -104,9 +104,12 @@ namespace StationDisplayProto
 
         public override bool TrySetPrefab(PrefabBase prefab) => false;
 
-        public bool InUse => m_ToolSystem.activeTool == this;
+        public bool InUse => m_ToolSystem.activeTool == this && m_Joining == Entity.Null;
 
         /// <summary>Nothing is chosen, and nothing being made.</summary>
+        /// <summary>Nodes at the ends of a station were ordered in this very frame, see SwitchGuardSystem.</summary>
+        internal bool Ordering => m_Cutting != null && m_CutFrames == 1 && m_ToolSystem.activeTool == this;
+
         public bool Idle => !m_HasStart && m_Cutting == null && m_Next == null;
 
         /// <summary>As a right click on the map does.</summary>
@@ -116,6 +119,11 @@ namespace StationDisplayProto
         public void Toggle()
         {
             if (InUse) { m_ToolSystem.activeTool = m_DefaultToolSystem; return; }
+            if (m_Joining != Entity.Null)
+            {
+                if (m_ToolSystem.activeTool == this) return;       // done in a few frames
+                LeaveJoin();
+            }
             TrainLengths.Measure(EntityManager, m_PrefabSystem);
             m_ToolSystem.selected = Entity.Null;
             m_ToolSystem.activeTool = this;
@@ -145,14 +153,70 @@ namespace StationDisplayProto
             m_CutBefore.Clear();
             m_Cutting = null;
             m_Next = null;
+            m_Joining = Entity.Null;
         }
 
-        private bool StartCuts(StationShape shape)
+        /// <summary>What was ordered was meant for the city that is being left.</summary>
+        protected override void OnGamePreload(Colossal.Serialization.Entities.Purpose purpose, Game.GameMode mode)
+        {
+            base.OnGamePreload(purpose, mode);
+            m_Cutting = null;
+            m_Next = null;
+            m_Joining = Entity.Null;
+            Forget();
+        }
+
+        private Entity m_Joining;                   // a station that stands already and whose tracks are to be parts of it; the tool is only taken up for the nodes at its ends then
+        private int m_JoinRounds;      // how often nodes were asked for: the game may move the next one along when it adds one, so that the other end of the station needs one after all
+        private bool m_AllMade;
+
+        /// <summary>Makes the tracks of a station that stands already parts of it.</summary>
+        internal void Join(Entity station)
+        {
+            if (m_ToolSystem.activeTool == this || m_Display.Busy) return;
+            LeaveJoin();
+            m_Joining = station;
+            m_JoinRounds = 0; m_AllMade = true;
+            m_ToolSystem.activeTool = this;
+        }
+
+        /// <summary>Once a frame, whatever tool is in hand.</summary>
+        internal void Watch() { if (m_Joining != Entity.Null && m_ToolSystem.activeTool != this) LeaveJoin(); }
+
+        /// <summary>The nodes are left as they are; the station takes its tracks. Also when another tool was taken up before this one had begun: it would wait for ever.</summary>
+        private void LeaveJoin()
+        {
+            Entity left = m_Joining;
+            m_Joining = Entity.Null;
+            if (left != Entity.Null && EntityManager.Exists(left) && !EntityManager.HasComponent<Deleted>(left)) m_Display.JoinSoon(left, true);
+        }
+
+        private void JoinOn()
+        {
+            if (m_Cutting != null) { Cut(); return; }
+            if (m_JoinRounds < 4 && m_AllMade)
+            {
+                if (m_Fresh <= 3) return;
+                m_JoinRounds++;
+                if (m_Display.ShapeOf(m_Joining) is StationShape shape && StartCuts(shape, true)) return;
+            }
+            LeaveJoin();       // before the tool is put down, which would order it once more
+            if (m_ToolSystem.activeTool == this) m_ToolSystem.activeTool = m_DefaultToolSystem;
+        }
+
+        private bool StartCuts(StationShape shape, bool join = false)
         {
             try
             {
-                if (!m_CutBefore.Add(shape.Name)) return false;
-                List<TrackCuts.Cut> cuts = m_Cuts.Find(shape);
+                if (!m_CutBefore.Add(shape.Name) && !join) return false;
+                if (join)
+                {
+                    SwitchRecords switches = World.GetExistingSystemManaged<SwitchRecords>();
+                    int moved = m_Cuts.Shift(shape, switches, m_Display) + (shape.Cross != null ? m_Cuts.Shift(shape.Cross.Lower, switches, m_Display) : 0);
+                    if (moved > 0) { m_Cutting = new List<TrackCuts.Cut>(); m_CutFrames = 2; return true; }      // the game gets a few frames for it, then the rest is looked at
+                }
+                List<TrackCuts.Cut> cuts = m_Cuts.Find(shape, join);
+                if (join && shape.Cross != null) cuts.AddRange(m_Cuts.Find(shape.Cross.Lower, true));
                 if (cuts.Count == 0) return false;
                 m_Cutting = cuts;
                 m_CutFrames = 0;
@@ -169,7 +233,7 @@ namespace StationDisplayProto
             {
                 switch (m_CutFrames++)
                 {
-                    case 0: applyMode = ApplyMode.Clear; m_Cuts.Order(m_Cutting); return;
+                    case 0: applyMode = ApplyMode.Clear; m_Cuts.Order(m_Cutting, true); return;
                     case 1:
                         m_Cuts.Drop();
                         EntityManager.DestroyEntity(m_OldOrders);      // and what the game made of them; its own tools do the same
@@ -177,12 +241,14 @@ namespace StationDisplayProto
                         bool fine = m_Cuts.StillThere(m_Cutting) && !m_OriginalDeletedSystem.GetOriginalDeletedResult(0) && m_Cuts.Harmless(m_ErrorQuery, m_Display, m_PrefabSystem, out refused);
                         applyMode = fine ? ApplyMode.Apply : ApplyMode.Clear;
                         if (fine) return;
+                        m_AllMade = false;
                         Mod.Log.Warn("The game refused the nodes at the ends of the station: " + refused + "; the railing stays away up to the next node");
                         break;
                     case 2: case 3: case 4: return;
                     default:
                         int there = m_Cuts.Level(m_Cutting);
-                        Mod.Log.Info($"{there} of {m_Cutting.Count} nodes made at the ends of the station");
+                        m_AllMade = there == m_Cutting.Count;
+                        if (m_Cutting.Count > 0) Mod.Log.Info($"{there} of {m_Cutting.Count} nodes made at the ends of the station");
                         break;
                 }
             }
@@ -191,8 +257,15 @@ namespace StationDisplayProto
                 Mod.Log.Error(e, "Could not make the nodes at the ends of the station; the railing stays away up to the next node");
                 m_Cuts.Drop();
                 applyMode = ApplyMode.Clear;
+                m_AllMade = false;
             }
             m_Cutting = null;
+            if (m_Next != null && m_AllMade && m_JoinRounds < 4)
+            {
+                m_JoinRounds++;
+                m_CutBefore.Remove(m_Next.Name);
+                if (StartCuts(m_Next, Settings.Joined)) return;
+            }
             MakeNext();
         }
 
@@ -206,8 +279,14 @@ namespace StationDisplayProto
         protected override void OnStopRunning()
         {
             m_Cuts.Drop();
+            if (m_Cutting != null && m_CutFrames > 1) try { m_Cuts.Level(m_Cutting); } catch (Exception e) { Mod.Log.Error(e, "Could not look at the nodes at the ends of the station"); }     // they are made already
             m_Cutting = null;
-            MakeNext();     // ordered already; without the nodes only the railing is missing for longer
+            try
+            {
+                try { LeaveJoin(); }
+                finally { MakeNext(); }     // ordered already; without the nodes only the railing is missing for longer
+            }
+            catch (Exception e) { Mod.Log.Error(e, "Could not end what the station tool had begun"); }      // the buttons below have to be let go all the same
             Forget();
             m_Lines.Clear();
             applyMode = ApplyMode.None;
@@ -252,6 +331,7 @@ namespace StationDisplayProto
                 Tell("今回の起動では駅を作れません（理由は Logs/StationMaker.log）", En("Stations cannot be made in this session (see Logs/StationMaker.log)"), TooltipColor.Error);
                 return inputDeps;
             }
+            if (m_Joining != Entity.Null) { JoinOn(); return inputDeps; }
             if (m_Display.Busy)
             {
                 Tell("駅舎を作っています…", En("Building the station hall…"));
@@ -265,7 +345,7 @@ namespace StationDisplayProto
             }
             // stations made before there were such nodes
             if (m_Fresh > 3 && !m_HasStart && m_Fresh % 10 == 0)
-                foreach (StationShape s in m_Display.Standing()) if ((s.AnyElevated || s.Cut != null) && !m_CutBefore.Contains(s.Name) && StartCuts(s)) return inputDeps;
+                foreach (StationShape s in m_Display.Standing()) if (!s.IsMoved && (s.AnyElevated || s.Cut != null) && !m_CutBefore.Contains(s.Name) && StartCuts(s)) return inputDeps;
             try { Step(); }
             catch (Exception e)
             {
@@ -299,7 +379,7 @@ namespace StationDisplayProto
             if (m_Fixed && m_Path.Check(m_End.Edge) != TrackPath.Kind.Fine) Unpin();
 
             bool onTrack = GetRaycastResult(out Entity hit, out RaycastHit at) & m_Path.TryPoint(hit, at.m_HitPosition, out TrackPath.Point point);
-            bool click = applyAction.WasPressedThisFrame();
+            bool click = !build && applyAction.WasPressedThisFrame();       // the button makes what is shown
             if (!m_HasStart)
             {
                 if (!onTrack) { Tell("駅の始点にする線路をクリック（列車用の線路）　／　右クリックでメニューを閉じる", En("Click a train track to set the station's start point / right-click to close the menu")); return; }
@@ -346,7 +426,7 @@ namespace StationDisplayProto
             bool pinned = click && !placing && !lower && onTrack && math.distance(m_Start.Position, point.Position) >= 5f && m_Path.Check(point.Edge) == TrackPath.Kind.Fine;      // also when there is an end already: it moves
             if (onTrack && (pinned || !m_Fixed) && (point.Edge != m_End.Edge || math.abs(point.T - m_End.T) > 1e-5f)) { m_End = point; m_Shape = null; }
             if (pinned) { m_Fixed = true; m_Away = false; }
-            if (m_End.Edge == Entity.Null || math.distance(m_Start.Position, m_End.Position) < 5f) { m_Shape = null; m_Worst.Clear(); Mark(m_Start.Position, true); Tell("線路の上で終点を選ぶ", En("Choose the end point on the track")); return; }
+            if (m_End.Edge == Entity.Null || math.distance(m_Start.Position, m_End.Position) < 5f) { m_Shape = null; m_Worst.Clear(); m_Allowed = false; m_Verdict.Clear(); Mark(m_Start.Position, true); Tell("線路の上で終点を選ぶ", En("Choose the end point on the track")); return; }
             int first = m_Lines.Count;
             m_Now = build;
             JudgeWhenNeeded(pinned || build || choosing || gate);
@@ -413,7 +493,7 @@ namespace StationDisplayProto
             }
             if (build && m_Fixed && m_Allowed)
             {
-                Mod.Log.Info($"{m_Shape.Name}: ordered, {m_Shape.Line.Length:0.0} m, tightest radius {m_Shape.Line.Radius:0}, steepest {m_Shape.Line.Slope * 1000f:0.0} per mille, {m_Way.Count} curves{(m_Eased == 0 ? "" : $", {m_Eased} joints made smooth")}, tracks [{string.Join(" ", m_Shape.Plan.Tracks)}], {m_Shape.Plan.Platforms.Length} platforms, look {m_Shape.Template}, hall {m_Shape.Extra:0.0} m longer at each end{(m_Shape.At == 0f ? "" : $", {m_Shape.At:0} m from halfway")}, middle {m_Shape.Line.Origin}, front {(m_Shape.Front > 0 ? "right" : "left")}{((m_Shape.Dress?.Stop ?? 0f) == 0f ? "" : $", trains stop {m_Shape.Dress.Stop:0.0} m from halfway")}, both sides {m_Shape.Back}, square there {m_Shape.Depth:0.0} m deep{(m_Shape.Tower == 0 ? "" : $", {m_Shape.Tower} stories above")}{(m_Shape.Mall == null ? "" : $", a store of {m_Shape.Mall.Storeys} storeys beside the square, side {m_Shape.Mall.Side}, {m_Shape.Mall.Deep} cells deep")}{(m_Shape.Links == null ? "" : $", {m_Shape.Links.Count} covered ways to other stations")}{(m_Shape.Head == null ? "" : $", terminus with the street {m_Shape.Head.Value:0.00} m from the track")}");
+                Mod.Log.Info($"{m_Shape.Name}: ordered, {m_Shape.Line.Length:0.0} m, tightest radius {m_Shape.Line.Radius:0}, steepest {m_Shape.Line.Slope * 1000f:0.0} per mille, {m_Way.Count} curves{(m_Eased == 0 ? "" : $", {m_Eased} joints made smooth")}{(m_Raised == 0f ? "" : $", rails up to {m_Raised:+0.00;-0.00} m off the line of the net")}, tracks [{string.Join(" ", m_Shape.Plan.Tracks)}], {m_Shape.Plan.Platforms.Length} platforms, look {m_Shape.Template}, hall {m_Shape.Extra:0.0} m longer at each end{(m_Shape.At == 0f ? "" : $", {m_Shape.At:0} m from halfway")}, middle {m_Shape.Line.Origin}, front {(m_Shape.Front > 0 ? "right" : "left")}{((m_Shape.Dress?.Stop ?? 0f) == 0f ? "" : $", trains stop {m_Shape.Dress.Stop:0.0} m from halfway")}, both sides {m_Shape.Back}, square there {m_Shape.Depth:0.0} m deep{(m_Shape.Tower == 0 ? "" : $", {m_Shape.Tower} stories above")}{(m_Shape.Mall == null ? "" : $", a store of {m_Shape.Mall.Storeys} storeys beside the square, side {m_Shape.Mall.Side}, {m_Shape.Mall.Deep} cells deep")}{(m_Shape.Passages == null ? "" : $", {m_Shape.Passages.Count} covered ways to other stations")}{(m_Shape.Head == null ? "" : $", terminus with the street {m_Shape.Head.Value:0.00} m from the track")}");
                 if (m_Shape.Cross is Cross c) Mod.Log.Info($"{m_Shape.Name}: takes in the track that crosses {m_CrossUp:0.0} m under it, {c.Lower.Line.Length:0.0} m, tracks [{string.Join(" ", c.Lower.Plan.Tracks)}], {c.ToLines()[0]}, bridge {c.Lower.Bridge:0.#}");
                 Order(m_Shape);
                 Forget();
@@ -423,8 +503,9 @@ namespace StationDisplayProto
         private void Order(StationShape next)
         {
             m_Next = next;
+            m_JoinRounds = 1; m_AllMade = true;
             m_CutBefore.Remove(next.Name);
-            if (next.AnyElevated || next.Cut != null) StartCuts(next);      // then Cut goes on with it
+            if (Settings.Joined || next.AnyElevated || next.Cut != null) StartCuts(next, Settings.Joined);      // then Cut goes on with it
         }
 
         /// <summary>Looking at everything around takes a few milliseconds: only when something changed, and now and then because the city may have.</summary>
@@ -484,8 +565,9 @@ namespace StationDisplayProto
             }
             float own = m_Path.Half;
             bool deep = !head && m_Role == Role.None && InGround(a, b);
-            if (deep) EndAtNodes(a, b);
-            bool cut = head ? ShortenToHead() : Shorten(deep ? LongestToNode(Settings.Longest) : Settings.Longest);
+            if (!head) EndAtNodes(a, b, deep);
+            bool cut = head ? ShortenToHead() : Shorten(deep ? LongestToNode(Settings.Longest) : LongestToJoint(Settings.Longest));
+            if (cut && !head && !deep && junction != Entity.Null && !OnWay(junction)) junction = Entity.Null;       // the station ends before it
             float length = 0f;
             foreach (Bezier4x3 c in m_Way) length += MathUtils.Length(c.xz);
             if (length < 5f) { Tell($"長さ {length:0} m（{TrackRules.MinLength:0} m 以上必要）", En($"Length {length:0} m (at least {TrackRules.MinLength:0} m needed)"), TooltipColor.Error); return false; }
@@ -493,13 +575,23 @@ namespace StationDisplayProto
             List<V3> points = Points();
             // which tracks are there, and where platforms fit between and beside them
             float extra = m_Site.Extra = Settings.Extra;
-            Survey survey = m_Site.Look(new Alignment(points), out List<Entity> nets, Settings.Neighbours ? Survey.Widest + 20f : 62f);
+            Survey survey = m_Site.Look(new Alignment(points), out List<Entity> nets, Settings.Neighbours ? Survey.Widest + 20f : 62f, true);
             survey.Extra = extra;
             Building building = Settings.Building;
             bool pair = m_Role != Role.None;
             m_MostTracks = pair ? math.min(building.MostTracks, Survey.TracksForCrossing) : building.MostTracks;
             m_Widest = pair ? math.min(building.Widest, Survey.ForCrossing) : building.Widest;
-            List<Survey.Run> tracks = survey.Tracks(Settings.Neighbours, m_MostTracks, m_Widest, own);
+            List<V3> found = points;
+            List<Survey.Run> tracks = TracksOnRails(ref survey, ref points, own, deep);
+            bool planned = tracks.Count > 0;
+            if (!planned)
+            {
+                // or as they are now, with the joints at the ends of the station
+                Survey joined = m_Site.Look(new Alignment(found), out List<Entity> its, Settings.Neighbours ? Survey.Widest + 20f : 62f);
+                joined.Extra = extra;
+                List<Survey.Run> there = TracksOnRails(ref joined, ref found, own, deep);
+                if (there.Count > 0) { survey = joined; nets = its; tracks = there; points = found; }
+            }
             if (tracks.Count > 0 && tracks.Count < building.LeastTracks)
             {
                 m_Seen = tracks.Count + " tracks";
@@ -534,7 +626,7 @@ namespace StationDisplayProto
             m_Shape = new StationShape(Settings.LookMark, points, plan: plan);
             Alignment line = m_Shape.Line;
             Alignment bent = m_Shape.Bent;      // for places of the station; line for looking at what is there
-            if (points != clicked || tracks.Count > 2 || plan.Spread != null) survey = m_Site.Look(line, out nets, Site.Reach(plan));     // from the middle of the station now, where the places of the plan are counted from
+            if (planned || points != clicked || tracks.Count > 2 || plan.Spread != null) survey = m_Site.Look(line, out nets, Site.Reach(plan), planned, plan);     // from the middle of the station now, where the places of the plan are counted from
             float street = 0f, end = 0f;
             bool[] subway = Rail.Kinds(EntityManager, survey, plan, nets);
             bool metro = subway != null && Array.IndexOf(subway, false) < 0;
@@ -575,7 +667,7 @@ namespace StationDisplayProto
                 line = new Alignment(points, line.Length / 2f + moved);
                 m_Shape = new StationShape(Settings.LookMark, points, plan: plan, at: moved);
                 bent = m_Shape.Bent;
-                survey = m_Site.Look(line, out nets, Site.Reach(plan));
+                survey = m_Site.Look(line, out nets, Site.Reach(plan), planned, plan);
             }
             int front = 0;
             bool back = false;
@@ -633,8 +725,8 @@ namespace StationDisplayProto
             float[] wells = null;
             float? rising = null;
             bool shut = m_Role == Role.Lower && gates != null;
-            StationShape Make(Mall mall, V3[][] links = null, Cross.Record cross = null) => new StationShape(Settings.LookMark, points, front, back, plan: plan, depth: depth, floor: m_Banks != null ? m_CutFloor : floor == null ? StationSpec.UsualFloor : floor.Value - line.Origin.Y, ground: floor == null ? null : Feet(bent, plan, floor.Value, first, last, m_Posts), inside: Settings.Inside || over != null || m_Role == Role.Upper, extra: extra, at: moved,
-                more: more ? MoreParts() : null, cuts: more ? m_CutsAt.ToArray() : null, head: head ? street : (float?)null, shut: shut, cross: cross, wall: m_FirstWall, tower: over != null || gates != null || m_Role != Role.None ? 0 : Settings.Tower, towerApart: Shops.Possible, mall: mall, links: links, subway: subway, over: over, halt: gates == null || !m_Small ? ((float, float)?)null : (gates.Street, gates.StreetBack), gates: gates == null || m_Small ? ((float, float)?)null : (gates.Street, gates.StreetBack), house: gates != null && gates.House, ahead: m_Ahead, dress: dress, bridge: gates == null ? 0f : m_Bridge, cut: m_Banks, wells: cross == null ? wells : null, rising: cross == null ? rising : null, toward: m_Toward, flanks: m_Flanks);
+            StationShape Make(Mall mall, V3[][] passages = null, Cross.Record cross = null) => new StationShape(Settings.LookMark, points, front, back, plan: plan, depth: depth, floor: m_Banks != null ? m_CutFloor : floor == null ? StationSpec.UsualFloor : floor.Value - line.Origin.Y, ground: floor == null ? null : Feet(bent, plan, floor.Value, first, last, m_Posts), inside: Settings.Inside || over != null || m_Role == Role.Upper, extra: extra, at: moved,
+                more: more ? MoreParts() : null, cuts: more ? m_CutsAt.ToArray() : null, head: head ? street : (float?)null, shut: shut, cross: cross, wall: m_FirstWall, tower: over != null || gates != null || m_Role != Role.None ? 0 : Settings.Tower, towerApart: Shops.Possible, mall: mall, passages: passages, subway: subway, over: over, halt: gates == null || !m_Small ? ((float, float)?)null : (gates.Street, gates.StreetBack), gates: gates == null || m_Small ? ((float, float)?)null : (gates.Street, gates.StreetBack), house: gates != null && gates.House, ahead: m_Ahead, dress: dress, bridge: gates == null ? 0f : m_Bridge, cut: m_Banks, wells: cross == null ? wells : null, rising: cross == null ? rising : null, toward: m_Toward, flanks: m_Flanks);
             m_Rises = false;
             if (front != 0) m_Shape = high ? Rising.Best((w, r) => { wells = w; rising = r; return Make(null); }, extra, Settings.Escalators, out m_Rises) : Make(null);
             if (front != 0 && over == null && gates == null && m_Toward == 0 && Settings.Mall > 0 && m_Role == Role.None) { Mall mall = FindStore(m_Shape); if (mall != null) m_Shape = Make(mall); }
@@ -824,6 +916,14 @@ namespace StationDisplayProto
             return worst;
         }
 
+        /// <summary>Does the way that is left go over this node, or end at it?</summary>
+        private bool OnWay(Entity node)
+        {
+            float3 at = EntityManager.GetComponentData<Game.Net.Node>(node).m_Position;
+            foreach (Bezier4x3 c in m_Way) if (MathUtils.Distance(c, at, out _) < 3f) return true;
+            return false;
+        }
+
         /// <summary>Moves the end back so that the station is not longer than allowed.</summary>
         private bool Shorten(float longest)
         {
@@ -980,10 +1080,11 @@ namespace StationDisplayProto
                 {
                     float under = -EarthOver(ref heights, line, 0f, z);
                     if (under < Viaduct.Least) { m_Highest = math.max(m_Highest, under); continue; }     // no need to look closer
+                    if (!float.IsNaN(spare) && d > limit - 2f * Viaduct.Least - 4f) continue;       // the stairs do not fit here either
                     HallGround(ref heights, line, plan, z, out float top, out float bottom);
                     float above = StationShape.ToMap(line, line.Map(new V3(0f, 0f, z))).Y - top;
                     m_Highest = math.max(m_Highest, above);
-                    if (!float.IsNaN(spare) || above < Viaduct.Least || above > Viaduct.Most || top - bottom > UnevenHall || Bends(line, z)) continue;
+                    if (above < Viaduct.Least || above > Viaduct.Most || top - bottom > UnevenHall || Bends(line, z)) continue;
                     if (z != 0f && plan.Spread != null) { Layout there = UnderTracks(plan, z); if (there == null || Narrow(there, out _)) continue; }
                     // stairs outside the building go on along the track, some two metres for every metre up
                     if (Settings.Inside || d <= limit - 2f * above - 4f)
@@ -991,7 +1092,7 @@ namespace StationDisplayProto
                         float least = LeastSide(points, plan, true);
                         return FreeHall(ref heights, line, plan, points, z, limit, at => { TerrainHeightData h = m_Terrain.GetHeightData(); return Look(ref h, line, plan, true, least, at) == Spot.Fine; });
                     }
-                    spare = z;
+                    if (float.IsNaN(spare)) spare = z;
                 }
             return float.IsNaN(spare) ? 0f : spare;       // Hall tells what helps
         }
@@ -1158,7 +1259,7 @@ namespace StationDisplayProto
             if (!m_Shape.Works && m_Site.Floor != null) { Band(buffer, line, 0f, math.max(line.Z0, -Viaduct.End(m_Site.Extra)), math.min(line.Z1, Viaduct.End(m_Site.Extra)), Viaduct.HallX(plan) * 2f, BadHall); return; }       // elevated, but there is no room for a square
             foreach (StationShape.Section o in m_Shape.Sections) if (!o.Bare) DrawHall(buffer, o);
             if (m_Shape.Mall != null) DrawStore(buffer);
-            if (m_Shape.Links != null) DrawLinks(buffer);
+            if (m_Shape.Passages != null) DrawLinks(buffer);
             if (m_Shape.Cross != null) DrawCross(buffer, m_Shape);
         }
 
@@ -1287,7 +1388,7 @@ namespace StationDisplayProto
 
         protected override void OnUpdate()
         {
-            List<StationToolSystem.Line> lines = m_Tools.activeTool == m_Tool ? m_Tool.Lines : m_Tools.activeTool == m_Switches ? m_Switches.Lines : null;
+            List<StationToolSystem.Line> lines = m_Tools.activeTool == m_Tool ? m_Tool.Lines : m_Tools.activeTool == m_Switches ? m_Switches.Lines : DisplaySystem.Current?.MovingLines;
             for (int i = 0; i < (lines?.Count ?? 0); i++)
             {
                 if (i == m_Tips.Count) m_Tips.Add(new StringTooltip { path = "stationDisplayTool" + i });

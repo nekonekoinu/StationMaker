@@ -20,7 +20,9 @@ namespace StationDisplayProto
 {
     /// <summary>
     /// Joints of the tracks this mod lays as one net, where the tracks lie at other places before it than behind it: made long enough for trains to go over them on wide
-    /// curves; and crossovers (Switches.cs), as long as the player wants them. The game gives such a place about 20 m whatever its nets are like. Its shape is not in the save, the game works it out whenever something there changes;
+    /// curves; and crossovers (Switches.cs), as long as the player wants them. The game gives such a place about 20 m whatever its nets are like, half of them of each net. Where trains change over at the end
+    /// of a station that would be under its platforms, and trains that stand there could not go out by another track: there it begins at the end of the platforms (Site.Free).
+    /// Its shape is not in the save, the game works it out whenever something there changes;
     /// this runs right after that and right before the rails are made, so that these, the wires and the ground follow. Also in the preview.
     /// </summary>
     public partial class JointShapeSystem : GameSystemBase
@@ -91,7 +93,7 @@ namespace StationDisplayProto
                 m_All = true;
                 m_Left.Clear(); m_Often.Clear();
             }
-            if (m_Made.Count > 512) Sweep();
+            if (m_Made.Count > 512 && UnityEngine.Time.frameCount % 300 == 0) Sweep();
             bool all = m_All;
             m_All = false;
             if (!all && m_Nodes.IsEmptyIgnoreFilter && m_Edges.IsEmptyIgnoreFilter) return;
@@ -104,12 +106,13 @@ namespace StationDisplayProto
             foreach (Entity n in Back(m_Look)) m_Look.Add(n);
             int made = 0; float least = float.MaxValue, most = 0f;
             // A preview goes on from the joints that are there: those first. And crossovers before the others, which make do with what is left.
-            for (int pass = 0; pass < 4; pass++)
+            // Between them the ends of stations, whose platforms leave only one of the nets.
+            for (int pass = 0; pass < 6; pass++)
                 foreach (Entity n in m_Look)
                 {
-                    if (EntityManager.HasComponent<Temp>(n) != pass > 1 || m_Switches.At(n) == null != (pass % 2 == 1)) continue;
+                    if (EntityManager.HasComponent<Temp>(n) != pass > 2 || (m_Switches.At(n) != null ? 0 : IsEnd(n) ? 1 : 2) != pass % 3) continue;
                     Joint j = Make(n, all);
-                    if (pass > 1) continue;
+                    if (pass > 2) continue;
                     if (j == null) { if (m_Before.Remove(n)) Ground.Ask(); continue; }
                     made++; least = math.min(least, j.Length); most = math.max(most, j.Length);
                 }
@@ -125,7 +128,13 @@ namespace StationDisplayProto
             bool preview = EntityManager.HasComponent<Temp>(node);
             if (a.Node.m_MiddleRadius > 0f || b.Node.m_MiddleRadius > 0f) return null;
             Switch own = m_Switches.At(node);
-            float wantA, wantB;
+            float wantA, wantB, divide = float.NaN;
+            // the end of a station
+            Leg last = own != null || m_Rails.AtStation(a.Edge) == m_Rails.AtStation(b.Edge) ? null : m_Rails.AtStation(a.Edge) ? a : b;
+            bool turning = false;
+            float free = 0f;
+            if (last != null && (!m_Rails.Free(last.Edge, last.AtStart, out free, out turning) || float.IsNaN(free) || Site.IsBent(free))) last = null;
+            else if (last != null) divide = (last == a ? 1f : -1f) * math.max(0.01f, Gone(last));      // the halves meet at the node
             if (own != null)
             {
                 bool first = math.dot(Out(a), own.Way) < 0f;
@@ -133,16 +142,15 @@ namespace StationDisplayProto
             }
             else
             {
-                if (s_Metres[m_Way] <= 0f) return null;
-                float aside = Aside(a, b);
-                if (aside < Least) return null;
-                wantA = wantB = math.clamp(s_Metres[m_Way] * math.sqrt(aside), Shortest, Longest) * 0.5f;
+                float aside = s_Metres[m_Way] <= 0f || !m_Rails.IsOurs(a.Edge) && !m_Rails.IsOurs(b.Edge) ? 0f : Aside(a, b);
+                if (aside < Least && (last == null || (!turning || m_Rails.Places(last.Edge).Count < 2) && !m_Rails.GoesAside(node))) return null;
+                wantA = wantB = aside < Least ? 0f : math.clamp(s_Metres[m_Way] * math.sqrt(aside), Shortest, Longest) * 0.5f;
             }
             if (!preview && !all && Restless(node, a, b)) return null;
 
-            JointShape.Side sideA = SideOf(a, own != null), sideB = SideOf(b, own != null);
+            JointShape.Side sideA = SideOf(a, own != null, last != null), sideB = SideOf(b, own != null, last != null);
             EdgeNodeGeometry nodeA = a.Node, nodeB = b.Node;
-            JointShape.Result r = JointShape.Stretch(ref sideA, ref sideB, ref nodeA, ref nodeB, wantA, wantB, own == null, out float reached, out float2 heights);
+            JointShape.Result r = JointShape.Stretch(ref sideA, ref sideB, ref nodeA, ref nodeB, wantA, wantB, own == null, divide, out float reached, out float2 heights);
             if (r != JointShape.Result.Done) return null;
             a.NewNear = sideA.Near; a.NewFar = sideA.Far; a.Deep = !JointShape.Same(a.Far, a.NewFar); a.NewNode = nodeA;
             b.NewNear = sideB.Near; b.NewFar = sideB.Far; b.Deep = !JointShape.Same(b.Far, b.NewFar); b.NewNode = nodeB;
@@ -162,8 +170,25 @@ namespace StationDisplayProto
             return j;
         }
 
-        /// <summary>A crossover gets what it needs before a joint at the other end of the net does.</summary>
-        private JointShape.Side SideOf(Leg l, bool own)
+        /// <summary>How many metres of a net the joint has now.</summary>
+        private float Gone(Leg l) => math.dot((l.Near.m_Left.a + l.Near.m_Right.a).xz * 0.5f - LineOf(l.Edge, l.AtStart).a.xz, Leave(l.Edge, l.AtStart));
+
+        /// <summary>One of the nets there is under the platforms of a station, and a joint begins at their end.</summary>
+        private bool IsEnd(Entity node)
+        {
+            if (!EntityManager.Exists(node) || !EntityManager.HasBuffer<ConnectedEdge>(node)) return false;
+            DynamicBuffer<ConnectedEdge> edges = EntityManager.GetBuffer<ConnectedEdge>(node, true);
+            int n = 0;
+            for (int i = 0; i < edges.Length; i++)
+            {
+                Entity e = edges[i].m_Edge;
+                if (EntityManager.HasComponent<Edge>(e) && !EntityManager.HasComponent<Deleted>(e) && m_Rails.AtStation(e)) n++;
+            }
+            return n == 1;
+        }
+
+        /// <summary>A crossover gets what it needs before a joint at the other end of the net does. "end": the joint is at the end of a station.</summary>
+        private JointShape.Side SideOf(Leg l, bool own, bool end)
         {
             Edge ends = EntityManager.GetComponentData<Edge>(l.Edge);
             Entity far = l.AtStart ? ends.m_End : ends.m_Start;
@@ -174,13 +199,27 @@ namespace StationDisplayProto
                 float has = math.distance((l.Far.m_Left.d + l.Far.m_Right.d).xz * 0.5f, EntityManager.GetComponentData<Node>(far).m_Position.xz);
                 r.Room = math.max(0f, r.Room - math.max(0f, (math.dot(Leave(l.Edge, !l.AtStart), there.Way) < 0f ? there.Before : there.After) - has));
             }
-            if (!own && m_Rails.AtStation(l.Edge) && m_Rails.Free(l.Edge, l.AtStart) is float free && !Site.IsBent(free))
+            if (own) { }
+            else if (!m_Rails.AtStation(l.Edge)) { if (end && there == null) r.Room = math.max(r.Room, (JointShape.Length(l.Near) + JointShape.Length(l.Far)) * (IsEnd(far) ? 0.48f : Most)); }     // between two stations each end gets its half
+            else if (m_Rails.Free(l.Edge, l.AtStart, out float free, out _) && !Site.IsBent(free))
             {
-                Entity here = l.AtStart ? ends.m_Start : ends.m_End;
-                r.Room = math.clamp(free - math.distance((l.Near.m_Left.a + l.Near.m_Right.a).xz * 0.5f, EntityManager.GetComponentData<Node>(here).m_Position.xz), 0f, r.Room);
+                // the net itself may begin some metres before or behind the node
+                r.Line = LineOf(l.Edge, l.AtStart);
+                float taken = Gone(l);
+                r.Room = float.IsNaN(free) ? 0f : math.min(end ? free - taken : math.max(0f, free - taken), r.Room);
             }
-            if (EntityManager.HasComponent<Owner>(l.Edge)) r.Room = 0f;     // tracks inside a station of the game or another mod stay where their platforms are
+            if (DisplaySystem.OfOther(EntityManager, l.Edge)) r.Room = 0f;     // tracks inside a station of the game or another mod stay where their platforms are
             return r;
+        }
+
+        /// <summary>How much of the net behind a station the joint at its end may take when there is another joint at that net's other end.</summary>
+        private const float Most = 0.6f;
+
+        /// <summary>The net's own curve, from that end on.</summary>
+        private Bezier4x3 LineOf(Entity edge, bool atStart)
+        {
+            Bezier4x3 c = EntityManager.GetComponentData<Curve>(edge).m_Bezier;
+            return atStart ? c : MathUtils.Invert(c);
         }
 
         private float2 Leave(Entity edge, bool atStart)
@@ -257,7 +296,7 @@ namespace StationDisplayProto
                 if (!preview) break;
                 at = real;
             }
-            if (b == null || a.Fixed || m_Switches.At(node) == null && (!m_Rails.IsOurs(a.Edge) && !m_Rails.IsOurs(b.Edge) || !MayGive(a) || !MayGive(b))) return false;
+            if (b == null || a.Fixed || m_Switches.At(node) == null && (!m_Rails.IsOurs(a.Edge) && !m_Rails.IsOurs(b.Edge) && m_Rails.AtStation(a.Edge) == m_Rails.AtStation(b.Edge) || !MayGive(a) || !MayGive(b))) return false;
             if (!Read(a) || !Read(b)) return false;
             if (!b.Fixed) return true;
             // the preview goes on from a joint that stays: from what it was like before it was made longer
@@ -277,7 +316,57 @@ namespace StationDisplayProto
         internal bool IsSwitch(Entity node) => m_Switches.At(node) != null;
 
         /// <summary>Tracks along platforms give a joint only what lies before these.</summary>
-        private bool MayGive(Leg l) => !m_Rails.AtStation(l.Edge) || m_Rails.Free(l.Edge, l.AtStart) >= 0f;
+        private bool MayGive(Leg l) => !m_Rails.AtStation(l.Edge) || m_Rails.Free(l.Edge, l.AtStart, out _, out _);
+
+        /// <summary>
+        /// The tracks of a net as they will be with a station whose platforms end at one of its nodes or before it: this joint begins behind them then. Rails on that half of the net
+        /// that is next to the node, up to it.
+        /// </summary>
+        internal List<Bezier4x3> Unjoined(Entity edge, bool atStart)
+        {
+            var r = new List<Bezier4x3>();
+            var l = new Leg { Edge = edge, AtStart = atStart };
+            if (!Read(l)) return r;
+            Edge ends = EntityManager.GetComponentData<Edge>(edge);
+            Leg here = MadeOf(atStart ? ends.m_Start : ends.m_End, edge, out int first), there = MadeOf(atStart ? ends.m_End : ends.m_Start, edge, out int other);
+            // as the game made it: what the first of the two joints found there
+            Segment near = there != null && there.Deep && (here == null || other < first) ? JointShape.Turn(there.Far) : here != null ? here.Near : l.Near;
+            Bezier4x3 line = LineOf(edge, atStart);
+            near = JointShape.Extend(near, math.dot((near.m_Left.a + near.m_Right.a).xz * 0.5f - line.a.xz, Leave(edge, atStart)), line);
+            foreach ((float across, float up) in m_Rails.Places(edge))
+            {
+                Bezier4x3 rail = MathUtils.Lerp(near.m_Left, near.m_Right, atStart ? across : 1f - across);
+                rail.a.y += up; rail.b.y += up; rail.c.y += up; rail.d.y += up;
+                r.Add(rail);
+            }
+            return r;
+        }
+
+        /// <summary>The other half of the net, as it is now.</summary>
+        internal List<Bezier4x3> Rest(Entity edge, bool atStart)
+        {
+            var r = new List<Bezier4x3>();
+            var l = new Leg { Edge = edge, AtStart = atStart };
+            if (!Read(l)) return r;
+            Edge ends = EntityManager.GetComponentData<Edge>(edge);
+            Leg here = MadeOf(atStart ? ends.m_Start : ends.m_End, edge, out _);
+            Segment far = here != null && here.Deep ? here.Far : l.Far;
+            foreach ((float across, float up) in m_Rails.Places(edge))
+            {
+                Bezier4x3 rail = MathUtils.Lerp(far.m_Left, far.m_Right, atStart ? across : 1f - across);
+                rail.a.y += up; rail.b.y += up; rail.c.y += up; rail.d.y += up;
+                r.Add(rail);
+            }
+            return r;
+        }
+
+        private Leg MadeOf(Entity node, Entity edge, out int number)
+        {
+            number = 0;
+            if (!m_Made.TryGetValue(node, out Joint j)) return null;
+            number = j.Number;
+            return j.A.Edge == edge ? j.A : j.B.Edge == edge ? j.B : null;
+        }
 
         private bool Read(Leg l)
         {
@@ -385,6 +474,21 @@ namespace StationDisplayProto
             return next;
         }
 
+        /// <summary>Is the joint at this node longer than the game makes it?</summary>
+        public bool IsLong(Entity node) => m_Made.ContainsKey(node);
+
+        /// <summary>
+        /// The game takes all of a joint for its node, and makes no other node there. Those at the ends of these tracks get their first shape back; they are made long again in this same frame, after the
+        /// game has looked where new nodes go.
+        /// </summary>
+        public void Shorten(IEnumerable<Entity> tracks)
+        {
+            var ends = new HashSet<Entity>();
+            foreach (Entity e in tracks) if (EntityManager.Exists(e) && EntityManager.HasComponent<Edge>(e)) { Edge n = EntityManager.GetComponentData<Edge>(e); ends.Add(n.m_Start); ends.Add(n.m_End); }
+            ends.RemoveWhere(n => !m_Made.ContainsKey(n));
+            if (ends.Count > 0) foreach (Entity n in Back(ends)) m_Often.Remove(n);       // this is not the game making them anew for ever, see Restless
+        }
+
         /// <summary>The nodes at the other ends of the two nets of a joint.</summary>
         private List<Entity> Beside(Entity node)
         {
@@ -446,6 +550,19 @@ namespace StationDisplayProto
         public void Later(Entity node) { m_Settle.Add(node); m_SettleAt = UnityEngine.Time.frameCount + SettleAfter; }
 
         /// <summary>Has the game make the place anew, and this after it.</summary>
+        /// <summary>
+        /// A station was dragged about and has come to rest. While it was in hand the game made the joints at its ends anew in every frame, and that looks like one that finds no rest: those that were
+        /// left alone for it get another try. One that really finds none is left again soon after.
+        /// </summary>
+        public void Calm()
+        {
+            if (m_Left.Count == 0) return;
+            Mod.Log.Info($"{m_Left.Count} joints that were left as the game makes them are looked at again");
+            foreach (Entity n in m_Left) Later(n);
+            m_Left.Clear();
+            m_Often.Clear();
+        }
+
         public void Again(Entity node)
         {
             if (!EntityManager.Exists(node) || EntityManager.HasComponent<Deleted>(node) || EntityManager.HasComponent<Temp>(node) || !EntityManager.HasBuffer<ConnectedEdge>(node)) return;
@@ -465,6 +582,28 @@ namespace StationDisplayProto
         protected override void OnCreate() { base.OnCreate(); m_Joints = World.GetOrCreateSystemManaged<JointShapeSystem>(); }
 
         protected override void OnUpdate() => m_Joints.Undo();
+
+        /// <summary>
+        /// Before all others that stand before the game's own system, whichever mod was loaded first: one of them may work out the shapes in the place of the game (Node Controller does), and would
+        /// take the long joints for what the nets are like.
+        /// </summary>
+        public static void Register(UpdateSystem update)
+        {
+            try
+            {
+                MethodInfo put = typeof(UpdateSystem).GetMethod("Register", BindingFlags.NonPublic | BindingFlags.Instance, null,
+                    new[] { typeof(int), typeof(ComponentSystemBase), typeof(ComponentSystemBase), typeof(SystemUpdatePhase) }, null);
+                if (put != null)
+                {
+                    // those of mods are at -1000000 and a little more
+                    put.Invoke(update, new object[] { -2000000, update.World.GetOrCreateSystemManaged<JointUndoSystem>(), update.World.GetOrCreateSystemManaged<GeometrySystem>(), SystemUpdatePhase.Modification4 });
+                    return;
+                }
+                Mod.Log.Warn("The game does not keep the order of its systems as it did; joints of tracks may come out wrong together with mods that work out the shapes of nets");
+            }
+            catch (Exception e) { Mod.Log.Warn(e, "Could not put the joints of tracks before other mods"); }
+            update.UpdateBefore<JointUndoSystem, GeometrySystem>(SystemUpdatePhase.Modification4);
+        }
     }
 
     /// <summary>
@@ -491,6 +630,8 @@ namespace StationDisplayProto
         }
 
         public void Ask() => m_At = UnityEngine.Time.frameCount + After;
+
+        protected override void OnGamePreload(Purpose purpose, GameMode mode) { base.OnGamePreload(purpose, mode); m_At = -1; }
 
         protected override void OnUpdate()
         {

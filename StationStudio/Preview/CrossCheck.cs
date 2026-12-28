@@ -77,6 +77,7 @@ static class CrossRun
                         if (n > 2) continue; var c = new StationShape("modern", line, 1, true, plan: plan, floor: -up, ground: ground, inside: true, at: at, links: new[] { laid }); var again = StationShape.Parse(c.ToText()); if (again.Name != c.Name || again.Links?.Count != 1) e.Add("the record loses the way");
                         var wc = new Walkways(c); var first = wc.ToMap(wc.Ways[wc.OwnWays].A); var last = wc.ToMap(wc.Ways[^1].D); if (Vector3.Distance(first, laid[0]) > .02f || Vector3.Distance(last, laid[^1]) > .02f) e.Add("the way is elsewhere");
                         for (int l = 0; l < 3; l++) { var with = ModernStation.Build(c, l); var without = ModernStation.Build(b, l); if (with.Triangles <= without.Triangles) e.Add("no covered way to be seen"); if (with.V.Any(v => !float.IsFinite(v.P.X + v.P.Y + v.P.Z + v.N.X + v.N.Y + v.N.Z))) e.Add("not a number"); var near = with.V.Skip(without.V.Count).Select(v => Map(c, v.P)); if (near.Any(v => laid.Zip(laid.Skip(1), (x, y) => Vector3.Distance(v, x + (y - x) * Math.Clamp(Vector3.Dot(v - x, y - x) / (y - x).LengthSquared(), 0, 1))).Min() > 4.2f)) e.Add("the covered way is not where its ways are"); }
+                        Own(c, b, e);
                     }
                 }
                 if (n == 0) e.Add("no way between the stations");
@@ -85,6 +86,26 @@ static class CrossRun
         });
         for (int i = 0; i < jobs.Count; i++) { if (text[i] == null) continue; if (text[i].StartsWith("FAIL")) bad++; if (why[i] == Crossing.Why.None) fits++; seen[why[i]] = seen.GetValueOrDefault(why[i]) + 1; Console.WriteLine(text[i]); }
         Console.WriteLine($"{(bad == 0 ? "all" : bad + " bad of")} {jobs.Count} crossings ok, {string.Join(", ", seen.Select(p => p.Key + " " + p.Value))}");
+    }
+
+    /// <summary>The covered ways as things of their own look and lie the same as built into the station, and the station is as without them.</summary>
+    static void Own(StationShape linked, StationShape bare, List<string> e)
+    {
+        var o = StationShape.Parse(linked.ToText().Replace("\nlink ", "\npassage ")); if (o.Passages?.Count != linked.Links.Count || o.Links != null) { e.Add("the record loses the covered way of its own"); return; }
+        if (StationShape.Parse(o.ToText()).Name != o.Name || o.Name == linked.Name || o.Name == bare.Name) e.Add("the name with a covered way of its own"); if (new Walkways(o).Ways.Count != new Walkways(bare).Ways.Count) e.Add("the ways of the station with a covered way of its own");
+        for (int l = 0; l < 3; l++)
+        {
+            var with = ModernStation.Build(linked, l); var without = ModernStation.Build(bare, l); var station = ModernStation.Build(o, l); if (station.V.Count != without.V.Count) e.Add("the station differs"); int at = with.V.Count, all = 0; for (int i = 0; i < o.Passages.Count; i++) all += ModernStation.BuildPassage(o, i, l).V.Count; at -= all; int lamps = 0; float off = 0, far = 0;
+            if (all != with.V.Count - without.V.Count) { e.Add($"a covered way of its own has {all} corners, not {with.V.Count - without.V.Count}"); continue; }
+            var sorted = with.V.Select(v => Map(linked, v.P)).ToList(); var place = new HashSet<(int, int, int)>(); foreach (var p in sorted) for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) for (int z = -1; z <= 1; z++) place.Add(((int)MathF.Round(p.X * 50) + x, (int)MathF.Round(p.Y * 50) + y, (int)MathF.Round(p.Z * 50) + z));
+            for (int i = 0; i < o.Passages.Count; i++) { var m = ModernStation.BuildPassage(o, i, l); lamps += m.Lamps.Count; var mid = Passage.Middle(o.Passages[i]); foreach (var v in m.V) { var p = v.P + mid; if (!place.Contains(((int)MathF.Round(p.X * 50), (int)MathF.Round(p.Y * 50), (int)MathF.Round(p.Z * 50)))) { off++; far = MathF.Max(far, sorted.Min(q => Vector3.Distance(p, q))); } } }
+            if (far > 0.06f /* what the way through the building's and the model's coordinates loses */) e.Add($"{off} corners of a covered way of its own are elsewhere, up to {far:0.000} m"); if (with.Lamps.Count - without.Lamps.Count != lamps) e.Add("lamps of a covered way of its own");
+        }
+        foreach (var way in o.Passages)
+        {
+            var ring = Passage.Ring(way); foreach (var p in way) if (!Passage.Beside(way, p, -1.4f)) e.Add("a place on the way is not on it");
+            for (int i = 0; i < ring.Length; i++) for (int j = i + 2; j < ring.Length; j++) { if (i == 0 && j == ring.Length - 1) continue; Vector2 a = ring[i], b = ring[i + 1], c = ring[j], d = ring[(j + 1) % ring.Length]; float S(Vector2 x, Vector2 y, Vector2 z) => (y.X - x.X) * (z.Y - x.Y) - (y.Y - x.Y) * (z.X - x.X); if (S(a, b, c) * S(a, b, d) < 0 && S(c, d, a) * S(c, d, b) < 0) { e.Add("the ground of a covered way crosses itself"); i = j = ring.Length; } }
+        }
     }
 
     /// <summary>One building round two stations that cross, for many heights, angles and tracks.</summary>

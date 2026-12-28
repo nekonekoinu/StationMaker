@@ -9,8 +9,9 @@ using StationStudio;
 namespace StationDisplayProto
 {
     /// <summary>
-    /// The records of stations that versions up to 0.60 kept beside the saves, one small text file each, for all cities together. Now each city carries its
-    /// own, see StationRecords. The files are only read, for cities that were last saved with such a version; nothing is written here or taken away.
+    /// Copies of the records of stations beside the saves, one small text file each, for all cities together. Each city carries its own records, see
+    /// StationRecords; up to 0.60 there were only these files. They are read for cities that have none: last saved with such a version, or without this mod,
+    /// when the game leaves the records out and keeps the names. A file is written once and never changed or taken away.
     /// </summary>
     public static class ShapeStore
     {
@@ -27,7 +28,30 @@ namespace StationDisplayProto
         /// <summary>All of them, for when it is not known which.</summary>
         public static List<StationBox.Entry> All() => Names().Select(n => new StationBox.Entry(StationBox.Station, n, Read(n))).Where(e => e.Text != null).ToList();
 
-        private static string[] Names() => Directory.Exists(Folder) ? Directory.GetFiles(Folder, "*.txt").Select(Path.GetFileNameWithoutExtension).ToArray() : Array.Empty<string>();
+        private static string[] Names()
+        {
+            try { return Directory.Exists(Folder) ? Directory.GetFiles(Folder, "*.txt").Select(Path.GetFileNameWithoutExtension).ToArray() : Array.Empty<string>(); }
+            catch (Exception e) { Mod.Log.Error(e, "Could not look for the copies of the station records"); return Array.Empty<string>(); }
+        }
+
+        private static bool s_Failed;
+        /// <summary>Another city comes: what kept the copies from being written may be over.</summary>
+        public static void Again() => s_Failed = false;
+
+        /// <summary>A copy of a record of a station that was made. Once it is there it stays as it is.</summary>
+        public static void Keep(string name, string text)
+        {
+            if (s_Failed) return;
+            try
+            {
+                string file = Path.Combine(Folder, name + ".txt");
+                if (File.Exists(file) || StationShape.Parse(text).Name != name) return;
+                Directory.CreateDirectory(Folder);
+                File.WriteAllText(file + ".part", text, new UTF8Encoding(false));
+                File.Move(file + ".part", file);
+            }
+            catch (Exception e) { s_Failed = true; Mod.Log.Warn(e, "Could not write a copy of a station record; the save has it all the same"); }
+        }
 
         private static string Read(string name)
         {

@@ -23,13 +23,13 @@ namespace StationDisplayProto
     /// are two. The name of the class must not be "Setting": the game saves by that name.
     /// </summary>
     [FileLocation("ModsSettings/StationMaker/StationMaker")]
-    [SettingsUITabOrder(General, Keys)]
-    [SettingsUIGroupOrder(Signs, Menu, Help, Bindings, Reset)]
-    [SettingsUIShowGroupName(Signs, Menu, Help)]
+    [SettingsUITabOrder(General, Keys, OtherModsTab)]
+    [SettingsUIGroupOrder(Signs, Menu, Help, Others, Bindings, Reset)]
+    [SettingsUIShowGroupName(Signs, Menu, Help, Others)]
     public class StationMakerKeys : ModSetting
     {
-        public const string General = "General", Keys = "Keybinds";
-        public const string Signs = "Signs", Menu = "Menu", Help = "Help", Bindings = "Bindings", Reset = "Reset";
+        public const string General = "General", Keys = "Keybinds", OtherModsTab = "OtherMods";
+        public const string Signs = "Signs", Menu = "Menu", Help = "Help", Others = "Others", Bindings = "Bindings", Reset = "Reset";
         public const string Action = "ToggleMenu", Stations = "OpenStations", Tracks = "OpenTracks", Lines = "OpenLines", Crossover = "OpenCrossover", Build = "Build";
 
         public StationMakerKeys(IMod mod) : base(mod) { }
@@ -80,6 +80,13 @@ namespace StationDisplayProto
         [Exclude]
         [SettingsUISection(General, Help)]
         public string Version => Mod.Version;
+
+        /// <summary>Text only: which other mods change what stations are made with.</summary>
+        [Exclude]
+        [SettingsUIMultilineText]
+        [SettingsUIDisplayName(typeof(Compatibility), nameof(Compatibility.Text))]
+        [SettingsUISection(OtherModsTab, Others)]
+        public string OtherMods => "";
 
         // ------------------------------------------------------------ keys
 
@@ -158,9 +165,11 @@ namespace StationDisplayProto
                 [s_Keys.GetBindingMapLocaleID()] = "Station Maker",
                 [s_Keys.GetOptionTabLocaleID(StationMakerKeys.General)] = ja ? "全般" : Or("General"),
                 [s_Keys.GetOptionTabLocaleID(StationMakerKeys.Keys)] = ja ? "キーバインド" : Or("Keybinds"),
+                [s_Keys.GetOptionTabLocaleID(StationMakerKeys.OtherModsTab)] = ja ? "ほかの MOD" : Or("Other mods"),
                 [s_Keys.GetOptionGroupLocaleID(StationMakerKeys.Signs)] = ja ? "看板" : Or("Signs"),
                 [s_Keys.GetOptionGroupLocaleID(StationMakerKeys.Menu)] = ja ? "メニュー" : Or("Menu"),
                 [s_Keys.GetOptionGroupLocaleID(StationMakerKeys.Help)] = ja ? "サポート" : Or("Support"),
+                [s_Keys.GetOptionGroupLocaleID(StationMakerKeys.Others)] = ja ? "ほかの MOD との競合の可能性" : Or("Potential conflicts with other mods"),
             };
             void Option(string name, string label, string note)
             {

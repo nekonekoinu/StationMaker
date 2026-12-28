@@ -18,6 +18,7 @@ using StationStudio;
 using Unity.Collections;
 using Unity.Entities;
 using Unity.Mathematics;
+using UnityEngine.InputSystem;
 using GeometryFlags = Game.Objects.GeometryFlags;
 
 namespace StationDisplayProto
@@ -100,6 +101,7 @@ namespace StationDisplayProto
             m_Names = World.GetOrCreateSystemManaged<NameSystem>();
             m_Stores = GetEntityQuery(ComponentType.ReadOnly<PrefabRef>(), ComponentType.ReadOnly<Game.Buildings.CommercialProperty>(), ComponentType.ReadOnly<Game.Objects.Transform>(), ComponentType.Exclude<Deleted>(), ComponentType.Exclude<Temp>());
             m_Buildings = GetEntityQuery(ComponentType.ReadOnly<PrefabRef>(), ComponentType.ReadOnly<Game.Buildings.TransportStation>(), ComponentType.Exclude<Deleted>(), ComponentType.Exclude<Temp>());
+            CreateOwn();
             m_BothWays = new BothWays(World, GetEntityQuery(BothWays.Marked));
             m_OnPillars = new OnPillars(World, GetEntityQuery(OnPillars.Raised));
             m_HiddenPaths = new HiddenPaths(World);
@@ -109,7 +111,8 @@ namespace StationDisplayProto
             m_TrafficConfiguration = GetEntityQuery(ComponentType.ReadOnly<TrafficConfigurationData>());
             m_Lamps = new Lamps(World);
             m_Exits = new Exits(World);
-            m_Upgrades = new Upgrades(World);
+            Small = new SmallSizes(World);
+            m_Upgrades = new Upgrades(World, Small);
             m_Room = World.GetOrCreateSystemManaged<ZoneRoomSystem>();
             m_InnerWays = new InnerWays(World, GetEntityQuery(InnerWays.Marked));
             m_OwnGround = new OwnGround(World);
@@ -124,6 +127,8 @@ namespace StationDisplayProto
         private InnerWays m_InnerWays;     // null = it failed once
         private int m_CheckWarnings;
         private Upgrades m_Upgrades;
+        /// <summary>The prefabs of ours that count as little more than nothing right now.</summary>
+        internal SmallSizes Small { get; private set; }
         private OwnGround m_OwnGround;
         private int m_CheckExits, m_CheckAnnexes;
         private readonly HashSet<Entity> m_Looked = new HashSet<Entity>();
@@ -139,11 +144,16 @@ namespace StationDisplayProto
             foreach (Entity e in stations)
             {
                 if (!ours.TryGetValue(EntityManager.GetComponentData<PrefabRef>(e).m_Prefab, out StationShape s)) continue;
-                if (Services.Complete(EntityManager, e, m_Shapes[s.Name], grace)) equipped++;
-                if (m_Upgrades.Equip(e)) open++;
-                if (m_Exits.Join(e, s)) m_CheckExits = 10;
                 try
                 {
+                    if (Services.Complete(EntityManager, e, m_Shapes[s.Name], grace)) equipped++;
+                    if (m_Upgrades.Equip(e)) open++;
+                    if (m_Rejoin.Remove(e) ? m_Exits.JoinAll(e, Now(e, s)) : m_Exits.Join(e, Now(e, s))) m_CheckExits = 10;
+                }
+                catch (Exception x) { Mod.Log.Error(x, s.Name + ": could not be completed"); }
+                try
+                {
+                    if (Now(e, s).IsMoved) continue;      // the ground is another there; its paths are where they were put
                     int put = m_OwnGround.Hold(e, OwnGround.Known(s), 0.75f, false, out _, out float off);
                     if (put > 0) Mod.Log.Info($"{s.Name}: {put} paths of its entrances are back on the ground there, from which they were up to {off:0.0} m off; {m_OwnGround.Bridges} were bridges");
                 }
@@ -165,8 +175,8 @@ namespace StationDisplayProto
             using NativeArray<Entity> buildings = m_Buildings.ToEntityArray(Allocator.Temp);
             foreach (Entity e in buildings)
             {
-                if (!m_Prefabs.TryGetPrefab(EntityManager.GetComponentData<PrefabRef>(e).m_Prefab, out BuildingPrefab p) || p == null || !Working.Standing.TryGetValue(p, out float3[] places) || !m_Planted.Add(e)) continue;
-                if (!EntityManager.HasBuffer<Game.Objects.SubObject>(e) || EntityManager.HasComponent<Updated>(e)) continue;
+                if (!m_Prefabs.TryGetPrefab(EntityManager.GetComponentData<PrefabRef>(e).m_Prefab, out BuildingPrefab p) || p == null || !Working.Standing.TryGetValue(p, out float3[] places)) continue;
+                if (!EntityManager.HasBuffer<Game.Objects.SubObject>(e) || EntityManager.HasComponent<Updated>(e) || !m_Planted.Add(e)) continue;
                 Game.Objects.Transform t = EntityManager.GetComponentData<Game.Objects.Transform>(e);
                 DynamicBuffer<Game.Objects.SubObject> parts = EntityManager.GetBuffer<Game.Objects.SubObject>(e, true);
                 var there = new List<float2>();
@@ -181,9 +191,16 @@ namespace StationDisplayProto
             if (changed > 0) m_CheckAnnexes = 90;
         }
 
-        /// <summary>Several changes in a row are looked at once, shortly after the last.</summary>
-        public void TracksChanged() { m_CheckTracks = 10; m_CheckAnnexes = 90; m_CheckTowers = 3; }
-        private int m_CheckTowers;
+        /// <summary>Several changes in a row are looked at once, shortly after the last, but not later than a few seconds after the first.</summary>
+        public void TracksChanged()
+        {
+            if (m_CheckTracks == 0) m_TracksHeld = 0;
+            if (m_TracksHeld < 200) { m_TracksHeld += 10 - m_CheckTracks; m_CheckTracks = 10; }
+            m_CheckAnnexes = 90; m_CheckTowers = 3;
+            m_Turns.Clear();
+        }
+        private int m_CheckTowers, m_TracksHeld;
+        private bool m_CheckRest;       // the stations themselves are to be looked at once no other is being built
 
         /// <summary>Something was built, changed or removed that paths may be joined to.</summary>
         public void NetsChanged()
@@ -232,16 +249,19 @@ namespace StationDisplayProto
             if (hidden + shown > 0) Mod.Log.Info($"Paths at the entrances: {hidden} are not seen any more, {shown} lead nowhere and are seen while footpaths are drawn");
         }
 
-        /// <summary>The working stations in this city. "below": also the platforms of one on the track that crosses under it, as if they were a station.</summary>
+        /// <summary>The working stations in this city, as they stand there now. "below": also the platforms of one on the track that crosses under it, as if they were a station.</summary>
         public List<StationShape> Standing(bool below = false)
         {
             var shapes = new List<StationShape>();
             if (m_Shapes.Count == 0) return shapes;
-            using (NativeArray<PrefabRef> placed = m_Buildings.ToComponentDataArray<PrefabRef>(Allocator.Temp))
+            Dictionary<Entity, StationShape> ours = WorkingStations();
+            using NativeArray<Entity> placed = m_Buildings.ToEntityArray(Allocator.Temp);
+            foreach (Entity e in placed)
             {
-                var ours = new Dictionary<Entity, StationShape>();
-                foreach (StaticObjectPrefab p in m_Shapes.Values) { StationShape s = Library.Of(p).Shape; if (s.Works) ours[m_Prefabs.GetEntity(p)] = s; }
-                foreach (PrefabRef p in placed) if (ours.TryGetValue(p.m_Prefab, out StationShape s)) { shapes.Add(s); if (below && s.Cross != null) shapes.Add(s.Cross.Lower); }
+                if (!ours.TryGetValue(EntityManager.GetComponentData<PrefabRef>(e).m_Prefab, out StationShape made)) continue;
+                StationShape s = Now(e, made);
+                shapes.Add(s);
+                if (below && s.Cross != null) shapes.Add(s.Cross.Lower);
             }
             return shapes;
         }
@@ -263,7 +283,7 @@ namespace StationDisplayProto
         private bool m_InCity, m_OutlinesFailed;
         private ZoneRoomSystem m_Room;
 
-        /// <summary>The stations that work, by the game's number for their prefab.</summary>
+        /// <summary>The stations that work, by the game's number for their prefab, as they were made. One that stands in the city may have been moved since: see Now.</summary>
         public Dictionary<Entity, StationShape> WorkingStations()
         {
             if (m_Working != null && m_WorkingOf == m_Shapes.Count) return m_Working;       // shapes are only ever added
@@ -363,9 +383,11 @@ namespace StationDisplayProto
         private int m_CheckEnds;
         private string m_EndsTold = "";
         private JointShapeSystem m_Joints;
+        private StationToolSystem m_StationTool;
 
         private void CheckTracks()
         {
+            KeepOwn();
             List<StationShape> shapes = Standing(true);
             World.GetOrCreateSystemManaged<PoleSystem>().SetStations(shapes);
             try { foreach (Entity e in (m_EndNodes ??= new EndNodes(World)).Update(shapes)) m_BothWays.Refresh(e); }
@@ -373,6 +395,7 @@ namespace StationDisplayProto
             var tracks = new Dictionary<Entity, TrackEnd>();
             var wide = new Dictionary<Entity, WideTrack>();
             m_BothWays.Update(shapes, tracks, wide, out int added, out int removed);
+            if (added + removed > 0) m_Turns.Clear();
             Narrow();
             List<Entity> changed = m_OnPillars.Update(shapes, out int up, out int back);
             foreach (Entity e in changed) m_BothWays.Refresh(e);
@@ -394,8 +417,10 @@ namespace StationDisplayProto
                 return;
             }
             if (!m_Parapet) MakeParapet(false);
+            if (m_InCity) { KeepInPlace(); WatchOwn(); }
             Kinds.Update();
             (m_Joints ??= World.GetOrCreateSystemManaged<JointShapeSystem>()).Settle();
+            (m_StationTool ??= World.GetOrCreateSystemManaged<StationToolSystem>()).Watch();
             try { m_Upgrades.Guard(); }
             catch (Exception e) { if (!m_GuardFailed) Mod.Log.Error(e, "Could not look at the upgrades of stations"); m_GuardFailed = true; }
             if (++m_CheckWarnings >= 4)
@@ -412,18 +437,34 @@ namespace StationDisplayProto
                 try { Footprints.Update(this, m_Prefabs); m_Room.Renew(); }
                 catch (Exception e) { Mod.Log.Error(e, "Could not work out the outlines of the stations"); m_OutlinesFailed = true; }
             }
+            if (m_CheckMoved > 0 && !(Mouse.current != null && (Mouse.current.leftButton.isPressed || Mouse.current.rightButton.isPressed)) /* it may go on */ && --m_CheckMoved == 0)
+            {
+                try { AfterMoves(); }
+                catch (Exception e) { Mod.Log.Error(e, "Could not look at the stations that were moved"); }
+            }
             if (m_CheckEnds > 0 && --m_CheckEnds == 0) { LookAtEnds(); LookAtStops(); }
             if (m_CheckTracks > 0 && --m_CheckTracks == 0)
             {
                 try { CheckTracks(); }
                 catch (Exception e) { Mod.Log.Error(e, "Could not look at the tracks under the stations"); }
-                if (!Busy)
-                {
-                    try { Complete(); }
-                    catch (Exception e) { Mod.Log.Error(e, "Could not complete the stations of older versions"); }
-                    try { Plant(); }
-                    catch (Exception e) { Mod.Log.Error(e, "Could not look for the trees of the stations"); }
-                }
+                m_CheckRest = true;
+            }
+            if (m_CheckRest && !Busy)
+            {
+                m_CheckRest = false;
+                try { Complete(); }
+                catch (Exception e) { Mod.Log.Error(e, "Could not complete the stations of older versions"); }
+                try { Register(); RenewPosts(); }
+                catch (Exception e) { Mod.Log.Error(e, "Could not look at what goes with the stations"); }
+                try { ReturnStops(); }
+                catch (Exception e) { Mod.Log.Error(e, "Could not look for the stops of the stations"); }
+                try { Plant(); }
+                catch (Exception e) { Mod.Log.Error(e, "Could not look for the trees of the stations"); }
+            }
+            if (m_CheckStops > 0 && --m_CheckStops == 0)
+            {
+                try { LookAtReturned(); }
+                catch (Exception e) { Mod.Log.Error(e, "Could not look for the stops of the stations"); }
             }
             if (m_CheckAnnexes > 0 && --m_CheckAnnexes == 0)
             {
@@ -434,8 +475,6 @@ namespace StationDisplayProto
             {
                 try { DropTowers(); }
                 catch (Exception e) { Mod.Log.Error(e, "Could not look for buildings without their station"); }
-                try { DropPosts(); }
-                catch (Exception e) { Mod.Log.Error(e, "Could not look for columns without their station"); }
             }
             if (m_CheckShops > 0 && --m_CheckShops == 0)
             {
@@ -515,14 +554,15 @@ namespace StationDisplayProto
                     if (!o.Work.IsCompleted) return false;
                     Library.Built built = o.Work.Result;
                     o.Prefab = Library.AddShape(m_Prefabs, o.Shape, built);
+                    if (!Registered(o.Prefab)) throw new Exception("the game did not take the station in");
                     World.GetOrCreateSystemManaged<StationRecords>().Made(o.Shape);     // the save takes it from there
-                    m_Shapes.Add(o.Shape.Name, o.Prefab);
+                    m_Shapes[o.Shape.Name] = o.Prefab;
                     Mod.NameStations(new[] { o.Prefab });
                     o.Stage = Stage.Registered;
                     return false;
 
                 case Stage.Registered:
-                    if (!Settle(o.Prefab) || Library.Of(o.Prefab)?.Shop is BuildingPrefab shop && !ShopReady(shop) || Library.Of(o.Prefab) is Library.Info lodging && (lodging.Lodgers().Any(l => !ShopReady(l.Prefab)) || !SettlePosts(lodging)))
+                    if (!Settle(o.Prefab) || Library.Of(o.Prefab)?.Shop is BuildingPrefab shop && !ShopReady(shop) || Library.Of(o.Prefab) is Library.Info lodging && (lodging.Lodgers().Any(l => !ShopReady(l.Prefab)) || !SettlePosts(o.Prefab, lodging) || !SettleWays(lodging)))
                     {
                         if (++o.Frames < 60) return false;
                         throw new Exception("the game did not set the prefab up");
@@ -535,16 +575,19 @@ namespace StationDisplayProto
                 case Stage.Placed:
                     if (++o.Frames < 3) return false;
                     bool made = Look(o);
-                    try { SeePosts(o, made); }
+                    try { if (made) SeePosts(o); }
                     catch (Exception e) { Mod.Log.Error(e, "Could not look at the columns of " + o.Shape.Name); }
                     if (made) Hold(o);
+                    try { if (made) PlaceWays(o); }
+                    catch (Exception e) { Mod.Log.Error(e, "Could not add the covered ways of " + o.Shape.Name); }
                     m_Tool.Say(!made, o.Shape.Works);
                     o.Stage = Stage.Settling;
                     return !made || !o.Shape.Works;
 
                 default:    // the game connects stops and ways one after the other
                     if (++o.Frames < 60) return false;
-                    try { Hold(o); LookInside(o); }
+                    if (Settings.Joined && EntityManager.Exists(o.Placed)) JoinSoon(o.Placed, false);
+                    try { Hold(o); LookInside(o); SeeWays(o); }
                     catch (Exception e) { Mod.Log.Error(e, "Could not look at " + o.Shape.Name); }
                     return true;
             }
@@ -570,7 +613,7 @@ namespace StationDisplayProto
             EntityManager.SetComponentData(e, g);
             if (info != null && info.Shape.Works) m_Upgrades.Join((BuildingPrefab)prefab, info);
             if (info != null) foreach (var (own, bounds, below) in info.Lodgers()) SettleTower(own, bounds, below);
-            if (info != null) SettlePosts(info);
+            if (info != null) { SettlePosts(prefab, info); SettleWays(info); }
             return true;
         }
 
@@ -715,7 +758,6 @@ namespace StationDisplayProto
             {
                 int seed = 3;
                 foreach (var (own, _, _) in lodging.Lodgers()) PlaceTower(buffer, own, at, turn, seed++);
-                PlacePosts(buffer, lodging);
             }
             buffer.Playback(EntityManager);
             buffer.Dispose();
@@ -807,7 +849,7 @@ namespace StationDisplayProto
         /// <summary>The paths that lie away from the building's own lot stay on the ground there, see OwnGround. The game may need a moment to make them, so this is done twice.</summary>
         private void Hold(Order o)
         {
-            if (o.Held == null || o.Held.Count == 0) return;
+            if (o.Held == null || o.Held.Count == 0 || EntityManager.Exists(o.Placed) && Now(o.Placed, o.Shape).IsMoved) return;
             int put = m_OwnGround.Hold(o.Placed, o.Held, 0.05f, true, out int found, out float off);
             Mod.Log.Info($"{o.Shape.Name}: {found} of {o.Held.Count} paths keep their own height, {put} had to be put on the ground there ({off:0.00} m off, {m_OwnGround.Bridges} were bridges)");
         }
@@ -918,13 +960,18 @@ namespace StationDisplayProto
         {
             Entity prefab = m_Prefabs.GetEntity(o.Prefab);
             bool found = false;
+            float nearest = float.MaxValue;
+            float2 wanted = Library.Of(o.Prefab)?.Built.m_Position.xz ?? default;
             using NativeArray<Entity> objects = m_Objects.ToEntityArray(Allocator.Temp);
             foreach (Entity e in objects)
             {
                 if (EntityManager.GetComponentData<PrefabRef>(e).m_Prefab != prefab) continue;
+                Game.Objects.Transform t = EntityManager.GetComponentData<Game.Objects.Transform>(e);
+                float off = math.distance(t.m_Position.xz, wanted);       // the same station may stand somewhere else as well, moved there
+                if (off >= nearest) continue;
+                nearest = off;
                 found = true;
                 o.Placed = e;
-                Game.Objects.Transform t = EntityManager.GetComponentData<Game.Objects.Transform>(e);
                 Mod.Log.Info($"{o.Shape.Name}: placed as {e.Index} at {t.m_Position}, wanted {o.Shape.Line.Origin}, hidden by something else: {EntityManager.HasComponent<Overridden>(e)}, elevation {EntityManager.HasComponent<Game.Objects.Elevation>(e)}, lights {EntityManager.GetBuffer<EnabledEffect>(e, true).Length}");
             }
             if (!found) Mod.Log.Error(o.Shape.Name + ": the game did not make the station");
@@ -937,14 +984,25 @@ namespace StationDisplayProto
         {
             base.OnGamePreload(purpose, mode);
             m_Orders.Clear();       // meant for the city that is being left
-            m_InCity = false;
+            m_InCity = m_CheckRest = false;
+            // what went wrong in one city need not go wrong in the next
+            m_OutlinesFailed = m_GuardFailed = m_LampsFailed = m_SignsFailed = false;
+            m_InnerWays ??= new InnerWays(World, GetEntityQuery(InnerWays.Marked));
             Footprints.Forget();
             m_Room.Forget();
             m_Upgrades.Forget();
             m_InnerWays?.Forget();
             m_Planted.Clear();
+            m_StopsSeen.Clear();
+            m_StopsWanted.Clear();
+            m_CheckStops = 0;
+            m_StopsLost.Clear();
+            m_Turns.Clear();
+            m_TurnsFailed = false;
             m_Tenants.Clear();
-            m_WithPosts.Clear();
+            ForgetMoves();
+            ForgetOwn();
+            ForgetMoving();
             m_CheckShops = 0;
             m_Looked.Clear();
             m_BothWays.Forget();
@@ -962,6 +1020,7 @@ namespace StationDisplayProto
             Mod.Log.Info("A game is about to load and the stations are not there yet; making them now");
             try { Library.WaitReady(); }
             catch (Exception e) { Fail(e); return; }
+            using NewPrefabs.Aside others = NewPrefabs.OthersAside(EntityManager);
             TryCreate(true);
             // This runs somewhere inside a frame, maybe after PrefabSystem's turn; set the new prefabs up right away.
             if (m_Stations != null)
@@ -981,24 +1040,42 @@ namespace StationDisplayProto
             if (!Usable) { Mod.Log.Error($"{shapes.Count} stations of this city cannot be made, as the mod does nothing in this session"); return new List<string>(); }
             List<string> away = Guests.Missing(shapes.SelectMany(Library.BuildingsOf));
             if (away.Count > 0) Mod.Log.Warn("Buildings that stations are made of are not there: " + string.Join(", ", away));
+            using NewPrefabs.Aside others = NewPrefabs.OthersAside(EntityManager);
             List<StaticObjectPrefab> made = Library.AddShapes(m_Prefabs, shapes.Where(s => !m_Shapes.ContainsKey(s.Name)).ToList());
+            foreach (StaticObjectPrefab p in made.Where(p => !Registered(p)).ToList()) { made.Remove(p); Mod.Log.Error(p.name + ": the game did not take it in"); }
             foreach (StaticObjectPrefab p in made) m_Shapes[p.name] = p;
             Mod.NameStations(made);
-            NewPrefabs.SetUp(EntityManager, m_Prefabs);
-            List<string> not = made.Where(p => !Settle(p)).Select(p => p.name).ToList();     // before the buildings of the city are looked at
+            if (made.Count > 0) NewPrefabs.SetUp(EntityManager, m_Prefabs);
+            List<string> not = made.Where(p => !SettleSafely(p)).Select(p => p.name).ToList();     // before the buildings of the city are looked at
             if (not.Count > 0) Mod.Log.Error("The game did not set these stations up: " + string.Join(", ", not));
             return shapes.Select(s => s.Name).Where(m_Shapes.ContainsKey).ToList();
         }
 
-        /// <summary>All stations of this session, of whatever city, with what the game calls their prefabs: the station, the buildings that go with it, and its columns.</summary>
+        /// <summary>Has the game taken in the station and all that belongs to it? It refuses what lacks something, and only says so in its own log.</summary>
+        private bool Registered(StaticObjectPrefab p)
+        {
+            Library.Info i = Library.Of(p);
+            return m_Prefabs.TryGetEntity(p, out _) && (i == null || i.Lodgers().All(l => m_Prefabs.TryGetEntity(l.Prefab, out _)) && (i.Shop == null || m_Prefabs.TryGetEntity(i.Shop, out _)) && i.Posts.All(c => m_Prefabs.TryGetEntity(c.Prefab, out _)) && i.Passages.All(w => m_Prefabs.TryGetEntity(w.Prefab, out _)));
+        }
+
+        private bool SettleSafely(StaticObjectPrefab p)
+        {
+            try { return Settle(p); }
+            catch (Exception e) { Mod.Log.Error(e, "Could not set up " + p.name); return false; }
+        }
+
+        /// <summary>All stations of this session, of whatever city, with what the game calls their prefabs: the station (null when the game has lost it), the buildings that go with it, and its columns.</summary>
         public IEnumerable<(string Name, Entity Station, List<Entity> Parts, List<Entity> Columns)> Registered()
         {
             foreach (StaticObjectPrefab p in m_Shapes.Values)
             {
                 Library.Info i = Library.Of(p);
-                var parts = i.Lodgers().Select(l => m_Prefabs.GetEntity(l.Prefab)).ToList();
-                if (i.Shop != null) parts.Add(m_Prefabs.GetEntity(i.Shop));
-                yield return (p.name, m_Prefabs.GetEntity(p), parts, i.Posts.Select(c => m_Prefabs.GetEntity(c.Prefab)).Distinct().ToList());
+                var parts = new List<Entity>(); var posts = new List<Entity>();
+                foreach (var (own, _, _) in i.Lodgers()) if (m_Prefabs.TryGetEntity(own, out Entity e)) parts.Add(e);
+                if (i.Shop != null && m_Prefabs.TryGetEntity(i.Shop, out Entity shop)) parts.Add(shop);
+                foreach (Library.CoveredWay w in i.Passages) if (m_Prefabs.TryGetEntity(w.Prefab, out Entity way)) parts.Add(way);
+                foreach (var c in i.Posts) if (m_Prefabs.TryGetEntity(c.Prefab, out Entity e) && !posts.Contains(e)) posts.Add(e);
+                yield return (p.name, m_Prefabs.TryGetEntity(p, out Entity station) ? station : Entity.Null, parts, posts);
             }
         }
 
@@ -1008,9 +1085,10 @@ namespace StationDisplayProto
         protected override void OnGameLoadingComplete(Purpose purpose, GameMode mode)
         {
             base.OnGameLoadingComplete(purpose, mode);
+            Compatibility.Note();
             if (m_Stations == null || !mode.IsGameOrEditor()) return;
             m_InCity = true;
-            foreach (StaticObjectPrefab s in m_Shapes.Values) Settle(s);
+            foreach (StaticObjectPrefab s in m_Shapes.Values) SettleSafely(s);
             var ours = new HashSet<Entity>();
             foreach (StaticObjectPrefab s in m_Stations) ours.Add(m_Prefabs.GetEntity(s));
             int placed = 0;
@@ -1051,6 +1129,7 @@ namespace StationDisplayProto
             if (m_Parapet || m_Stations == null) return;     // the place for its files is ready once the stations are
             try
             {
+                using NewPrefabs.Aside others = last ? NewPrefabs.OthersAside(EntityManager) : null;
                 m_Parapet = LowParapet.Make(EntityManager, m_Prefabs, m_Sections, last);
                 if (m_Parapet && last) NewPrefabs.SetUp(EntityManager, m_Prefabs);
             }
@@ -1063,6 +1142,7 @@ namespace StationDisplayProto
 
         private void TryCreate(bool last = false)
         {
+            if (!last && m_Waited > 600 && ++m_Waited % 60 != 0) return;       // it goes through everything the game has
             Guests.Prefabs = m_Prefabs;
             string missing = Working.Find(m_Prefabs);
             if (missing != null)

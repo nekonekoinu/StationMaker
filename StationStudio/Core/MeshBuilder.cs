@@ -437,6 +437,19 @@ namespace StationStudio
         public void SignFace(Vector3 c, Vector3 n, float w, float h, Vector4 region) =>
             Face(c, n, w, h, region.X / 2048f, (region.X + region.Z) / 2048f, region.Y / SignArt.AtlasH, (region.Y + region.W) / SignArt.AtlasH, Mat.Sign);
 
+        /// <summary>A square of the sign atlas at x, y, turned clockwise by so many quarters.</summary>
+        public void TurnedFace(Vector3 c, Vector3 n, float w, float h, int x, int y, int side, int quarters)
+        {
+            if (w < (Lod == 0 ? 0f : Lod == 1 ? 0.35f : 1.5f)) return;
+            Vector3 up = V3(0, 1, 0), r = Vector3.Normalize(Vector3.Cross(up, -n)) * (w / 2f), u = up * (h / 2f); bool m = Mirrored;
+            Vector2 At(int corner)      // of the face, clockwise from the top left as it is read
+            {
+                int k = (corner - quarters) & 3; return new Vector2((x + (k == 1 || k == 2 ? side : 0)) / 2048f, (y + (k >= 2 ? side : 0)) / (float)SignArt.AtlasH);
+            }
+            Vector2 ta = At(m ? 2 : 3), tb = At(m ? 3 : 2), te = At(m ? 0 : 1), tf = At(m ? 1 : 0); Vector3 a = c - r - u, b = c + r - u, e = c + r + u, f = c - r + u;
+            Emit(a, b, e, n, n, n, ta, tb, te, Mat.Sign); Emit(a, e, f, n, n, n, ta, te, tf, Mat.Sign);
+        }
+
         /// <summary>A flat picture out of Prints, seen from outside of n.</summary>
         public void PrintFace(Vector3 c, Vector3 n, float w, float h, Vector4 region) =>
             Face(c, n, w, h, region.X / Prints.Wide, (region.X + region.Z) / Prints.Wide, region.Y / Prints.High, (region.Y + region.W) / Prints.High, Mat.Print);

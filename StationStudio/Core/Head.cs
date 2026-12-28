@@ -94,7 +94,7 @@ namespace StationStudio
                 if (!last) from = plan.Platforms[i].X1 - middle;
             }
             b.Box(-X, X, HeadLintel, HeadLintel + 0.28f, 0f, 0.26f, Mat.SteelWhite, 0.015f); if (s.Tower == 0) CurtainWall(b, true, 0.12f, -X, X, HeadLintel + 0.26f, H, -1, _ => false, true);
-            foreach (Layout.Platform p in plan.Platforms) { int one = plan.Number(p); TrackSign(b, P(p.Middle - middle, HeadLintel - 0.48f, 0.13f), p.Island ? 2.75f : 2.2f, one, p.Island ? plan.Number(p.Left) : 0, 0.2f); }
+            foreach (Layout.Platform p in plan.Platforms) { int one = plan.Number(p); TrackSign(b, P(p.Middle - middle, HeadLintel - 0.48f, 0.13f), p.Island ? 2.75f : 2.2f, one, p.Island ? plan.Number(p.Left) : 0, 0.2f, WayAhead); }
 
             // the other sides, with a rail halfway up
             if (s.Tower == 0) foreach (int g in new[] { -1, 1 }) CurtainWall(b, false, g * X, 0.12f, D, floor, H, g, _ => false, true);

@@ -41,9 +41,10 @@ namespace StationDisplayProto
             Metro = metro;
             m_Stale = true;
             m_LastTrack = Entity.Null;
-            if (AsOne) { m_Wait = 0; return; }
+            if (AsOne) { m_Wait = m_Tried = 0; return; }
             List<Item> all = FindTracks();
             Item t = all.Find(x => !x.Locked && way >= 0 && x.Prefab.name == m_Ways[way]) ?? all.Find(x => !x.Locked && x.Prefab.name == UsualTrack) ?? all.Find(x => !x.Locked);
+            if (CanAbreast) m_Net.parallelCount = 0;       // the game keeps the number for each group of tracks
             if (t == null) { m_Tools.activeTool = m_Default; return; }      // nothing of this kind can be laid yet
             Take(t);
             Abreast(count, gap);
@@ -78,7 +79,7 @@ namespace StationDisplayProto
             EntityManager e = world.EntityManager;
             m_TrackPrefabs = e.CreateEntityQuery(ComponentType.ReadOnly<TrackData>(), ComponentType.ReadOnly<UIObjectData>(), ComponentType.ReadOnly<PrefabData>());
             m_LinePrefabs = e.CreateEntityQuery(ComponentType.ReadOnly<TransportLineData>(), ComponentType.ReadOnly<PrefabData>());
-            m_AllLines = e.CreateEntityQuery(ComponentType.ReadOnly<Route>(), ComponentType.ReadOnly<TransportLine>(), ComponentType.ReadOnly<RouteWaypoint>(), ComponentType.ReadOnly<PrefabRef>(),
+            m_AllLines = e.CreateEntityQuery(ComponentType.ReadOnly<Route>(), ComponentType.ReadOnly<TransportLine>(), ComponentType.ReadOnly<RouteWaypoint>(), ComponentType.ReadOnly<RouteSegment>(), ComponentType.ReadOnly<PrefabRef>(),
                 ComponentType.Exclude<Deleted>(), ComponentType.Exclude<Temp>());
             ToolbarUISystem bar = world.GetOrCreateSystemManaged<ToolbarUISystem>();
             m_GameAsset = Field(bar, "m_SelectedAssetBinding");
@@ -112,10 +113,10 @@ namespace StationDisplayProto
         }
 
         /// <summary>Before the settings are the usual ones again: the tracks in hand were chosen by the old ones.</summary>
-        public void BeforeReset() { if (Open && Page == Tracks) Close(true); }
+        public void BeforeReset() { if (Open && Page == Tracks) Close(true); m_LastCount = 1; m_LastGap = 8f; m_LastTrack = Entity.Null; }
 
         /// <summary>Before another city is loaded.</summary>
-        public void Forget() { if (Open) Close(false); m_Stale = true; }
+        public void Forget() { if (Open) Close(false); m_Stale = true; m_TrackList = m_KindList = m_LineList = ""; m_LastTrack = Entity.Null; m_LastCount = 1; m_LastGap = 8f; m_Tried = 0; }
 
         private void Close(bool layDown)
         {
@@ -133,7 +134,7 @@ namespace StationDisplayProto
             m_Tools.selected = Entity.Null;
             if (page == Stations) { if (!m_Station.InUse) m_Station.Toggle(); return; }
             m_Stale = true;
-            if (page == Tracks && AsOne) m_Wait = 0;       // the net is taken as soon as it is there
+            if (page == Tracks && AsOne) m_Wait = m_Tried = 0;       // the net is taken as soon as it is there
             else if (page == Tracks)
             {
                 List<Item> all = FindTracks();
@@ -152,7 +153,7 @@ namespace StationDisplayProto
 
         private static readonly Func<ToolBaseSystem, IProxyAction>[] s_Backs = { Getter("secondaryApplyAction"), Getter("cancelAction") };
 
-        private static Func<ToolBaseSystem, IProxyAction> Getter(string name)
+        internal static Func<ToolBaseSystem, IProxyAction> Getter(string name)
         {
             try
             {
@@ -409,7 +410,7 @@ namespace StationDisplayProto
         private void Leave()
         {
             if (Page != Tracks || m_Switches.InUse) return;     // for that one it was left already
-            if (AsOne) { m_Net.parallelCount = 0; m_Wait = -1; return; }
+            if (AsOne) { if (IsTrainTrack(m_Net.prefab)) m_Net.parallelCount = 0; m_Wait = -1; return; }     // it may hold a road by now, which has a number of its own
             if (!IsTrainTrack(m_Net.prefab)) { m_Undo |= m_LastCount > 1; return; }       // the game keeps the number for tracks; see Watch
             m_LastCount = m_Net.parallelCount + 1;
             m_LastGap = m_Net.parallelOffset + Least();

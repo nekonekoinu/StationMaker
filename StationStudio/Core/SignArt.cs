@@ -80,10 +80,11 @@ namespace StationStudio
             Words w = s_Words[Known(language)], e = s_Words["en-US"]; bool en = w == e;
             // the words beside a track number; the numbers 1 to 8 are above, 9 to 16 at the very end (ModernStation.TrackSign puts them together)
             {
-                const int x = 0; c.Rect(x, 256, x + 1024, 512, Ink); Two(c, f, w.Platform, e.Platform, x + 262, 384, 325, 100, White, Grey); Train(c, x + 625, 309, 150, White, Ink); Arrow(c, x + 880, 384, 150, White, true);
+                const int x = 0; c.Rect(x, 256, x + 1024, 512, Ink); Two(c, f, w.Platform, e.Platform, x + 262, 384, 325, 100, White, Grey); Train(c, x + 625, 309, 150, White, Ink); Arrow(c, x + 896, 384, 150, White, true);
             }
             for (int i = 0; i < Numbers; i++) { Vector4 r = Number(i + 1); int x = (int)r.X, y = (int)r.Y; c.Rect(x, y, x + 256, y + 256, Ink); c.Fill(new Figure().Round(x + 40, y + 34, x + 216, y + 222, 22), s_Lines[i % s_Lines.Length]); f.Text(c, (i + 1).ToString(), x + 128, y + 128, i < 9 ? 170 : 150, White, .5f, 156); }
-            c.Rect(0, 512, 1024, 768, Yellow); Arrow(c, 140, 640, 150, Ink, false); Two(c, f, w.Exit, e.Exit, 270, 640, 700, 124, Ink, Ink);
+            // the arrows are in the middle of a square at the end of their signs, which can be turned (ModernStation.Way)
+            c.Rect(0, 512, 1024, 768, Yellow); Arrow(c, 128, 640, 150, Ink, false); Two(c, f, w.Exit, e.Exit, 270, 640, 700, 124, Ink, Ink);
             c.Rect(1024, 512, 2048, 768, Ink); Train(c, 1070, 560, 160, White, Ink); Two(c, f, w.Gates, e.Gates, 1240, 640, 560, 112, White, Grey); Arrow(c, 1910, 640, 150, Yellow, false);
             c.Rect(1344, 768, 2048, 868, Navy); f.Text(c, en ? w.Map : w.Map + "  " + e.Map, 1376, 818, 50, White, 0f, 640);
             c.Rect(640, 1660, 1344, 1792, Navy); Two(c, f, w.Trip, e.Trip, 992, 1722, 640, en ? 70 : 62, White, Grey, .5f);

@@ -101,6 +101,7 @@ namespace StationDisplayProto
                 else kinds.Add(k);
             }
             if (kinds.Count + known == 0) return;
+            using NewPrefabs.Aside others = kinds.Count > 0 ? NewPrefabs.OthersAside(m_Entities) : null;
             List<TrackKind> made = kinds.Where(Try).ToList();
             if (made.Count > 0) NewPrefabs.SetUp(m_Entities, m_Prefabs);
             foreach (TrackKind k in made) if (!Ready(m_Made[k.Name])) Mod.Log.Error("The game did not set this track up: " + k.Name);
@@ -115,7 +116,8 @@ namespace StationDisplayProto
             {
                 TrackPrefab p = Make(kind);
                 m_Made[kind.Name] = p;
-                Mod.NameTracks(kind);
+                m_Bad.Remove(kind.Name);
+                try { Mod.NameTracks(kind); } catch (Exception e) { Mod.Log.Error(e, "Could not name the track " + kind.Name); }      // it is there all the same
                 Mod.Log.Info($"Made the track \"{kind.Name}\" of {p.m_Sections.Length} parts");
                 return true;
             }
@@ -138,11 +140,11 @@ namespace StationDisplayProto
         {
             try
             {
-                List<string> all = All();
+                List<string> all = File.Exists(List) ? File.ReadAllLines(List).Where(l => l.Length > 0).ToList() : new List<string>();       // not All(): a list that cannot be read now is not to be written over
                 if (all.Contains(name)) return;
                 all.Add(name);
                 Directory.CreateDirectory(Path.GetDirectoryName(List));
-                File.WriteAllLines(List, all.Skip(Math.Max(0, all.Count - Longest)));
+                Settings.WriteWhole(List, all.Skip(Math.Max(0, all.Count - Longest)).ToArray());
             }
             catch (Exception e) { Mod.Log.Warn(e, "Could not write the list of tracks"); }
         }

@@ -10,6 +10,7 @@ Columns of the station above stand here; move this station, or build the lower s
 Covered walkway ({0:0} m) to the nearby station. To leave it out, turn off "Connect to nearby stations" under "Buildings & extras"	站間通道：將興建一條長 {0:0} m、設有頂棚的通道，連接本站與附近車站。如不需要，請關閉「建築與裝飾」中的「與附近車站相連」
 No covered walkway to the nearby station: there is a road, track, building or steep slope in between	無法設置通往附近車站的通道：中間有道路、軌道、建築或陡坡
 As the station is in a trench, its ends were moved to nearby nodes of the track	因為是下沉式車站，已將車站兩端吸附到附近的軌道節點
+The end of the station was moved to the node where the track layout changes	已將車站端部吸附到軌道排列發生變化的節點
 This version of the game lacks the parts for a station in a trench	此遊戲版本缺少下沉式車站所需的部件
 The track is in a tunnel; underground stations are not supported yet (for a trench, lay the track 4 to 11 m below the ground)	軌道位於隧道中，目前還不支援地下車站（若要建造下沉式車站，請將軌道鋪設在地面以下 4～11 m）
 The track is below the ground in one place and {0:0.0} m above it in another; choose a place where the whole station can be in a trench	車站範圍內的軌道有些地方低於地面，有些地方則高出地面 {0:0.0} m。請選擇整段都低於地面的露天軌道
@@ -242,7 +243,7 @@ UI.GuideExtrascText	高架橋下的商店，或車站上方 5～20 層的大樓�
 UI.GuideExtrasd	第 2 處出入口
 UI.GuideExtrasdText	選好站房位置後，再次點擊軌道，即可增設站房或驗票閘門。
 UI.GuideExtrase	標示牌
-UI.GuideExtraseText	在選單右上角的「標示牌設定」中，可以選擇標示牌語言和站名的顯示方式。
+UI.GuideExtraseText	在選單右上角的「設定」中，可以選擇標示牌的語言，以及是否顯示站名。
 UI.Guide2	如何建造車站
 UI.Guide2a	選擇車站設計和樣式
 UI.Guide2aText	位於下方選單的左側。即使之後更改，已選的軌道也會保留。
@@ -269,12 +270,12 @@ UI.Guide4aText	在「設定路線」頁面中，像遊戲內建的車站一樣�
 UI.Guide4b	連接道路或人行道
 UI.Guide4bText	如果出入口出現未連接人行道的圖示，請在附近興建道路或人行道。
 UI.Guide4c	後續增建或重建
-UI.Guide4cText	點選車站，可以增設公車與計程車停靠區或地鐵出入口。高架月臺下的支柱可以用拆除工具逐根移除。若要變更其他設定，需先拆除車站再重建。
+UI.Guide4cText	點選車站，可以增設公車與計程車停靠區或地鐵出入口。若要變更其他設定，需先拆除車站再重建。
 UI.Guide4d	移除本模組之前
 UI.Guide4dText	請先拆除所有用 Station Maker 建造的車站，以及所有用「合併為一條」鋪設的軌道。
 UI.Hint	在已鋪設的軌道上點擊車站的起點和終點。
 UI.Kind	車站設計與樣式
-UI.SignsTitle	標示牌設定（所有車站）
+UI.SignsTitle	設定
 UI.Set	此車站的設定
 UI.Set_ground	地面車站設定
 UI.Set_elevated	高架車站設定
@@ -388,9 +389,9 @@ UI.Posts0	10 m
 UI.Posts1	15 m
 UI.Posts2	20 m
 UI.Posts3	無
-UI.PostsNote0	在月臺下方約每 10 m 設一根柱子（標準）。建成後可以逐根拆除。
-UI.PostsNote1	在月臺下方約每 15 m 設一根柱子。建成後可以逐根拆除。
-UI.PostsNote2	在月臺下方約每 20 m 設一根柱子。建成後可以逐根拆除。
+UI.PostsNote0	在月臺下方每隔約 10 m 設一根柱子（標準）。
+UI.PostsNote1	在月臺下方每隔約 15 m 設一根柱子。
+UI.PostsNote2	在月臺下方每隔約 20 m 設一根柱子。
 UI.PostsNote3	月臺下方不設柱子，只保留支撐軌道的柱子（遊戲內建）。
 UI.PostShape	柱子形狀
 UI.PostShape0	方形
@@ -413,6 +414,19 @@ UI.DoorsNote	齊胸高的帶門護欄。僅作裝飾，門不會開啟。
 UI.Turning	折返用橫渡線
 UI.TurningNoteOn	在車站兩端建造橫渡線，供列車轉入對向軌道。若要設定在本站折返的路線，必須開啟此選項。
 UI.TurningNoteOff	不建造橫渡線，因此無法設定在本站折返的路線。適合列車無需折返的中途站。
+UI.Joined	將軌道設為車站的一部分
+UI.JoinedNoteOn	拆除車站時，站內軌道也會一併拆除。遷移車站時，這些軌道也會隨之移動。
+UI.JoinedNew	適用於今後建造的車站。已有的車站不會改變。
+UI.JoinedNoteOff	拆除車站後，軌道會保留。
+UI.TracksOf	站內軌道
+UI.TracksWhole	車站的一部分
+UI.TracksApart	獨立於車站
+UI.TracksJoin	設為車站的一部分
+UI.TracksPart	分離
+UI.TracksWholeNote	拆除車站時，這些軌道也會一併拆除。如需保留軌道，請先將其分離。
+UI.TracksStuck	列車無法在此折返，因此有路線找不到路徑。請檢查車站是否與軌道錯位。
+UI.TracksApartNote	拆除車站後，這些軌道會保留。
+The tracks of this station could not be made part of it.\n\nNo node could be added to divide the tracks near the ends of the platforms. The tracks have not been changed, and the station works as before.	無法將此車站的軌道設為車站的一部分。\n\n原因是無法在月臺端部附近新增用於分隔軌道的節點。軌道沒有改變，車站仍可照常使用。
 UI.Escalators	電扶梯
 UI.EscalatorsNote	通往月臺的每處樓梯有一半會改為電扶梯。樓梯設在站房內時，如果站房夠長，還會有從 1 樓直達月臺的電扶梯。
 UI.PlanExtras	裝飾
@@ -568,14 +582,14 @@ UI.LongestNote	即使終點選得更遠，車站長度也不會超過設定值�
 UI.Language	標示牌語言
 UI.LanguageNote	所有用本工具建造的車站，標示牌都會改用所選語言。
 UI.Names	在標示牌上顯示站名
-UI.Signs	標示牌設定
-UI.NamesNote	選取車站並為其命名後，站名會顯示在標示牌上。
+UI.Signs	設定
+UI.NamesNote	適用於所有車站。選取車站並為其命名後，站名會顯示在標示牌上。
 UI.On	開
 UI.Off	關
 Shops under the Tracks	高架下的商店
 Shops under the tracks of a station.	位於車站軌道下方的商店。
 Station Column	月臺支柱
-A column under an elevated platform. Each column can be removed on its own.	支撐高架月臺的柱子。可以逐根拆除。
+A column under an elevated platform.	支撐高架月臺的柱子。
 Store Building	車站商店
 A commercial building made with the station.	與車站一同建造的商業大樓。
 Building above the Station	車站上方大樓
@@ -818,7 +832,7 @@ the road is only {0:0} m away	離道路只有 {0:0} m
 another hall or entrance is there	有其他站房或出入口
 on the inside of the curve it would overlap the station	位於彎道內側，會與車站重疊
 the ground height differs by {0:0.0} m	地面高度相差 {0:0.0} m
-Note: there is no road within 8 m of the front of the store building. Until there is one, its shops stay closed and it gets no electricity or water	注意：站前大樓正面 8 m 以內沒有車道。興建車道之前，商店不會營業，也沒有水電供應
+Note: there is no road within 8 m of the front of the store building, so it will use the road connected to the station. If no road is connected to the station either, the shops will stay closed	注意：站前大樓正面 8 m 以內沒有道路，因此將使用與車站相連的道路。如果車站也沒有連接道路，商店將不會營業
 Note: there is no road in front of the bus and taxi entrance. Buses and taxis can enter once there is a road within 8 m of the front of the lot (the side of the green strip facing the road)	注意：公車和計程車的出入口前沒有車道。在場地正面（綠色長條靠道路的一側）8 m 以內鋪設車道後，車輛即可進出
 Note: the store building or plaza cannot be placed in front of the station ({0}). It needs a flat area {1} m wide and {2} m deep next to the station plaza. If you proceed, the station will be built without it	注意：無法設置站前大樓或廣場（{0}）。站前廣場旁需要寬 {1} m × 深 {2} m 的平坦場地。若直接建造，將不包含這些設施
 There is only one track. Choose a double track, or one laid with "One wide track"	只有 1 條軌道。請選擇雙線軌道，或用「合併為一條」鋪設的軌道
@@ -931,3 +945,42 @@ Restore all station and track settings in the menu to their defaults?	要將選�
 Detailed logging	詳細記錄
 Writes more details to the log for investigating problems. The game may run slightly slower while this is on, so normally leave it off. To report a problem, turn this on, make the problem happen again, and then click "Report a problem".	在記錄檔中寫入更多資訊，用於調查問題。開啟期間遊戲可能會稍微變慢，平時請保持關閉。回報問題時，請先開啟此項並重現問題，然後點選「回報問題」。
 To avoid a road or building, the hall goes to the nearest free place ({0})	為避開道路或建築，站房將設在最近的空位（{0}）
+This station cannot be relocated. {0}\n\nTo move it, demolish it and build a new one at the new location.	這座車站無法遷移。{0}\n\n如需更換位置，請拆除這座車站，然後在新的位置重新建造。
+This station cannot be relocated right now. {0}	目前無法遷移這座車站。{0}
+An error has stopped the part of the mod that moves the tracks with the station.\n\nLoad the city again, and then try once more.	模組中負責隨車站移動軌道的功能因發生錯誤而停止。\n\n請重新載入城市，然後再試一次。
+The station is not ready to be moved yet.\n\nWait a moment, and then try again.	車站尚未準備好移動。\n\n請稍候，然後再試一次。
+It is shaped to fit the tracks it stands on.	車站是依照所在軌道的形狀建造的。
+Some of its tracks are not part of the station. Selecting the station and clicking "Make part of the station" may make it possible.	車站中有些軌道還不是車站的一部分。選取車站並點擊「設為車站的一部分」後，或許就能遷移。
+Tracks that are not part of the station stay where they are, leaving part of a platform without a track beside it. Lay new track there after the move	不屬於車站的軌道會留在原處，因此月臺旁會有一段沒有軌道。請在遷移後重新鋪設軌道
+Too close to the end of another track. Keep both ends of the station at least {0:0} m away from it	離其他軌道的端點太近。車站兩端需要與其相距至少 {0:0} m
+Part of the station would be on a map tile you don't own	車站有一部分會位於尚未購買的地圖區塊上
+Part of the station would be in water	車站有一部分會浸入水中
+Crossovers at the ends of the station will be lost. If you need them, create them again after reconnecting the tracks	車站兩端的橫渡線會消失。如有需要，請在重新連接軌道後重建
+Part of the station would be outside the map	車站有一部分會超出地圖範圍
+The ground here is up to {0:0.0} m too high for the station. Choose a place where the ground is shaped like it is at the original location	此處地面最多比車站所需高度高 {0:0.0} m。請選擇地形與原位置相近的地方
+The ground here is up to {0:0.0} m too low for the station. Choose a place where the ground is shaped like it is at the original location	此處地面最多比車站所需高度低 {0:0.0} m。請選擇地形與原位置相近的地方
+The station would overlap another building. Choose another place	車站會與其他建築重疊。請換個位置
+The station would overlap a road or another track. Choose another place	車站會與道路或其他軌道重疊。請換個位置
+The tracks inside the station move with it. Tracks outside stay where they are, so reconnect them after the move	站內軌道會隨車站一起移動。站外軌道會留在原處，請在移動後重新連接
+{0} station(s) in this city could not be prepared, so they are not shown now.\n\nPlease do not save this city, and check that Station Maker is up to date. If it is and the problem remains, please use "Report a problem" in the menu.	這座城市有 {0} 座車站未能建立，因此暫時無法顯示。\n\n請勿儲存這座城市，並確認 Station Maker 是否為最新版本。如果已是最新版本但問題仍然存在，請使用選單中的「回報問題」。
+Not possible: 	無法建造：
+Covered Walkway	站間通道
+A covered walkway to a nearby station.	連接附近車站、設有頂棚的通道。
+Another station's covered walkway is in the way. Demolish that walkway first, or choose a different position for the new station	此處有其他車站的站間通道。請先拆除該通道，或調整車站的位置
+Covered walkways cannot be relocated, because each one is shaped to fit the positions of two stations.\n\nIf you no longer need a walkway, you can demolish it on its own.	站間通道無法遷移，因為通道的形狀取決於兩座車站的相對位置。\n\n如不再需要，可以只拆除通道。
+Potential conflicts with other mods	與其他模組的潛在衝突
+placing and relocating buildings	放置與遷移建築
+tracks and roads	軌道與道路
+stops and lines	停靠站與路線
+trains	列車
+buildings	建築
+saving and loading	存檔與讀檔
+Stations that have lost their stops: {0}. Another mod may have removed the stops. If any mods in this list are marked "stops and lines", check those first.	有 {0} 座車站的停靠站已消失。這些停靠站可能是受其他模組影響而消失的。如果此清單中有標註「停靠站與路線」的模組，請先檢查這些模組。
+No potentially conflicting mods were found.	未發現可能衝突的模組。
+Potentially conflicting mods: {0}	可能衝突的模組：{0} 個
+{0} more	另有 {0} 個
+These mods may change game features that Station Maker uses or make changes to newly built stops. This doesn't mean they will cause problems. If stations or trains aren't working properly, this list may help you find the cause.	這些模組可能會更改 Station Maker 使用的遊戲功能，或改動新建的停靠站。這並不代表它們會引發問題。如果車站或列車出現異常，可以參考此清單找出原因。
+Disabled game features: {0} (the mod responsible is unknown)	已停用的遊戲功能：{0} 項（無法確定是由哪個模組停用的）
+Other mods that affect the same features, likely with less impact: {0}. See the zip file created by "Report a problem" for details.	同樣涉及這些功能、但影響可能較小的模組：{0} 個。詳情請參閱「回報問題」產生的 zip 檔案。
+Some checks could not be completed.	部分內容未能檢查。
+Other mods	其他模組

@@ -85,6 +85,7 @@ namespace StationDisplayProto
             m_Failed = false;
             m_Told.Clear();
             m_Reported.Clear();
+            m_Report = 600;
             m_Again = mode.IsGame() ? 60 : 0;
         }
 
@@ -296,7 +297,7 @@ namespace StationDisplayProto
             for (int i = 0; i < own.Length; i++)
             {
                 Entity n = own[i].m_SubNet;
-                if (!Real(n) || !EntityManager.HasComponent<Node>(n) || EntityManager.HasComponent<Orphan>(n)) continue;
+                if (!Real(n) || !EntityManager.HasComponent<Node>(n) || EntityManager.HasComponent<Orphan>(n) || EntityManager.HasComponent<PrefabRef>(n) && EntityManager.HasComponent<TrackData>(EntityManager.GetComponentData<PrefabRef>(n).m_Prefab)) continue;     // no street leads to its tracks
                 far[n] = 0f;
                 open.Add(n);
                 entrances.Add(EntityManager.GetComponentData<Node>(n).m_Position);

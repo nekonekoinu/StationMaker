@@ -11,7 +11,7 @@ namespace StationStudio
     /// The middle of the platforms is the origin, looking along +z there.
     /// Heights are added straight up, so columns and walls stay vertical on a slope.
     /// </summary>
-    public sealed class Alignment
+    public sealed partial class Alignment
     {
         const float D = 0.25f;          // spacing of the table for free curves
         const float Tolerance = 0.003f; // how far a straight piece may leave the curve
@@ -20,7 +20,7 @@ namespace StationStudio
         public readonly float Slope;    // rise per metre along the track; steepest of a free curve
         public readonly float Length;   // of a free curve, measured level
         /// <summary>Free curves only: where the origin lies in the coordinates the curve was given in, and its heading there.</summary>
-        public readonly Vector3 Origin; public readonly float Heading;
+        public Vector3 Origin { get; private set; } public float Heading { get; private set; }
         /// <summary>The two ends of a free curve and halfway between them, along the track. Zero is where the hall is, usually also halfway.</summary>
         public float Z0 => _start;
         public float Z1 => _start + Length;

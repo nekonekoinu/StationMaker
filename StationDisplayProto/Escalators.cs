@@ -79,6 +79,16 @@ namespace StationDisplayProto
             RenderPipelineManager.beginContextRendering += Draw;
         }
 
+        /// <summary>Those of the city that is being left; what went wrong there need not go wrong in the next one.</summary>
+        protected override void OnGamePreload(Colossal.Serialization.Entities.Purpose purpose, Game.GameMode mode)
+        {
+            base.OnGamePreload(purpose, mode);
+            foreach (Runner r in m_Runners.Values) r.Dispose();
+            m_Runners.Clear();
+            m_Frames = 0;
+            m_Failed = false;
+        }
+
         protected override void OnDestroy()
         {
             RenderPipelineManager.beginContextRendering -= Draw;

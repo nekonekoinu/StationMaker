@@ -57,12 +57,12 @@ namespace StationStudio
         public int Moving => _upper.Dress?.Moving ?? 0;
         public bool GoesUp(Stair s) => s.Side > 0 || !Stairs.Any(o => o.Platform == s.Platform && o.Side > 0);
 
-        public readonly Record Kept; public StationShape Lower => Kept.Lower; public readonly Stair[] Stairs; public readonly Way Door;
+        public Record Kept { get; private set; } public StationShape Lower => Kept.Lower; public readonly Stair[] Stairs; public readonly Way Door;
         /// <summary>Half the width of a stair, and how far from the upper edge it begins: beyond the gutter.</summary>
         public const float Half = 1.35f, Clear = 1.0f;
         const float Riser = 0.165f, Tread = 0.30f, Landing = 1.5f, FlightRise = 4.0f;
 
-        readonly Alignment _up, _low; readonly Survey _above, _under; readonly StationShape _upper;
+        Alignment _up, _low; Survey _above, _under; StationShape _upper;
 
         public Cross(StationShape upper, Record kept)
         {
@@ -173,6 +173,7 @@ namespace StationStudio
             int Hand(string s) => s == "right" ? 1 : s == "left" ? -1 : throw new InvalidDataException("cross"); var r = new Record { Door = w[3] == "none" ? 0 : Hand(w[3]) };
             ParseBridges(r, ref w); ParseEntries(r, ref w); int mid = Array.IndexOf(w, "mid"); if (mid > 0) { if (mid + 1 >= w.Length || !float.TryParse(w[mid + 1], NumberStyles.Float, CultureInfo.InvariantCulture, out r.Mid) || !(r.Mid > 1f)) throw new InvalidDataException("cross"); foreach (string p in w.Skip(mid + 2)) r.Without.Add(int.Parse(p, NumberStyles.None, CultureInfo.InvariantCulture)); w = w.Take(mid).ToArray(); if (w.Length < 6) throw new InvalidDataException("cross"); }
             if (w[5] != "none") foreach (string p in w.Skip(5)) { string[] q = p.Split(':'); if (q.Length != 2) throw new InvalidDataException("cross"); r.Stairs.Add((int.Parse(q[0], NumberStyles.None, CultureInfo.InvariantCulture), Hand(q[1]))); }
+            if (lines.Skip(at).Take(count).Any(l => l.StartsWith("cross ", StringComparison.Ordinal))) throw new InvalidDataException("cross");      // the lower one has none of its own
             r.Lower = StationShape.Parse(string.Join("\n", lines.Skip(at).Take(count))); at += count; return r;
         }
 

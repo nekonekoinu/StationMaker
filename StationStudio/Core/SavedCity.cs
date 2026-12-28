@@ -72,7 +72,8 @@ namespace StationStudio
                 int count = r.ReadInt32();
                 if (count < 0 || count > length) throw new InvalidDataException("the number of entries is not right");
                 var list = new List<Entry>();
-                for (int i = 0; i < count; i++) list.Add(new Entry(r.ReadString(), r.ReadString(), r.ReadString()));
+                try { for (int i = 0; i < count; i++) list.Add(new Entry(r.ReadString(), r.ReadString(), r.ReadString())); }
+                catch (Exception e) when (!(e is InvalidDataException)) { throw new InvalidDataException("an entry cannot be read", e); }
                 if (r.BaseStream.Position != length) throw new InvalidDataException("something is left over");
                 return list;
             }
@@ -110,9 +111,8 @@ namespace StationStudio
             var posts = new HashSet<string>();
             foreach (string name in things)
             {
-                string[] w = name.Split(' ');
                 if (name.StartsWith(Post, StringComparison.Ordinal)) posts.Add(name);
-                else if (w.Length >= 3 && (w[1] == "Shape" || w[1] == "Shop" || w[1] == "Tower" || w[1] == "Row")) wanted.Add(StationShape.Prefix + w[2]);
+                else if (StationOf(name) is string station) wanted.Add(station);
             }
             var there = new Dictionary<string, string>();
             if (wanted.Count > 0) foreach (string name in records) if (wanted.Contains(name) && read(name) is string text) { there.Add(name, text); wanted.Remove(name); }
@@ -129,6 +129,13 @@ namespace StationStudio
                 }
             lost = wanted.Concat(posts).ToList();
             return there.Select(t => new StationBox.Entry(StationBox.Station, t.Key, t.Value)).ToList();
+        }
+
+        /// <summary>The station that a thing is, or belongs to; null for others, and for columns, which many may have.</summary>
+        public static string StationOf(string thing)
+        {
+            string[] w = thing.Split(' ');
+            return w.Length >= 3 && w[0] + " " == "StationDisplay " && (w[1] == "Shape" || w[1] == "Shop" || w[1] == "Tower" || w[1] == "Row") ? StationShape.Prefix + w[2] : null;
         }
 
         private static void Without(HashSet<string> posts, string text)

@@ -37,6 +37,8 @@ namespace StationDisplayProto
         }
 
         public void Forget() { m_Seen.Clear(); m_Joined.Clear(); m_Attempts.Clear(); }
+        /// <summary>This one stands somewhere else now.</summary>
+        public void Forget(Entity building) { m_Seen.Remove(building); m_Attempts.Clear(); }
 
         private struct Near : INativeQuadTreeIterator<Entity, QuadTreeBoundsXZ>
         {
@@ -52,6 +54,46 @@ namespace StationDisplayProto
             if (!shape.Works || !shape.Back || !m_Seen.Add(building) || !m_Entities.HasBuffer<SubNet>(building)) return false;
             var ways = new Walkways(shape);
             return Join(building, Working.F(ways.ToMap(ways.Paths[1].D)).xz, Working.F(ways.ToMap(ways.Paths[1].A)).xz, false);
+        }
+
+        /// <summary>The same for all paths of a station that was moved: those the game joined itself when it was built, too. Returns true when one was joined.</summary>
+        public bool JoinAll(Entity building, StationShape shape)
+        {
+            if (!shape.Works || !m_Entities.HasBuffer<SubNet>(building)) return false;
+            m_Seen.Add(building);
+            var ways = new Walkways(shape);
+            bool any = false;
+            foreach (Walkways.Ground p in ways.Paths) any |= Join(building, Working.F(ways.ToMap(p.D)).xz, Working.F(ways.ToMap(p.A)).xz, false);
+            return any;
+        }
+
+        /// <summary>
+        /// The paths of a building that was moved may still lead to the streets beside its old place. The game looks at those streets again, and lets go of what is too far off by now
+        /// (ReferencesSystem, only when a street changes). Returns how many streets there are.
+        /// </summary>
+        public int Loosen(Entity building)
+        {
+            if (!m_Entities.HasBuffer<SubNet>(building)) return 0;
+            var again = new HashSet<Entity>();
+            int streets = 0;
+            DynamicBuffer<SubNet> nets = m_Entities.GetBuffer<SubNet>(building, true);
+            for (int i = 0; i < nets.Length; i++)
+            {
+                Entity n = nets[i].m_SubNet;
+                if (!m_Entities.Exists(n) || m_Entities.HasComponent<Deleted>(n) || !m_Entities.HasComponent<Node>(n) || !m_Entities.HasBuffer<ConnectedEdge>(n)) continue;
+                DynamicBuffer<ConnectedEdge> edges = m_Entities.GetBuffer<ConnectedEdge>(n, true);
+                for (int k = 0; k < edges.Length; k++)
+                {
+                    Entity e = edges[k].m_Edge;
+                    if (!m_Entities.Exists(e) || !m_Entities.HasComponent<Edge>(e) || !m_Entities.HasBuffer<ConnectedNode>(e) || m_Entities.HasComponent<Deleted>(e) || m_Entities.HasComponent<Temp>(e)) continue;
+                    Edge ends = m_Entities.GetComponentData<Edge>(e);
+                    if (ends.m_Start == n || ends.m_End == n) continue;
+                    if (again.Add(e)) streets++;
+                    again.Add(ends.m_Start); again.Add(ends.m_End); again.Add(n);
+                }
+            }
+            foreach (Entity e in again) if (m_Entities.Exists(e) && !m_Entities.HasComponent<Updated>(e) && !m_Entities.HasComponent<Deleted>(e)) m_Entities.AddComponent<Updated>(e);
+            return streets;
         }
 
         /// <summary>Recheck the public end of the square's footpath after

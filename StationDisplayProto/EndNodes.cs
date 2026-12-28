@@ -90,7 +90,7 @@ namespace StationDisplayProto
                 if (e == track || !m_Entities.HasComponent<Edge>(e) || m_Entities.HasComponent<Deleted>(e) || m_Entities.HasComponent<Temp>(e)) continue;
                 Edge ends = m_Entities.GetComponentData<Edge>(e);
                 if (ends.m_Start != node && ends.m_End != node) continue;
-                if (next != Entity.Null || !m_Site.IsTrainTrack(e) || m_Entities.HasComponent<Owner>(e)) return false;
+                if (next != Entity.Null || !m_Site.IsTrainTrack(e)) return false;
                 next = e;
             }
             return next != Entity.Null;

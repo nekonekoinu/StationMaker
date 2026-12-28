@@ -23,6 +23,13 @@ static class SurveyCheck
         for (int i = 0; i < b.Count; i += 4) { Vector3 u = new(0, up, 0); yield return backwards ? new() { A = b[i + 3] + u, B = b[i + 2] + u, C = b[i + 1] + u, D = b[i] + u, Id = id + i } : new() { A = b[i] + u, B = b[i + 1] + u, C = b[i + 2] + u, D = b[i + 3] + u, Id = id + i }; }
     }
 
+    /// <summary>A track whose rails lie higher than the line around one place, as the game lays them over a node between two slopes.</summary>
+    static IEnumerable<Survey.Lane> Raised(Alignment a, float x, int id, float peak, float at)
+    {
+        float h = a.Length / 2 + 20, piece = 4; var b = StationShape.Beside(a, x, -h, h, piece); piece = 2 * h / (b.Count / 4); Vector3 Up(int i, int k) { float d = MathF.Abs(-h + piece * (i / 4 + k / 3f) - at) / 80; return b[i + k] + new Vector3(0, d < 1 ? peak * (1 - d * d) * (1 - d * d) : 0, 0); }
+        for (int i = 0; i < b.Count; i += 4) yield return new() { A = Up(i, 0), B = Up(i, 1), C = Up(i, 2), D = Up(i, 3), Id = id + i };
+    }
+
     static string T(IEnumerable<float> v) => string.Join(" ", v.Select(x => x.ToString("0.00")));
 
     /// <summary>At the end of a station on a net with several tracks: which rails to other tracks stay. "1>2 1>3": from the first track under the platforms to the second and the third behind them.</summary>
@@ -94,6 +101,22 @@ static class SurveyCheck
             Case("three tracks on one net", Net(-4, 0, 4), false, true, new[] { -4f, 0, 4 }, "L R", own: 4); Case("six tracks on one net", Net(-10, -6, -2, 2, 6, 10), false, true, new[] { -10f, -6, -2, 2, 6, 10 }, "L R", own: 10);
             Case("two tracks with a strip of 6 m", Net(-5, 5), false, true, new[] { -5f, 5 }, "I", own: 5); Case("three tracks, not in the middle", Net(-5, -1, 3), false, true, new[] { -5f, -1, 3 }, "L R", own: 5); Case("one track, not in the middle", Net(1.5f), false, true, new[] { 1.5f }, "R");
             Case("four tracks and a double track 14 m away", Net(-6, -2, 2, 6).Concat(Lay(a, 20, 7000)).Concat(Lay(a, 24, 8000)), true, true, new[] { -6f, -2, 2, 6, 20, 24 }, "L I R", own: 6); Case("the same without the neighbours", Net(-6, -2, 2, 6).Concat(Lay(a, 20, 7000)).Concat(Lay(a, 24, 8000)), false, true, new[] { -6f, -2, 2, 6 }, "L R", own: 6);
+            // rails that lie off the line of their net over a node between two slopes, see RailHeight.cs
+            foreach (float peak in new[] { .2f, .34f, -.34f, .6f, -.6f, .95f, 1.4f }) foreach (float where in new[] { h - 21, 0f, -h + 6 }) foreach (bool more in new[] { false, true })
+            {
+                var lanes = Raised(a, -2, 0, peak, where).Concat(Raised(a, 2, 1000, peak, where)); if (more) lanes = lanes.Concat(Raised(a, 14, 2000, peak, where)).Concat(Raised(a, 18, 3000, peak, where));
+                float[] want = more ? new[] { -2f, 2, 14, 18 } : new[] { -2f, 2 }; var s = new Survey(a, lanes.ToList()); int found = s.Tracks(true).Count; bool far = MathF.Abs(peak) > Survey.Uneven, ok = far ? found == 0 || where != 0f : found == want.Length; string text = $"found {found}";
+                bool Right(List<Survey.Run> t) => t.Count == want.Length && t.Zip(want).All(p => MathF.Abs(p.First.X - p.Second) < .03f);
+                var on = s.OnRails(2, out var line); if (on == null) ok = false;
+                else
+                {
+                    var b = new Alignment(line); float left = on.Rails(2).Max(MathF.Abs), aside = 0; for (float z = -h; z <= h; z += 1.7f) { Vector3 p = StationShape.ToMap(a, a.Map(new(0, 0, z))), q = StationShape.ToMap(b, b.Map(new(0, 0, z * b.Length / a.Length))); aside = MathF.Max(aside, new Vector2(p.X - q.X, p.Z - q.Z).Length()); }
+                    var t = on.Tracks(true); var plan = on.Plan(t, true, ref line); var shape = plan == null ? null : new StationShape("modern", line, plan: plan); if (!Right(t) || left > .02f || aside > .02f || shape == null || StationShape.Parse(shape.ToText()).Name != shape.Name) ok = false; text += $", on the rails {t.Count}, {left * 1000:0} mm off them, {aside * 1000:0} mm aside";
+                }
+                var kept = s.Again(); bool may = kept.Allow(2); if (may != MathF.Abs(peak) <= Survey.MostAllowed) ok = false; if (may) { var t = kept.Tracks(true); var same = bz; if (!Right(t) || kept.Plan(t, true, ref same) == null) ok = false; text += $", line kept {t.Count}"; }
+                if (s.Tracks(true).Count != found) ok = false; Say(ok, $"{n}, rails {peak:0.00} m off at {where:0}, {want.Length} tracks: {text}");
+            }
+            Say(new Survey(a, Lay(a, -2, 0).Concat(Lay(a, 2, 1000)).ToList()).OnRails(2, out _) == null && !new Survey(a, Lay(a, -2, 0).Concat(Lay(a, 2, 1000)).ToList()).Allow(2), $"{n}: rails on the line, nothing to do");
             // the fence beside an island station leaves room for a track that comes near, and only there
             {
                 var apart = Lay(a, -6, 0).Concat(Lay(a, 6, 1000)).ToList(); var isle = new Layout(new[] { -6f, 6 }, false, false, null, Layout.UsualRoom); Say(new Survey(a, apart).Open(isle).Count == 0, $"{n}: a fence all along");

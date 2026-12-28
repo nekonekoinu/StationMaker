@@ -59,12 +59,14 @@ namespace StationDisplayProto
         /// <summary>
         /// In a cutting the game has walls and an opening in the ground of its own from node to node, so the station has to end where a node is, or
         /// far enough from any for one of its own (TrackCuts.LeastDeep). Before m_Way is shortened; it is found anew when an end moves.
+        /// Elsewhere ("deep" is false) only where the tracks go to the side at a joint near an end: that can begin behind the platforms then.
         /// </summary>
-        private void EndAtNodes(TrackPath.Point a, TrackPath.Point b)
+        private void EndAtNodes(TrackPath.Point a, TrackPath.Point b, bool deep)
         {
             if (m_Way.Count == 0) return;
             float2 Own(TrackPath.Point p) => MathUtils.Tangent(EntityManager.GetComponentData<Curve>(p.Edge).m_Bezier, p.T).xz;
-            TrackPath.Point from = m_Path.AtNode(a, math.dot(Own(a), MathUtils.StartTangent(m_Way[0]).xz) > 0f), to = m_Path.AtNode(b, math.dot(Own(b), MathUtils.EndTangent(m_Way[m_Way.Count - 1]).xz) < 0f);
+            Func<Entity, bool> only = deep ? null : (Func<Entity, bool>)GoesAside;
+            TrackPath.Point from = m_Path.AtNode(a, math.dot(Own(a), MathUtils.StartTangent(m_Way[0]).xz) > 0f, only), to = m_Path.AtNode(b, math.dot(Own(b), MathUtils.EndTangent(m_Way[m_Way.Count - 1]).xz) < 0f, only);
             float moved = math.max(math.distance(from.Position.xz, a.Position.xz), math.distance(to.Position.xz, b.Position.xz));
             if (moved < 0.02f) return;
             var before = new List<Bezier4x3>(m_Way);
@@ -73,8 +75,29 @@ namespace StationDisplayProto
             bool found = m_Path.Find(from, to, m_Way, out _, out _);
             foreach (Bezier4x3 c in m_Way) now += MathUtils.Length(c.xz);
             // not when the two ends would pass each other
-            if (!found || now < 5f || math.abs(now - was) > 4f * TrackPath.NearNode) { m_Way.Clear(); m_Way.AddRange(before); return; }
-            if (moved > 1f) Tell("掘割の駅なので、駅の端を近くの線路のつなぎ目に合わせました", En("As the station is in a trench, its ends were moved to nearby nodes of the track"));
+            if (!found || now < 5f || math.abs(now - was) > 4f * TrackPath.NearNode) { m_Path.Find(a, b, m_Way, out _, out _); return; }
+            if (moved > 1f && !deep) TellAtJoint();
+            else if (moved > 1f) Tell("掘割の駅なので、駅の端を近くの線路のつなぎ目に合わせました", En("As the station is in a trench, its ends were moved to nearby nodes of the track"));
+        }
+
+        private bool GoesAside(Entity node) { RailLaneSystem rails = World.GetOrCreateSystemManaged<RailLaneSystem>(); return rails.GoesAside(node) && rails.GivesWay(node, Entity.Null); }
+
+        private void TellAtJoint() => Tell("駅の端を、線路の並びが変わるつなぎ目に合わせました", En("The end of the station was moved to the node where the track layout changes"));
+
+        /// <summary>The longest a station on m_Way may be so that it does not end a little behind a joint where the tracks go to the side.</summary>
+        private float LongestToJoint(float longest)
+        {
+            float sum = 0f;
+            foreach (Bezier4x3 c in m_Way) sum += MathUtils.Length(c.xz);
+            if (sum <= longest) return longest;
+            foreach (var (node, at) in m_Path.Nodes)
+            {
+                float to = at - TrackPath.BeforeNode;
+                if (to > longest || at < longest - TrackPath.NearNode || to < TrackRules.MinLength || !GoesAside(node)) continue;
+                if (longest - to > 1f) TellAtJoint();
+                return to;
+            }
+            return longest;
         }
 
         /// <summary>The longest a station on m_Way may be to end at a node of the track or far enough from one.</summary>
@@ -246,14 +269,15 @@ namespace StationDisplayProto
             {
                 if (!m_Entities.HasComponent<Composition>(e)) continue;
                 Composition c = m_Entities.GetComponentData<Composition>(e);
-                foreach (Entity part in new[] { c.m_Edge, c.m_StartNode, c.m_EndNode })
-                    if (m_Entities.HasComponent<NetCompositionData>(part) && (m_Entities.GetComponentData<NetCompositionData>(part).m_Flags.m_General & CompositionFlags.General.Tunnel) != 0) return part == c.m_Edge || Within(shape, e, part == c.m_StartNode);
+                bool Tunnel(Entity part) => m_Entities.HasComponent<NetCompositionData>(part) && (m_Entities.GetComponentData<NetCompositionData>(part).m_Flags.m_General & CompositionFlags.General.Tunnel) != 0;
+                if (Tunnel(c.m_Edge) || Tunnel(c.m_StartNode) && Within(shape, e, true) || Tunnel(c.m_EndNode) && Within(shape, e, false)) return true;
             }
             return false;
         }
 
         private bool Within(StationShape shape, Entity track, bool start)
         {
+            if (!m_Entities.HasComponent<Curve>(track)) return false;
             Bezier4x3 c = m_Entities.GetComponentData<Curve>(track).m_Bezier;
             return new Survey(shape.Line).Locate(N(start ? c.a : c.d), out _, out _, out float z, 30f) && z > shape.Line.Z0 - 8f && z < shape.Line.Z1 + 8f;
         }

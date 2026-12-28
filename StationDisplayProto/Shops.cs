@@ -300,8 +300,7 @@ namespace StationDisplayProto
         private int m_CompanionsOf;
 
         /// <summary>
-        /// Without its station the storeys over it would hang in the air: they go with it. Only when no such station is left anywhere, so that
-        /// one which another mod has moved is left alone.
+        /// Without its station the storeys over it would hang in the air: they go with it, wherever the two stand. Where that is not known, only when no such station is left anywhere.
         /// </summary>
         private void DropTowers()
         {
@@ -313,10 +312,25 @@ namespace StationDisplayProto
             using NativeArray<Entity> buildings = m_Stores.ToEntityArray(Allocator.Temp);
             foreach (Entity e in buildings)
             {
-                if (!ours.TryGetValue(EntityManager.GetComponentData<PrefabRef>(e).m_Prefab, out Entity station) || standing.Contains(station)) continue;
+                if (!ours.TryGetValue(EntityManager.GetComponentData<PrefabRef>(e).m_Prefab, out Entity station)) continue;
+                if (m_Ties.TryGetValue(e, out Tie t) && !t.Away ? Stands(t.Station) : standing.Contains(station)) continue;
+                if (t != null && BuiltAgain(t)) { m_Ties.Remove(e); m_CheckRest = true; continue; }
                 EntityManager.AddComponent<Deleted>(e);
                 Mod.Log.Info($"The building {e.Index} over or under a station goes with it");
             }
+        }
+
+        /// <summary>Another station of the kind stands where that of this building stood, as after an undo.</summary>
+        private bool BuiltAgain(Tie t)
+        {
+            using NativeArray<Entity> stations = m_Buildings.ToEntityArray(Allocator.Temp);
+            foreach (Entity s in stations)
+            {
+                if (EntityManager.GetComponentData<PrefabRef>(s).m_Prefab != t.Kind || !Stands(s)) continue;
+                float3 off = ObjectUtils.LocalToWorld(PlaceOf(s), t.Local.m_Position) - t.At.m_Position;
+                if (math.length(off.xz) < 1f && math.abs(off.y) < 1f) return true;
+            }
+            return false;
         }
 
         /// <summary>Tells the log of each store in the city once, and when a company moves in or out.</summary>

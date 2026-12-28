@@ -199,7 +199,7 @@ namespace StationDisplayProto
             if (off > 2f) { place.Why = ($"出入口の前の地面に {off:0.0} m の段差があります（2 m まで）", En($"there is a {off:0.0} m step in the ground in front of the entrance (at most 2 m)")); return; }
             for (float z = -end; z <= end; z += 2.5f) for (int i = 0; i <= 8; i++) hall.Add(On(half * (i / 4f - 1f), z - g * away));
             hall.AddRange(square);
-            foreach (StationShape o in near) foreach (float3 p in hall) if (m_Footings[o.Name].Covers(N(p), 0.6f)) { place.Why = ("ほかの駅があります", En("another station is there")); return; }
+            foreach (StationShape o in near) foreach (float3 p in hall) if (m_Footings[o.Key].Covers(N(p), 0.6f)) { place.Why = ("ほかの駅があります", En("another station is there")); return; }
             if (m_Site.Built(hall)) { place.Why = ("駅舎か出入口の前に、建物があります", En("a building is in front of the station hall or the entrance")); return; }
             if (!Free(hall)) place.Why = ("駅舎の場所に、別の道路や線路があります", En("another road or track is where the hall would be"));
         }

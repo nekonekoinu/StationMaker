@@ -219,7 +219,7 @@ namespace StationStudio
                 for (int i = 0; i <= bars; i++) { float u = i / (float)bars; float Bar(float at) => ceiling + (under(at) - 0.04f - ceiling) * u; b.Beam(P(x, Bar(za), za), P(x, Bar(zb), zb), 0.06f, 0.08f, Mat.SteelWhite, caps: false); if (!(Bar(z) > sill - 0.05f && Bar(z) < lintel)) b.Beam(P(xa, Bar(z), z), P(xb, Bar(z), z), 0.06f, 0.08f, Mat.SteelWhite, caps: false); }
             }
             b.Level = false;
-            HangingSign(b, P(cx, s.PlatformTop + 2.42f, w.Top - 0.35f), 2.5f, SignExit, 0.5f);
+            ExitDown(b, P(cx, s.PlatformTop + 2.42f, w.Top - 0.35f), 2.5f, 0.5f);
         }
 
         /// <summary>Stores where the lower end of the stair is too low to walk under.</summary>

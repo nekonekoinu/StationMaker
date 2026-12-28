@@ -75,15 +75,17 @@ namespace StationDisplayProto
         private readonly ToolSystem m_Tools;
         private readonly ObjectToolSystem m_ObjectTool;
         private readonly CityConfigurationSystem m_City;
-        private readonly HashSet<Entity> m_Joined = new HashSet<Entity>();     // prefabs of stations
-        private Entity m_Small;             // the station's prefab that counts as no higher than its square right now
+        private readonly SmallSizes m_Small;
+        private readonly Dictionary<Entity, HashSet<Entity>> m_Joined = new Dictionary<Entity, HashSet<Entity>>();     // prefabs of stations, each with itself and those of its columns
+        private HashSet<Entity> m_AllJoined;                                    // all of these together; null = to be put together again
         private bool m_Failed;
 
         private EntityManager EntityManager => m_World.EntityManager;
 
-        public Upgrades(World world)
+        public Upgrades(World world, SmallSizes small)
         {
             m_World = world;
+            m_Small = small;
             m_Prefabs = world.GetOrCreateSystemManaged<PrefabSystem>();
             m_Tools = world.GetOrCreateSystemManaged<ToolSystem>();
             m_ObjectTool = world.GetOrCreateSystemManaged<ObjectToolSystem>();
@@ -122,7 +124,9 @@ namespace StationDisplayProto
                 // a lot on the pavement of a road reaches a little beyond it, where houses may stand
                 bool inRoad = info.Shape.Over != null && info.Shape.Over.OnWalk(info.Shape.Front);
                 if (!EntityManager.HasComponent<CollisionVolumeData>(e)) EntityManager.AddComponentData(e, new CollisionVolumeData { m_Size = inRoad ? new float3(1f, 4f, 1f) : new float3(station.m_LotWidth * 8f - 0.4f, 4f, station.m_LotDepth * 8f - 0.4f) });
-                m_Joined.Add(e);
+                var parts = new HashSet<Entity> { e };
+                foreach (var (post, _) in info.Posts) if (m_Prefabs.TryGetEntity(post, out Entity p)) parts.Add(p);
+                if (!m_Joined.TryGetValue(e, out HashSet<Entity> before) || !before.SetEquals(parts)) { m_Joined[e] = parts; m_AllJoined = null; }
             }
             catch (Exception x)
             {
@@ -144,38 +148,35 @@ namespace StationDisplayProto
         /// <summary>
         /// While an upgrade is placed, the game looks at the station again as if it were placed too, and above 7 m that is a box round all of
         /// it (see DisplaySystem.Settle): beside a bent platform it reaches over the neighbours' houses, and nothing could be added.
-        /// So for that time a station counts as its square only.
+        /// So for that time a station counts as its square only, and its columns as next to nothing. The same while the bulldozer is in hand: an upgrade
+        /// that is to be taken away has the game look at the station in the same way, which was then in the way of the houses beside it, and could not go without it.
         /// </summary>
         public void Guard()
         {
-            if (m_Failed || m_Joined.Count == 0) return;
-            Entity station = Entity.Null;
-            if (m_Tools.activeTool == m_ObjectTool && m_ObjectTool.prefab is BuildingPrefab p && Array.IndexOf(Library.Annexes, p) >= 0)
+            HashSet<Entity> small = null;
+            if (!m_Failed && m_Joined.Count > 0)
             {
-                Entity e = m_Tools.selected;
-                for (int i = 0; i < 8 && EntityManager.Exists(e); i++)
+                if (m_Tools.activeTool == m_ObjectTool && m_ObjectTool.prefab is BuildingPrefab p && Array.IndexOf(Library.Annexes, p) >= 0)
                 {
-                    if (EntityManager.HasComponent<PrefabRef>(e) && m_Joined.Contains(EntityManager.GetComponentData<PrefabRef>(e).m_Prefab)) { station = EntityManager.GetComponentData<PrefabRef>(e).m_Prefab; break; }
-                    if (!EntityManager.HasComponent<Owner>(e)) break;
-                    e = EntityManager.GetComponentData<Owner>(e).m_Owner;
+                    Entity e = m_Tools.selected;
+                    for (int i = 0; i < 8 && EntityManager.Exists(e); i++)
+                    {
+                        if (EntityManager.HasComponent<PrefabRef>(e) && m_Joined.TryGetValue(EntityManager.GetComponentData<PrefabRef>(e).m_Prefab, out small)) break;
+                        if (!EntityManager.HasComponent<Owner>(e)) break;
+                        e = EntityManager.GetComponentData<Owner>(e).m_Owner;
+                    }
+                }
+                else if (m_Tools.activeTool != null && m_Tools.activeTool.toolID == BulldozeToolSystem.kToolID)     // or that of another mod which works in its place
+                {
+                    if (m_AllJoined == null) { m_AllJoined = new HashSet<Entity>(); foreach (HashSet<Entity> of in m_Joined.Values) m_AllJoined.UnionWith(of); }
+                    small = m_AllJoined;
                 }
             }
-            if (station == m_Small) return;
-            Count(m_Small, false);
-            Count(station, true);
-            m_Small = station;
-        }
-
-        private void Count(Entity prefab, bool small)
-        {
-            if (prefab == Entity.Null || !EntityManager.Exists(prefab)) return;
-            ObjectGeometryData g = EntityManager.GetComponentData<ObjectGeometryData>(prefab);
-            if (small) g.m_Flags |= GeometryFlags.HasCollisionVolume; else g.m_Flags &= ~GeometryFlags.HasCollisionVolume;
-            EntityManager.SetComponentData(prefab, g);
+            m_Small.Want(this, small);
         }
 
         /// <summary>Before another city is loaded.</summary>
-        public void Forget() { Count(m_Small, false); m_Small = Entity.Null; }
+        public void Forget() { m_Failed = false; m_Small.Want(this, null); }
 
         /// <summary>Their escalators run too; where traffic keeps left people keep left on a stair as well, so there they run the other way.</summary>
         public void WithBelts(Dictionary<Entity, Library.Info> all)

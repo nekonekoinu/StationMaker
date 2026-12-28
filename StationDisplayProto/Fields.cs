@@ -58,6 +58,7 @@ namespace StationDisplayProto
                 if (cross || ground && shown && m_Shape.Plan.Platforms.Length > 1) Show("FootBridge");
                 Show("Doors");
                 if (!head) Show("Turning");      // at a terminus trains always go back again
+                Show("Joined");
 
                 // the columns under them
                 if (high || shown && m_Shape.AnyElevated && m_Shape.Over == null)      // where tracks cross, too
@@ -78,7 +79,7 @@ namespace StationDisplayProto
                         (shown && m_Shape.Elevated && m_Shape.Tower > 0, "高架駅では「駅の上のビル」と一緒には使えません", En("Not with \"Building above the station\" on an elevated station")),
                         (width > ModernStation.WidestRoof, $"駅の幅が {ModernStation.WidestRoof:0} m を超えるので付けられません（今は {width:0} m）", En($"The station is wider than {ModernStation.WidestRoof:0} m (now {width:0} m)")));
                 }
-                if (!cross && !any && !cut && !road && !own) Show("Links", (gates, OverTracksJa, OverTracksEn));
+                if (Settings.CanLink && !cross && !any && !cut && !road && !own) Show("Links", (gates, OverTracksJa, OverTracksEn));
                 if (high || shown && m_Shape.AnyElevated && m_Shape.Over == null) Show("Shops");      // where tracks cross, too
                 if (!cross && !any && !road && !own) Show("Beside", (gates, OverTracksJa, OverTracksEn));
                 return string.Join("\n", r);

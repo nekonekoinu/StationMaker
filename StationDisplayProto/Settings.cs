@@ -32,7 +32,10 @@ namespace StationDisplayProto
         /// <summary>Storeys of shops and offices over the hall, 0 = none.</summary>
         public static int Tower { get; private set; }
         /// <summary>A covered way to a station near by. Only when asked for: up to 0.63.x it was on from the start and led to stations eighty metres away nobody had thought of.</summary>
-        public static bool Links { get; private set; }
+        public static bool Links => CanLink && s_Links;
+        /// <summary>Not offered for now: they only go where the mod thinks best. They come back once the player can draw them, raise them and choose how wide they are. Those that stand somewhere go on working.</summary>
+        public static readonly bool CanLink = false;
+        private static bool s_Links;
         /// <summary>A track that crosses high over or under the station becomes a part of it, see StationToolSystem.JudgeAll.</summary>
         public static bool Cross { get; private set; } = true;
         /// <summary>The platform of a single track goes on the side away from the street.</summary>
@@ -57,6 +60,8 @@ namespace StationDisplayProto
         public static bool Turning { get; private set; } = true;
         /// <summary>Half of the stairs between hall and platforms is an escalator.</summary>
         public static bool Escalators { get; private set; } = true;
+        /// <summary>The tracks of new stations are parts of them, see OwnTracks.cs.</summary>
+        public static bool Joined { get; private set; } = true;
         /// <summary>Shops under elevated tracks where there is room.</summary>
         public static bool Shops { get; private set; }
         /// <summary>The columns under the platforms of elevated stations: which of StationStudio.Posts.Steps, and 0 thin, 1 usual, 2 rather thick, 3 as thick as the game's own pillars.</summary>
@@ -109,7 +114,23 @@ namespace StationDisplayProto
                 foreach (string line in System.IO.File.ReadAllLines(File)) Read(line);
                 s_Written = Lines();
             }
-            catch (Exception e) { Mod.Log.Warn(e, "Could not read the settings; using the usual ones"); }
+            catch (Exception e)
+            {
+                Mod.Log.Warn(e, "Could not read the settings; using the usual ones");
+                s_Unread = true;
+                PutAside();
+            }
+        }
+
+        private static bool s_Unread;      // the file is there but could not be read, and there is no copy of it yet
+
+        /// <summary>The next change writes over the file, so there has to be a copy first. False: it cannot even be copied, another program may hold it.</summary>
+        private static bool PutAside()
+        {
+            if (!s_Unread) return true;
+            try { if (System.IO.File.Exists(File)) System.IO.File.Copy(File, File + ".unread", true); s_Unread = false; }
+            catch (Exception) { return false; }
+            return true;
         }
 
         private static void Read(string line)
@@ -136,13 +157,14 @@ namespace StationDisplayProto
                 case "sideDoors": SideDoors = value == "2" ? 2 : value == "1" ? 1 : 0; break;
                 case "farSide": FarSide = value == "yes"; break;
                 case "bothSides": BothSides = value == "yes"; break;
-                case "joinNear": Links = value == "yes"; break;      // "links" up to 0.63.x: on for everybody, so it says nothing about what is wanted
+                case "joinNear": s_Links = value == "yes"; break;      // "links" up to 0.63.x: on for everybody, so it says nothing about what is wanted
                 case "mall": if (int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out int beside)) Mall = Beside(beside); break;
                 case "footBridge": FootBridge = value != "no"; break;
                 case "greatRoof": GreatRoof = value == "yes"; break;
                 case "keepModels": KeepModels = value != "no"; break;
                 case "doors": Doors = value == "yes"; break;
                 case "turning": Turning = value != "no"; break;
+                case "ownTracks": Joined = value != "no"; break;
                 case "escalators": Escalators = value != "no"; break;
                 case "shops": Shops = value == "yes"; break;
                 case "postStep": if (int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out int step)) PostStep = Math.Max(0, Array.IndexOf(Posts.Steps, step)); break;
@@ -217,7 +239,7 @@ namespace StationDisplayProto
             Save();
         }
         /// <summary>Those that were there from the start and are not any more come back at the end.</summary>
-        public static void KeepReady() { foreach (StationStudio.TrackKind k in Ready) if (!s_Saved.Contains(k)) s_Saved.Add(k); Save(); }
+        public static void KeepReady() { foreach (StationStudio.TrackKind k in Ready) if (!s_Saved.Contains(k) && s_Saved.Count < MostSaved) s_Saved.Add(k); Save(); }
         /// <summary>Takes one out of those laid before.</summary>
         public static void Forget(StationStudio.TrackKind kind) { if (s_Laid.Remove(kind.As(false))) Save(); }
         /// <summary>The ones laid last, the last one first.</summary>
@@ -267,6 +289,7 @@ namespace StationDisplayProto
         public static void ToggleGreatRoof() { GreatRoof = !GreatRoof; Save(); }
         public static void ToggleDoors() { Doors = !Doors; Save(); }
         public static void ToggleTurning() { Turning = !Turning; Save(); }
+        public static void ToggleJoined() { Joined = !Joined; Save(); }
         public static void ToggleEscalators() { Escalators = !Escalators; Save(); }
         public static void ToggleShops() { Shops = !Shops; Save(); }
         public static void ToggleOverRoad() { OverRoad = !OverRoad; Save(); }
@@ -274,7 +297,7 @@ namespace StationDisplayProto
         public static void SetToStreet(int on) { if (ToStreet == (on == 1)) return; ToStreet = on == 1; Save(); }
         /// <summary>0: one platform, 1: on the other side, 2: on both.</summary>
         public static void SetSingle(int n) { BothSides = n == 2; if (n != 2) FarSide = n == 1; Save(); }
-        public static void ToggleLinks() { Links = !Links; Save(); }
+        public static void ToggleLinks() { s_Links = !s_Links; Save(); }
         public static void ToggleTerminus() { Terminus = !Terminus; Save(); }
 
         public static void SetPosts(int step) { if (step < 0 || step >= Posts.Steps.Length || step == PostStep) return; PostStep = step; Save(); }
@@ -346,8 +369,18 @@ namespace StationDisplayProto
         private static int s_LooksStamp;
         private static string Clean(string s) => s.Replace('\t', ' ').Replace('\n', ' ');
 
-        private static string[] Lines() => new[] { "longest=" + Longest.ToString(CultureInfo.InvariantCulture), "signLanguage=" + Language, "stationNames=" + (Names ? "yes" : "no"), "neighbours=" + (Neighbours ? "yes" : "no"), "cross=" + (Cross ? "yes" : "no"), "entry=" + s_Entries[Entry], "further=" + s_Further[Further], "terminus=" + (Terminus ? "yes" : "no"), "tower=" + Tower.ToString(CultureInfo.InvariantCulture), "joinNear=" + (Links ? "yes" : "no"), "overRoad=" + (OverRoad ? "yes" : "no"), "toStreet=" + (ToStreet ? "yes" : "no"), "sideDoors=" + SideDoors.ToString(CultureInfo.InvariantCulture), "farSide=" + (FarSide ? "yes" : "no"), "bothSides=" + (BothSides ? "yes" : "no"), "mall=" + Mall.ToString(CultureInfo.InvariantCulture), "footBridge=" + (FootBridge ? "yes" : "no"), "greatRoof=" + (GreatRoof ? "yes" : "no"), "doors=" + (Doors ? "yes" : "no"), "turning=" + (Turning ? "yes" : "no"), "keepModels=" + (KeepModels ? "yes" : "no"), "escalators=" + (Escalators ? "yes" : "no"), "shops=" + (Shops ? "yes" : "no"), "postStep=" + Posts.Steps[PostStep].ToString(CultureInfo.InvariantCulture), "postShape=" + (PostShape == 1 ? "round" : "square"), "postSize=" + s_PostSizes[PostSize], "outside=" + (Outside ? "yes" : "no"), "stairsInside=" + (Inside ? "yes" : "no"), "hallLength=" + Hall, "look=" + s_Look, "topIcon=" + (TopIcon ? "yes" : "no"), "barIcon=" + (BarIcon ? "yes" : "no"), "details=" + (Details ? "yes" : "no"), "guide=" + s_GuideSeen.ToString(CultureInfo.InvariantCulture), "guideAgain=" + (GuideAgain ? "yes" : "no"), "tracksAsOne=" + (AsOne ? "yes" : "no"), "joints=" + s_Joints[Joints], "crossover=" + s_Crossovers[Crossover], "trackKind=" + TrackKind.Name, "trackKindsLaid=" + string.Join("|", s_Laid.ConvertAll(k => k.Name)), "trackKindsSaved=" + string.Join("|", s_Saved.ConvertAll(k => k.Name)) };
+        private static string[] Lines() => new[] { "longest=" + Longest.ToString(CultureInfo.InvariantCulture), "signLanguage=" + Language, "stationNames=" + (Names ? "yes" : "no"), "neighbours=" + (Neighbours ? "yes" : "no"), "cross=" + (Cross ? "yes" : "no"), "entry=" + s_Entries[Entry], "further=" + s_Further[Further], "terminus=" + (Terminus ? "yes" : "no"), "tower=" + Tower.ToString(CultureInfo.InvariantCulture), "joinNear=" + (s_Links ? "yes" : "no"), "overRoad=" + (OverRoad ? "yes" : "no"), "toStreet=" + (ToStreet ? "yes" : "no"), "sideDoors=" + SideDoors.ToString(CultureInfo.InvariantCulture), "farSide=" + (FarSide ? "yes" : "no"), "bothSides=" + (BothSides ? "yes" : "no"), "mall=" + Mall.ToString(CultureInfo.InvariantCulture), "footBridge=" + (FootBridge ? "yes" : "no"), "greatRoof=" + (GreatRoof ? "yes" : "no"), "doors=" + (Doors ? "yes" : "no"), "turning=" + (Turning ? "yes" : "no"), "ownTracks=" + (Joined ? "yes" : "no"), "keepModels=" + (KeepModels ? "yes" : "no"), "escalators=" + (Escalators ? "yes" : "no"), "shops=" + (Shops ? "yes" : "no"), "postStep=" + Posts.Steps[PostStep].ToString(CultureInfo.InvariantCulture), "postShape=" + (PostShape == 1 ? "round" : "square"), "postSize=" + s_PostSizes[PostSize], "outside=" + (Outside ? "yes" : "no"), "stairsInside=" + (Inside ? "yes" : "no"), "hallLength=" + Hall, "look=" + s_Look, "topIcon=" + (TopIcon ? "yes" : "no"), "barIcon=" + (BarIcon ? "yes" : "no"), "details=" + (Details ? "yes" : "no"), "guide=" + s_GuideSeen.ToString(CultureInfo.InvariantCulture), "guideAgain=" + (GuideAgain ? "yes" : "no"), "tracksAsOne=" + (AsOne ? "yes" : "no"), "joints=" + s_Joints[Joints], "crossover=" + s_Crossovers[Crossover], "trackKind=" + TrackKind.Name, "trackKindsLaid=" + string.Join("|", s_Laid.ConvertAll(k => k.Name)), "trackKindsSaved=" + string.Join("|", s_Saved.ConvertAll(k => k.Name)) };
         private static string[] s_Written;     // as they were written last
+
+        /// <summary>Written beside the file first, so that it is there as it was or as it is to be, not half written; where the system cannot exchange the two, it is copied.</summary>
+        internal static void WriteWhole(string file, string[] lines)
+        {
+            string part = file + ".part";
+            System.IO.File.WriteAllLines(part, lines);
+            if (!System.IO.File.Exists(file)) { System.IO.File.Move(part, file); return; }
+            try { System.IO.File.Replace(part, file, null); }
+            catch (Exception) { System.IO.File.Copy(part, file, true); System.IO.File.Delete(part); }
+        }
 
         private static void Save()
         {
@@ -355,8 +388,9 @@ namespace StationDisplayProto
             try
             {
                 Directory.CreateDirectory(System.IO.Path.GetDirectoryName(File));
+                if (!PutAside()) { Mod.Log.Warn("The settings are not saved: the file cannot be read, and it is not to be lost"); return; }
                 string[] lines = Lines();
-                System.IO.File.WriteAllLines(File, lines);
+                WriteWhole(File, lines);
                 if (Details && s_Written != null) foreach (string line in lines) if (Array.IndexOf(s_Written, line) < 0) Mod.Log.Info("Setting: " + line);
                 s_Written = lines;
             }

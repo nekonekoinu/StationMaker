@@ -245,7 +245,7 @@ namespace StationDisplayProto
             m_LastUnder.RemoveWhere(o =>
             {
                 if (m_Lowers.Exists(s => s.Name == o)) return false;
-                if (!m_Display.Standing(true).Exists(s => s.Name == o)) m_Footings.Remove(o);
+                if (!m_Display.Standing(true).Exists(s => s.Key == o)) m_Footings.Remove(o);
                 return true;
             });
             foreach (StationShape s in m_Lowers) m_LastUnder.Add(s.Name);

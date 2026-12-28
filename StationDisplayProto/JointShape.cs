@@ -13,24 +13,31 @@ namespace StationDisplayProto
     {
         public enum Result { Done, Bend, NoGap, LongEnough, NoRoom }
 
-        /// <summary>One of the nets, from the joint on: its half next to the joint and the other one, and how many metres of it may go into the joint.</summary>
+        /// <summary>One of the nets, from the joint on: its half next to the joint and the other one, and how many metres of it may go into the joint; less than 0: so many metres of the joint go back to it.</summary>
         public struct Side
         {
             public Segment Near, Far;
             public float Room;
 
+            /// <summary>The net's own curve, from the joint on. Only needed where "Room" is less than 0.</summary>
+            public Bezier4x3 Line;
+
             /// <summary>"whole": nothing at its other end needs any of it.</summary>
-            public Side(Segment near, Segment far, bool whole) { Near = near; Far = far; Room = whole ? math.max(0f, Length(near) + Length(far) - Spare) : Length(near) * Shared; }
+            public Side(Segment near, Segment far, bool whole) { Near = near; Far = far; Line = default; Room = whole ? math.max(0f, Length(near) + Length(far) - Spare) : Length(near) * Shared; }
         }
 
         /// <summary>Metres of a net that always stay as they are, and how much of a half may go when there is a joint at the other end too.</summary>
         public const float Spare = 6f, Shared = 0.85f;
 
+        /// <summary>Metres that a net's half of the joint has at least where "divide" is given.</summary>
+        private const float LeastHalf = 0.5f;
+
         /// <summary>
         /// "nodeA" and "nodeB" are what the game made between the two nets. "wantA" and "wantB": how far the new part is to reach from halfway between them; "share": what one of the
-        /// nets has no room for is taken from the other. "heights": the lowest and the highest that the new part may be, for the rails on it.
+        /// nets has no room for is taken from the other. "divide": where the halves of the two nets meet, as metres from where the first net begins now, less than 0: from where the other one does; not a number: halfway.
+        /// "heights": the lowest and the highest that the new part may be, for the rails on it.
         /// </summary>
-        public static Result Stretch(ref Side a, ref Side b, ref EdgeNodeGeometry nodeA, ref EdgeNodeGeometry nodeB, float wantA, float wantB, bool share, out float reached, out float2 heights)
+        public static Result Stretch(ref Side a, ref Side b, ref EdgeNodeGeometry nodeA, ref EdgeNodeGeometry nodeB, float wantA, float wantB, bool share, float divide, out float reached, out float2 heights)
         {
             reached = 0f; heights = 0f;
             float3 mouthA = Middle(a.Near, 0f), mouthB = Middle(b.Near, 0f);
@@ -41,10 +48,17 @@ namespace StationDisplayProto
             if (math.min(math.dot((b.Near.m_Right.a - a.Near.m_Left.a).xz, way), math.dot((b.Near.m_Left.a - a.Near.m_Right.a).xz, way)) < 0.25f) return Result.NoGap;
             wantA = math.max(0f, wantA - gap * 0.5f); wantB = math.max(0f, wantB - gap * 0.5f);
             float more = wantA + wantB;
-            if (more < 1f) return Result.LongEnough;
+            bool back = a.Room < 0f || b.Room < 0f;
+            if (more < 1f && !back) return Result.LongEnough;
             float cutA = math.min(wantA, a.Room), cutB = math.min(share ? more - cutA : wantB, b.Room);
             if (share) cutA = math.min(more - cutB, a.Room);
-            if (cutA + cutB < math.min(2f, more)) return Result.NoRoom;
+            if (back)
+            {
+                // it never gets shorter than the game made it
+                if (cutA + cutB < 0f) { if (a.Room < 0f) cutA = math.min(0f, -cutB); else cutB = math.min(0f, -cutA); }
+                if (more < 1f && math.min(cutA, cutB) > -0.3f) return Result.LongEnough;
+            }
+            else if (cutA + cutB < math.min(2f, more)) return Result.NoRoom;
 
             heights = new float2(float.MaxValue, float.MinValue);
             Include(ref heights, a.Near); Include(ref heights, b.Near);
@@ -58,7 +72,8 @@ namespace StationDisplayProto
             // the left side of the one is the right side of the other
             Bezier4x3 l = Curve(fromA, restA.Near, 0, fromB, restB.Near, 3, heights), m1 = Curve(fromA, restA.Near, 1, fromB, restB.Near, 2, heights);
             Bezier4x3 m2 = Curve(fromA, restA.Near, 2, fromB, restB.Near, 1, heights), r = Curve(fromA, restA.Near, 3, fromB, restB.Near, 0, heights);
-            EdgeNodeGeometry newA = Put(nodeA, First(l), First(m1), First(m2), First(r)), newB = Put(nodeB, Last(r), Last(m2), Last(m1), Last(l));
+            float whole = math.max(1f, gap + cutA + cutB), at = float.IsNaN(divide) ? 0.5f : math.clamp(divide >= 0f ? math.max(LeastHalf, divide + cutA) / whole : 1f - math.max(LeastHalf, cutB - divide) / whole, 0.01f, 0.99f);
+            EdgeNodeGeometry newA = Put(nodeA, First(l, at), First(m1, at), First(m2, at), First(r, at)), newB = Put(nodeB, Last(r, at), Last(m2, at), Last(m1, at), Last(l, at));
             if (Folded(newA.m_Left) || Folded(newA.m_Right) || Folded(newB.m_Left) || Folded(newB.m_Right)) return Result.Bend;
             a = restA; b = restB; nodeA = newA; nodeB = newB;
             reached = gap + cutA + cutB;
@@ -68,6 +83,8 @@ namespace StationDisplayProto
         /// <summary>Without so much of it. When next to nothing of the half next to the joint would be left it is given half of what is left of the other one.</summary>
         private static Side Cut(Side s, float metres)
         {
+            if (metres < -0.01f) { s.Near = Extend(s.Near, -metres, s.Line); return s; }
+            if (metres <= 0.01f) return s;      // nothing is to be taken, however short that half is
             float half = Length(s.Near);
             if (metres < half - 1.5f) { s.Near = Cut(s.Near, metres); return s; }
             Segment rest = Cut(s.Far, math.max(0f, metres - half));
@@ -122,8 +139,8 @@ namespace StationDisplayProto
             c.b.y = math.clamp(c.b.y, low, high); c.c.y = math.clamp(c.c.y, low, high);
         }
 
-        private static Bezier4x3 First(Bezier4x3 c) => MathUtils.Cut(c, new float2(0f, 0.5f));
-        private static Bezier4x3 Last(Bezier4x3 c) => MathUtils.Invert(MathUtils.Cut(c, new float2(0.5f, 1f)));
+        private static Bezier4x3 First(Bezier4x3 c, float to) => MathUtils.Cut(c, new float2(0f, to));
+        private static Bezier4x3 Last(Bezier4x3 c, float from) => MathUtils.Invert(MathUtils.Cut(c, new float2(from, 1f)));
 
         private static EdgeNodeGeometry Put(EdgeNodeGeometry n, Bezier4x3 left, Bezier4x3 middleLeft, Bezier4x3 middleRight, Bezier4x3 right)
         {
@@ -173,6 +190,41 @@ namespace StationDisplayProto
             }
             var rest = new float2((low + high) * 0.5f, 1f);
             return Measure(new Segment { m_Left = MathUtils.Cut(s.m_Left, rest), m_Right = MathUtils.Cut(s.m_Right, rest) });
+        }
+
+        /// <summary>
+        /// The half of a net next to a joint, so many metres longer towards that. "line": the net's own curve, from the joint on. The sides are made from it again as the game makes them
+        /// (NetUtils.OffsetCurveLeftSmooth); to follow what is left of them back over their beginnings is not exact enough far from the middle of the map.
+        /// The rails come back to the height of the net's own line at its end: the game lays them higher or lower only over a node.
+        /// </summary>
+        public static Segment Extend(Segment s, float metres, Bezier4x3 line)
+        {
+            if (metres <= 0.01f) return s;
+            MathUtils.Distance(line.xz, Middle(s, 0f).xz, out float now);
+            float to = MathUtils.Length(line.xz, new Bounds1(0f, now)) - metres, low = 0f, high = now;
+            if (to <= 0f) high = 0f;
+            else for (int i = 0; i < 24; i++) { float t = (low + high) * 0.5f; if (MathUtils.Length(line.xz, new Bounds1(0f, t)) < to) low = t; else high = t; }
+            return Measure(new Segment { m_Left = Again(s.m_Left, line, high), m_Right = Again(s.m_Right, line, high) });
+        }
+
+        /// <summary>One side of a net from there on ("from", on the net's own curve) to where it ends now.</summary>
+        private static Bezier4x3 Again(Bezier4x3 side, Bezier4x3 line, float from)
+        {
+            MathUtils.Distance(line.xz, side.d.xz, out float to);
+            float2 Left(float t) => MathUtils.Left(math.normalizesafe(MathUtils.Tangent(line, t).xz));
+            float3 end = MathUtils.Position(line, to);
+            float aside = math.dot(side.d.xz - end.xz, Left(to)), over = side.d.y - end.y;
+            float3 At(float t)
+            {
+                float3 p = MathUtils.Position(line, t);
+                p.xz += Left(t) * aside;
+                p.y += over * math.saturate(t / math.max(1e-3f, to));
+                return p;
+            }
+            float3 begins = MathUtils.Tangent(line, from), ends = MathUtils.EndTangent(side);
+            begins = MathUtils.Normalize(begins, begins.xz); begins.y = math.clamp(begins.y, -1f, 1f);
+            ends = MathUtils.Normalize(ends, ends.xz); ends.y = math.clamp(ends.y, -1f, 1f);
+            return NetUtils.FitCurve(At(from), begins, At((from + to) * 0.5f), ends, side.d);
         }
 
         private static void Include(ref float2 heights, Segment s) { Include(ref heights, s.m_Left); Include(ref heights, s.m_Right); }

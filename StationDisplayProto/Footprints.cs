@@ -36,11 +36,25 @@ namespace StationDisplayProto
             ring = made.Ring; low = made.Low;
             return known;
         }
+        /// <summary>The same at once, for one that is needed now; null when it cannot be worked out.</summary>
+        public static float2[] Now(StationShape shape)
+        {
+            if (s_Made.TryGetValue(shape.Name, out var made)) return made.Ring;
+            var (name, ring, low, _) = Make(shape);
+            s_Made[name] = (ring, low);
+            return ring;
+        }
+
         private static bool s_Looked, s_Active, s_Failed;
         private static int s_Wait;
 
         /// <summary>Another city comes: the numbers of prefabs may be others then.</summary>
-        public static void Forget() { s_Known = new Known(); s_Wait = 0; }
+        public static void Forget()
+        {
+            s_Known = new Known();
+            s_Wait = 0;
+            foreach (string name in s_Made.Where(m => m.Value.Ring == null).Select(m => m.Key).ToList()) s_Made.Remove(name);       // those that failed are tried once more
+        }
 
         /// <summary>Every frame. The outlines are worked out one after the other beside the game.</summary>
         public static void Update(DisplaySystem display, PrefabSystem prefabs)
@@ -55,14 +69,16 @@ namespace StationDisplayProto
             }
             if (s_Wait > 0) { s_Wait--; return; }
             s_Wait = 60;
-            if (!s_Looked) { s_Looked = true; s_Active = Join(); }
+            if (!s_Looked) { s_Looked = true; s_Active = Join(); MoveItAim.Start(); }
             var known = new Known();
             StationShape next = null;
             var standing = new HashSet<string>(display.Standing().Select(s => s.Name));
             foreach (var (prefab, info) in display.WithOutlines())
             {
                 if (!s_Made.TryGetValue(info.Shape.Name, out var made)) { if (next == null && standing.Contains(info.Shape.Name)) next = info.Shape; continue; }
-                if (!s_Active || made.Ring == null) continue;
+                if (!s_Active) continue;
+                foreach (Library.CoveredWay w in info.Passages) if (prefabs.TryGetEntity(w.Prefab, out Entity way)) known.Rings[way] = Array.ConvertAll(Passage.Ring(w.Way), p => new float2(p.X, p.Y));
+                if (made.Ring == null) continue;
                 known.Rings[prefab] = made.Ring;
                 foreach (BuildingPrefab row in info.Rows) known.Rings[prefabs.GetEntity(row)] = null;
             }
@@ -97,23 +113,12 @@ namespace StationDisplayProto
                 Type footprints = placemaker.GetType("Placemaker.Game.Selection.BuildingFootprints");
                 MethodInfo claimed = footprints?.GetMethod("Claimed", open, null, new[] { typeof(EntityManager), typeof(Entity) }, null);
                 MethodInfo of = footprints?.GetMethod("Of", open, null, new[] { typeof(EntityManager), typeof(Entity), typeof(float2[]).MakeByRefType(), typeof(float2[]).MakeByRefType() }, null);
-                AssemblyName wanted = placemaker.GetReferencedAssemblies().FirstOrDefault(a => a.Name == "0Harmony");
-                Assembly harmony = all.Where(a => a.GetName().Name == "0Harmony").OrderByDescending(a => a.GetName().Version == wanted?.Version).ThenByDescending(a => a.GetName().Version).FirstOrDefault();
-                if (claimed == null || claimed.ReturnType != typeof(float2[]) || of == null || harmony == null)
+                // the first of the two first: with that one alone nothing is lost
+                if (claimed == null || claimed.ReturnType != typeof(float2[]) || of == null || !Hooks.After("StationMaker.Footprints", placemaker, (claimed, typeof(Footprints).GetMethod(nameof(AfterClaimed), open)), (of, typeof(Footprints).GetMethod(nameof(AfterOf), open))))
                 {
                     Mod.Log.Info($"Placemaker {placemaker.GetName().Version} is made differently: it goes on with the boxes around the stations");
                     return false;
                 }
-                Type patcher = harmony.GetType("HarmonyLib.Harmony", true), method = harmony.GetType("HarmonyLib.HarmonyMethod", true);
-                object mine = Activator.CreateInstance(patcher, "StationMaker.Footprints");
-                MethodInfo patch = patcher.GetMethods().First(m => m.Name == "Patch" && m.GetParameters().Any(p => p.Name == "postfix"));
-                void After(MethodInfo theirs, string ours)
-                {
-                    object own = Activator.CreateInstance(method, typeof(Footprints).GetMethod(ours, open));
-                    patch.Invoke(mine, patch.GetParameters().Select(p => p.Name == "original" ? theirs : p.Name == "postfix" ? own : null).ToArray());
-                }
-                After(claimed, nameof(AfterClaimed));       // first: with this one alone nothing is lost
-                After(of, nameof(AfterOf));
                 Mod.Log.Info($"Placemaker {placemaker.GetName().Version} is told the outlines of the stations");
                 return true;
             }

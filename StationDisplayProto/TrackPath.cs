@@ -34,6 +34,9 @@ namespace StationDisplayProto
         /// <summary>From the middle of its net to the outermost track, on the way that Find gave last. All tracks of a net belong to a station on it.</summary>
         public float Half { get; private set; }
 
+        /// <summary>The nodes on the way that Find gave last, and how far from its beginning they are.</summary>
+        public readonly List<(Entity Node, float At)> Nodes = new List<(Entity, float)>();
+
         /// <summary>Single and double tracks can be used, and nets with more tracks side by side.</summary>
         public Kind Check(Entity edge) => Check(edge, out _);
 
@@ -41,7 +44,7 @@ namespace StationDisplayProto
         {
             half = 0f;
             if (!IsTrackEdge(edge)) return Kind.NoTrack;
-            if (m_Entities.HasComponent<Owner>(edge)) return Kind.OfBuilding;
+            if (DisplaySystem.OfOther(m_Entities, edge)) return Kind.OfBuilding;
             List<float> at = NetTracks.Across(m_Entities, edge);
             half = NetTracks.Half(at);
             return at.Count > 0 ? Kind.Fine : Kind.Other;
@@ -85,6 +88,7 @@ namespace StationDisplayProto
         public bool Find(Point a, Point b, List<Bezier4x3> way, out Entity junction, out Kind worst)
         {
             way.Clear();
+            Nodes.Clear();
             junction = Entity.Null;
             worst = Kind.Fine;
             Half = 0f;
@@ -147,6 +151,7 @@ namespace StationDisplayProto
             {
                 bool forward = m_Entities.GetComponentData<Edge>(order[i].Edge).m_End == order[i].Node;
                 Add(way, order[i].Edge, i == 0 ? a.T : forward ? 0f : 1f, forward ? 1f : 0f);
+                Nodes.Add((order[i].Node, order[i].Length));
                 if (junction == Entity.Null && Branches(order[i].Node)) junction = order[i].Node;
                 Worse(ref worst, Seen(order[i].Edge));
             }
@@ -209,16 +214,16 @@ namespace StationDisplayProto
 
         /// <summary>
         /// An end of a station that would lie close to a node of the track is moved there, or far enough from it for a node of its own when the track
-        /// ends or branches there. "inward": the station lies in the track's own direction from this end.
+        /// ends or branches there. "inward": the station lies in the track's own direction from this end. "only": other nodes do not matter, and it is only moved to one of these.
         /// </summary>
-        public Point AtNode(Point p, bool inward)
+        public Point AtNode(Point p, bool inward, System.Func<Entity, bool> only = null)
         {
             Bezier4x3 c = m_Entities.GetComponentData<Curve>(p.Edge).m_Bezier;
             Edge ends = m_Entities.GetComponentData<Edge>(p.Edge);
             float before = MathUtils.Length(c.xz, new Bounds1(0f, p.T)), after = MathUtils.Length(c.xz, new Bounds1(p.T, 1f));
             float outer = inward ? before : after, inner = inward ? after : before;
             Entity behind = inward ? ends.m_Start : ends.m_End, ahead = inward ? ends.m_End : ends.m_Start;
-            if (outer < NearNode && outer <= inner)
+            if (outer < NearNode && outer <= inner && (only == null || only(behind) && GoesOn(p.Edge, behind)))
             {
                 if (!GoesOn(p.Edge, behind)) return Walk(p, inward, NearNode + 0.1f - outer);
                 if (outer + inner < BeforeNode * 2f) return p;
@@ -226,7 +231,7 @@ namespace StationDisplayProto
                 p.Position = MathUtils.Position(c, p.T);
                 return p;
             }
-            return inner < NearNode && GoesOn(p.Edge, ahead) ? Walk(p, inward, inner + BeforeNode) : p;
+            return inner < NearNode && GoesOn(p.Edge, ahead) && (only == null || only(ahead)) ? Walk(p, inward, inner + BeforeNode) : p;
         }
 
         /// <summary>One more track of a kind that stations can be on goes on straight there.</summary>

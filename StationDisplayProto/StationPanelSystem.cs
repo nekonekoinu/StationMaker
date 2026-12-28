@@ -82,6 +82,9 @@ namespace StationDisplayProto
             AddUpdateBinding(new GetterValueBinding<bool>(Group, "greatRoof", () => Settings.GreatRoof));
             AddUpdateBinding(new GetterValueBinding<bool>(Group, "doors", () => Settings.Doors));
             AddUpdateBinding(new GetterValueBinding<bool>(Group, "turning", () => Settings.Turning));
+            AddUpdateBinding(new GetterValueBinding<bool>(Group, "joined", () => Settings.Joined));
+            AddBinding(new TriggerBinding(Group, "toggleJoined", Settings.ToggleJoined));
+            World.GetOrCreateSystemManaged<StationTracksSection>();
             AddUpdateBinding(new GetterValueBinding<bool>(Group, "shops", () => Settings.Shops));
             AddBinding(new TriggerBinding(Group, "toggleGreatRoof", Settings.ToggleGreatRoof));
             AddBinding(new TriggerBinding(Group, "toggleDoors", Settings.ToggleDoors));

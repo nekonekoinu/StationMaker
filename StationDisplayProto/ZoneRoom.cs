@@ -43,7 +43,7 @@ namespace StationDisplayProto
         private Game.Zones.SearchSystem m_Zones;
         private ZoneSystem m_ZonePrefabs;
         private readonly HashSet<Entity> m_Fresh = new HashSet<Entity>();
-        private readonly HashSet<Entity> m_Small = new HashSet<Entity>();       // prefabs that count as their lot only right now
+        private readonly List<Bounds2> m_Left = new List<Bounds2>();            // where stations stood that have been moved
         private int m_Wait;
 
         private struct Stand { public Entity Entity, Prefab; public Transform At; public Bounds2 Box; public ObjectGeometryData Size; public StationShape Shape; public float2[] Lot, All, Ground; public bool Known; public float Limit; }
@@ -62,29 +62,43 @@ namespace StationDisplayProto
         }
 
         /// <summary>Another city comes.</summary>
-        public void Forget() { m_Fresh.Clear(); m_Wait = 0; Count(null); }
+        public void Forget() { m_Fresh.Clear(); m_Left.Clear(); m_WaysSeen.Clear(); m_WayBoxes.Clear(); m_NewWays.Clear(); m_Wait = 0; Count(null); }
+
+        /// <summary>A station that stood there has been moved: the cells at both places are worked out anew.</summary>
+        internal void Moved(Entity station, Transform from)
+        {
+            ObjectGeometryData g = EntityManager.GetComponentData<ObjectGeometryData>(EntityManager.GetComponentData<PrefabRef>(station).m_Prefab);
+            float2 a = math.min(g.m_Bounds.min.xz, g.m_LegSize.xz * -0.5f), b = math.max(g.m_Bounds.max.xz, g.m_LegSize.xz * 0.5f);
+            m_Left.Add(Room.Bounds(Turned(from, new[] { a, new float2(b.x, a.y), b, new float2(a.x, b.y) })));
+            m_Fresh.Remove(station);
+            m_Wait = 0;
+        }
 
         /// <summary>Between the game's own frames: once the outline of a station is known, the cells beside it are worked out anew.</summary>
         public void Renew()
         {
             if (Failed || m_Wait-- > 0) return;
             m_Wait = 30;
+            WaysChanged();
             List<Stand> open = null;
             foreach (Stand s in Standing(true)) if (s.Known && m_Fresh.Add(s.Entity)) (open ??= new List<Stand>()).Add(s);
-            if (open == null) return;
+            if (open == null) { if (m_Left.Count == 0) return; open = new List<Stand>(); }
             // one that was read from a save before its prefab was ready still has the game's mark
             NativeQuadTree<Entity, QuadTreeBoundsXZ> tree = m_Objects.GetStaticSearchTree(false, out JobHandle wait);
             wait.Complete();
-            foreach (Stand s in open)
-                if (tree.TryGet(s.Entity, out QuadTreeBoundsXZ b) && (b.m_Mask & BoundsMask.OccupyZone) != 0) { b.m_Mask &= ~BoundsMask.OccupyZone; tree.Update(s.Entity, b); }
+            foreach (Stand s in open) m_NewWays.Add(s.Entity);
+            foreach (Entity e in m_NewWays)
+                if (tree.TryGet(e, out QuadTreeBoundsXZ b) && (b.m_Mask & BoundsMask.OccupyZone) != 0) { b.m_Mask &= ~BoundsMask.OccupyZone; tree.Update(e, b); }
+            m_NewWays.Clear();
             int blocks = 0;
             using (NativeArray<Entity> all = m_Blocks.ToEntityArray(Allocator.Temp))
             using (NativeArray<Block> at = m_Blocks.ToComponentDataArray<Block>(Allocator.Temp))
                 for (int i = 0; i < all.Length; i++)
                 {
                     Bounds2 b = ZoneUtils.CalculateBounds(at[i]);
-                    foreach (Stand s in open) if (MathUtils.Intersect(b, s.Box)) { EntityManager.AddComponent<Updated>(all[i]); blocks++; break; }
+                    if (open.Exists(s => MathUtils.Intersect(b, s.Box)) || m_Left.Exists(o => MathUtils.Intersect(b, o))) { EntityManager.AddComponent<Updated>(all[i]); blocks++; }
                 }
+            m_Left.Clear();
             Mod.Log.Info($"The land beside {open.Count} stations is free for zones: {blocks} blocks looked at again");
         }
 
@@ -100,6 +114,8 @@ namespace StationDisplayProto
             {
                 Failed = true;
                 Mod.Log.Error(e, "Could not work out which cells of zones the stations take");
+                try { Count(null); CountWays(null); }
+                catch (Exception x) { Mod.Log.Error(x, "Could not give the stations their size back"); }
             }
         }
 
@@ -137,6 +153,8 @@ namespace StationDisplayProto
         private void Take()
         {
             List<Stand> stations = Standing();
+            WaysChanged();                  // what is taken now for a way on its way elsewhere is to be given back later
+            AddWays(stations);
             if (stations.Count == 0) return;
             var lots = new NativeList<CellCheckHelpers.SortedEntity>(64, Allocator.TempJob);
             try
@@ -186,7 +204,7 @@ namespace StationDisplayProto
                     foreach (Stand s in stations)
                     {
                         if (math.any(low > s.Box.max) || math.any(high < s.Box.min)) continue;
-                        if (Room.Meet(s.Lot, q) || s.Ground != null && Room.Meet(s.Ground, inner)) { full = true; break; }
+                        if (s.Lot != null && Room.Meet(s.Lot, q) || s.Ground != null && Room.Meet(s.Ground, inner)) { full = true; break; }
                         if (Room.Meet(s.All, inner)) limit = math.min(limit, s.Limit);
                     }
                     if (!full && limit < float.MaxValue)
@@ -249,7 +267,7 @@ namespace StationDisplayProto
         /// </summary>
         private void Place()
         {
-            if (m_Placing.IsEmptyIgnoreFilter) { if (m_Small.Count > 0) Count(null); return; }
+            if (m_Placing.IsEmptyIgnoreFilter) { Count(null); CountWays(null); return; }
             var clear = new HashSet<Entity>();
             var touched = new HashSet<Entity>();
             List<Stand> stations = null;
@@ -267,31 +285,20 @@ namespace StationDisplayProto
                     float2[] r = Turned(EntityManager.GetComponentData<Transform>(e), new[] { a, new float2(b.x, a.y), b, new float2(a.x, b.y) });
                     Bounds2 box = Room.Bounds(r);
                     var q = new Quad2(r[0], r[1], r[2], r[3]);
-                    foreach (Stand s in stations ??= Standing())
+                    if (stations == null) { stations = Standing(); AddWays(stations); }
+                    foreach (Stand s in stations)
                     {
                         if (!s.Known || !MathUtils.Intersect(box, s.Box)) continue;
-                        if (Room.Meet(s.All, q) || Room.Meet(s.Lot, q)) touched.Add(s.Prefab); else clear.Add(s.Prefab);
+                        if (Room.Meet(s.All, q) || s.Lot != null && Room.Meet(s.Lot, q)) touched.Add(s.Prefab); else clear.Add(s.Prefab);
                     }
                 }
             clear.ExceptWith(touched);
-            if (!clear.SetEquals(m_Small)) Count(clear);
+            clear.ExceptWith(m_Display.WaySet());
+            Count(clear);
+            CountWays(touched);
         }
 
-        private void Count(HashSet<Entity> small)
-        {
-            foreach (Entity e in m_Small) if (small == null || !small.Contains(e)) Mark(e, false);
-            if (small != null) foreach (Entity e in small) if (!m_Small.Contains(e)) Mark(e, true);
-            m_Small.Clear();
-            if (small != null) m_Small.UnionWith(small);
-        }
-
-        private void Mark(Entity prefab, bool small)
-        {
-            if (!EntityManager.Exists(prefab) || !EntityManager.HasComponent<CollisionVolumeData>(prefab)) return;
-            ObjectGeometryData g = EntityManager.GetComponentData<ObjectGeometryData>(prefab);
-            if (small) g.m_Flags |= GeometryFlags.HasCollisionVolume; else g.m_Flags &= ~GeometryFlags.HasCollisionVolume;
-            EntityManager.SetComponentData(prefab, g);
-        }
+        private void Count(HashSet<Entity> small) => m_Display.Small.Want(this, small);
     }
 
     /// <summary>Closed lines and cells on the map.</summary>
@@ -312,8 +319,37 @@ namespace StationDisplayProto
             return on;
         }
 
+        /// <summary>From a place to the nearest point of the line.</summary>
+        public static float Far(float2[] ring, float2 p)
+        {
+            float least = float.MaxValue;
+            for (int i = 0, j = ring.Length - 1; i < ring.Length; j = i++)
+            {
+                float2 way = ring[i] - ring[j];
+                float t = math.saturate(math.dot(p - ring[j], way) / math.max(1e-6f, math.lengthsq(way)));
+                least = math.min(least, math.distance(p, ring[j] + way * t));
+            }
+            return least;
+        }
+
+        /// <summary>Do two of them have any ground in common?</summary>
+        public static bool Meet(float2[] a, float2[] b)
+        {
+            // a little within its corners: those that only touch have none, and those that share a side have
+            bool Within(float2[] ring, float2[] other)
+            {
+                float2 middle = 0f;
+                foreach (float2 p in other) middle += p / other.Length;
+                foreach (float2 p in other) { float2 q = p + math.normalizesafe(middle - p) * 0.05f; if (Inside(ring, q) && Inside(other, q)) return true; }
+                return false;
+            }
+            if (Within(a, b) || Within(b, a)) return true;
+            for (int i = 0, j = a.Length - 1; i < a.Length; j = i++) for (int k = 0, l = b.Length - 1; k < b.Length; l = k++) if (Cross(a[j], a[i], b[l], b[k])) return true;
+            return false;
+        }
+
         private static float Side(float2 a, float2 b, float2 p) => (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x);
-        private static bool Cross(float2 a, float2 b, float2 c, float2 d) => Side(a, b, c) * Side(a, b, d) < 0f && Side(c, d, a) * Side(c, d, b) < 0f;
+        public static bool Cross(float2 a, float2 b, float2 c, float2 d) => Side(a, b, c) * Side(a, b, d) < 0f && Side(c, d, a) * Side(c, d, b) < 0f;
 
         /// <summary>Do they have any ground in common?</summary>
         public static bool Meet(float2[] ring, Quad2 q)

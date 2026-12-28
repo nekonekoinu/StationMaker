@@ -43,11 +43,11 @@ namespace StationDisplayProto
                 Any = new[] { ComponentType.ReadOnly<Created>(), ComponentType.ReadOnly<Updated>() },
                 None = new[] { ComponentType.ReadOnly<Deleted>() },
             });
-            m_Nets = GetEntityQuery(new EntityQueryDesc
+            m_Nets = GetEntityQuery(DisplaySystem.WithOwned(new EntityQueryDesc
             {
                 All = new[] { ComponentType.ReadOnly<Edge>(), ComponentType.ReadOnly<Composition>(), ComponentType.ReadOnly<PrefabRef>() },
                 None = new[] { ComponentType.ReadOnly<Owner>(), ComponentType.ReadOnly<Temp>(), ComponentType.ReadOnly<Deleted>() },
-            });
+            }));
         }
 
         // ------------------------------------------------------------ the wires over the rails
@@ -167,7 +167,10 @@ namespace StationDisplayProto
         {
             Entity prefab = EntityManager.GetComponentData<PrefabRef>(edge).m_Prefab;
             if (!m_OursKnown.TryGetValue(prefab, out bool ours))
-                m_OursKnown[prefab] = ours = m_PrefabSystem.TryGetPrefab(prefab, out PrefabBase p) && p is TrackPrefab && p.name.StartsWith(TrackKind.Prefix, StringComparison.Ordinal);
+            {
+                if (!m_PrefabSystem.TryGetPrefab(prefab, out PrefabBase p)) return false;       // asked again: it may only not be there yet
+                m_OursKnown[prefab] = ours = p is TrackPrefab && p.name.StartsWith(TrackKind.Prefix, StringComparison.Ordinal);
+            }
             return ours;
         }
 
@@ -181,18 +184,48 @@ namespace StationDisplayProto
             return before != Entity.Null && EntityManager.Exists(before) ? before : edge;
         }
 
-        /// <summary>How much of a track of a station a joint at one of its ends may take; less than 0 = it stays as the game makes it.</summary>
-        internal float Free(Entity edge, bool atStart)
+        /// <summary>
+        /// How much of a track of a station a joint at one of its ends may take, see Site.Free. False: it stays as the game makes it. Not a number: the joint may take none of it, but keeps what it has.
+        /// "turning": trains change over to other tracks there.
+        /// </summary>
+        internal bool Free(Entity edge, bool atStart, out float free, out bool turning)
         {
+            free = 0f; turning = false;
             Entity real = Real(edge);
-            if (!IsOurs(edge) || !m_Tracks.TryGetValue(real, out TrackEnd end)) return -1f;
+            if (!m_Tracks.TryGetValue(real, out TrackEnd end)) return false;
+            free = atStart ? end.Free.x : end.Free.y;
+            if (Site.IsBent(free) && !IsOurs(edge)) return false;
+            turning = end.Stops && end.Turning;
             if (real != edge)
             {
                 // a preview may have cut off some of it
                 Bezier4x3 now = EntityManager.GetComponentData<Curve>(edge).m_Bezier, was = EntityManager.GetComponentData<Curve>(real).m_Bezier;
-                if (math.distance((atStart ? now.a : now.d).xz, (atStart ? was.a : was.d).xz) > 0.1f) return 0f;
+                if (math.distance((atStart ? now.a : now.d).xz, (atStart ? was.a : was.d).xz) > 0.1f) free = float.NaN;
             }
-            return atStart ? end.Free.x : end.Free.y;
+            return true;
+        }
+
+        /// <summary>Where the tracks of a net lie across it, from its left edge (0) to the right one (1), and how far over it.</summary>
+        internal List<(float Across, float Up)> Places(Entity edge)
+        {
+            var r = new List<(float, float)>();
+            if (!EntityManager.HasComponent<Composition>(edge)) return r;
+            Entity made = EntityManager.GetComponentData<Composition>(edge).m_Edge;
+            if (!EntityManager.HasBuffer<NetCompositionLane>(made) || !EntityManager.HasComponent<NetCompositionData>(made)) return r;
+            float width = math.max(1f, EntityManager.GetComponentData<NetCompositionData>(made).m_Width);
+            DynamicBuffer<NetCompositionLane> lanes = EntityManager.GetBuffer<NetCompositionLane>(made, true);
+            for (int i = 0; i < lanes.Length; i++) if ((lanes[i].m_Flags & (LaneFlags.Track | LaneFlags.Master)) == LaneFlags.Track) r.Add((lanes[i].m_Position.x / width + 0.5f, lanes[i].m_Position.y));
+            return r;
+        }
+
+        /// <summary>The two nets that end at a node are laid out otherwise, one of them this mod's, and it is no crossover: the tracks go to the side there.</summary>
+        internal bool GoesAside(Entity node) => EntityManager.Exists(node) && m_Switches.At(node) == null && IsUnlike(node);
+
+        /// <summary>A joint at the end of a station on "edge" can lie on what else ends there: no other station has it and no building. "edge" may be none: a station that is only planned.</summary>
+        internal bool GivesWay(Entity node, Entity edge)
+        {
+            foreach (var e in EdgesAt(node)) if (e.Value.Edge != edge && (AtStation(e.Value.Edge) || DisplaySystem.OfOther(EntityManager, e.Value.Edge))) return false;
+            return true;
         }
 
         /// <summary>Its stations want no rails from one track to the other at its ends.</summary>
@@ -293,7 +326,7 @@ namespace StationDisplayProto
             List<Straight.Rail> rails = j.Rails;
             var r = new List<Entity>();
             bool[] keep = j.Own != null ? Crossover.Keep(arms, rails, j.First, j.Own.Shape, j.Own.Pairs) : null;
-            if (keep == null && !j.Any) return null;
+            if (keep == null && !j.Any && !(j.Through && j.Station >= 0)) return null;      // beside a station, but not a joint of it
             if (keep == null && j.Station >= 0)
             {
                 if (arms.Count != 2 || j.Edges.Count != 2 && !EntityManager.HasComponent<Temp>(node)) return null;
@@ -496,7 +529,7 @@ namespace StationDisplayProto
                             others |= kind != Entity.Null && p != kind;
                             kind = p;
                         }
-                        if (there.Count == 2 && (ours && others || m_Switches.At(n) != null)) nodes.Add(n);
+                        if (there.Count == 2 && (ours && others || m_Switches.At(n) != null || had && was.Stops && was.Turning || has && end.Stops && end.Turning)) nodes.Add(n);
                     }
                 }
             foreach (Entity n in nodes) Joints.Again(n);

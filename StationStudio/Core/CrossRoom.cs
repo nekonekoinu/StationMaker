@@ -154,7 +154,7 @@ namespace StationStudio
             int across = Math.Max(3, (int)MathF.Round((x1 - x0) / 4.2f)); float apart = (x1 - x0) / across;
             for (int i = 0; i < across; i++) { float x = x0 + (i + 0.5f) * apart; LightLine(b, x, 0.06f, ceiling - 0.012f, z0 + 0.8f, z1 - 0.8f, holes); for (float z = z0 + 2.2f; z < z1 - 1f; z += 4.4f) if (!shafts.Exists(h => x > h.X0 - 0.1f && x < h.X1 + 0.1f && z > h.Z0 - 0.1f && z < h.Z1 + 0.1f)) b.Lamp(P(x, ceiling - 0.3f, z), 0.9f, true); }
             // the way out, where the stairs to the street are
-            var well = new Well(s); foreach (Layout.Platform p in plan.Platforms) HangingSign(b, P(Well.Middle(p), f + 2.42f, well.Far - 0.4f), 2.4f, SignExit, MathF.Max(0.05f, ceiling - f - 2.42f - 0.3f));
+            var well = new Well(s); foreach (Layout.Platform p in plan.Platforms) ExitDown(b, P(Well.Middle(p), f + 2.42f, well.Far - 0.4f), 2.4f, MathF.Max(0.05f, ceiling - f - 2.42f - 0.3f));
         }
 
         /// <summary>Light for the lower platforms where the building is their roof. In the frame of the lower station.</summary>

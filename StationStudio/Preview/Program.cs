@@ -45,6 +45,8 @@ if (args[0] == "hubs") { CrossRun.Hubs(); return; }
 if (args[0] == "crossone") { CrossOne.Run(); return; }
 if (args[0] == "bridges") { CrossOne.Bridges(args[1]); return; }     // "bridges <folder>": where the footbridges of the recorded stations are, and where they would be now
 if (args[0] == "posts") { PostCheck.Run(); return; }
+if (args[0] == "walkways") { WayCheck.Run(); return; }
+if (args[0] == "moved") { MovedCheck.Run(args[1]); return; }
 if (args[0] == "slopes") { SlopeCheck.Run(); return; }
 if (args[0] == "cross") { CrossRun.Run(); return; }
 // "houses [two|three] [dress] [subway] [b]": gates and station houses as the first way in; b: the other half of the cases

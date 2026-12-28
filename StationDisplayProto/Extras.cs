@@ -67,9 +67,10 @@ namespace StationDisplayProto
             if (through || m_Role != Role.None || shape.Guest != null) return 0f;
             float2 taken = m_Site.Taken(shape);
             if (math.cmax(taken) <= LongJoint) return 0f;
-            float length = shape.Line.Length, most = length / 2f - StationShape.LeastFromStop - 0.1f, clear = length - math.csum(taken);
+            float length = shape.Line.Length, most = length / 2f - StationShape.LeastFromStop - 0.1f, clear;
             float off = math.round(math.clamp((taken.x - taken.y) / 2f, -most, most) * 10f) / 10f;
             if (math.abs(off) < 1f) off = 0f;
+            clear = 2f * math.min(length / 2f + off - taken.x, length / 2f - off - taken.y);       // a train stops with its middle there
             string moved = off == 0f ? "" : $"列車は中央から {math.abs(off):0} m ずれて停まります。", movedEn = off == 0f ? "" : En($"; trains stop {math.abs(off):0} m off center");
             Tell($"駅の端の約 {math.cmax(taken):0} m は、線路のつなぎ目にかかります。{moved}すぐに折り返せるのは、約 {math.max(clear, 0f):0} m までの列車です",
                 En($"At one or both ends, the station overlaps track nodes by up to about {math.cmax(taken):0} m{movedEn}. Only trains up to about {math.max(clear, 0f):0} m long can turn back right away"));
@@ -107,7 +108,7 @@ namespace StationDisplayProto
                     dress.Closed.Add(bay.Number);
                     m_Shops--;
                 }
-            if (m_Shops <= 0) { dress.Shops = false; dress.Closed.Clear(); }
+            if (m_Shops <= 0) { dress.Shops = dress.Let = false; dress.Closed.Clear(); }
         }
 
         private static bool Passes(StationShape.Section s, ModernStation.ShopBay bay, List<V3[]> ways)

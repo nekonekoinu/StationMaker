@@ -19,20 +19,22 @@ namespace StationDisplayProto
     /// one end, there is a node beside the hall as well: from there on the tracks stay on their embankment (OnPillars). The nodes are the game's own "add a
     /// node to a track", ordered here and then built or refused by the game like anything a player lays.
     /// </summary>
-    public sealed class TrackCuts
+    public sealed partial class TrackCuts
     {
-        public struct Cut { public Entity Track; public float T; public float3 At; }
+        public struct Cut { public Entity Track; public float T; public float3 At; public HashSet<Entity> Others; }     // the last: nodes that were near there before it was made, of tracks over or under this one
 
         private const float Beyond = 0.5f;      // the node lies this far behind the platform's end
         private const float Least = 20f;        // shorter pieces are not cut off: the game needs 8 m on both sides of a node for its rails
 
-        private const float LeastDeep = 12f;    // in a cutting a gap in the wall is worse than a short piece
+        private const float LeastDeep = 12f;    // in a cutting a gap in the wall is worse than a short piece, and so is a short piece under the platforms than a track that cannot be a part of its station
+        private const float LeastToJoint = 22.5f; // behind the platforms, up to where other tracks begin: the rails need the room, and as far as that a track is a part of the station with all of it
 
         private readonly EntityManager m_Entities;
         private readonly Site m_Site;
         private readonly TerrainSystem m_Terrain;
         private readonly WaterSystem m_Water;
         private readonly EntityQuery m_Nodes;
+        private readonly JointShapeSystem m_Joints;
         private readonly List<Entity> m_Orders = new List<Entity>();
 
         public TrackCuts(World world, Site site, EntityQuery nodes)
@@ -42,25 +44,26 @@ namespace StationDisplayProto
             m_Terrain = world.GetOrCreateSystemManaged<TerrainSystem>();
             m_Water = world.GetOrCreateSystemManaged<WaterSystem>();
             m_Nodes = nodes;
+            m_Joints = world.GetOrCreateSystemManaged<JointShapeSystem>();
         }
 
-        public static ComponentType[] Nodes => new[] { ComponentType.ReadOnly<Node>(), ComponentType.Exclude<Owner>(), ComponentType.Exclude<Deleted>(), ComponentType.Exclude<Temp>() };
+        public static EntityQueryDesc[] Nodes => DisplaySystem.WithOwned(new EntityQueryDesc { All = new[] { ComponentType.ReadOnly<Node>() }, None = new[] { ComponentType.ReadOnly<Owner>(), ComponentType.ReadOnly<Deleted>(), ComponentType.ReadOnly<Temp>() } });
 
-        /// <summary>Where the tracks of this station go on behind its ends without a node.</summary>
-        public List<Cut> Find(StationShape shape)
+        /// <summary>Where the tracks of this station go on behind its ends without a node. "all": wherever they do, as they are to be parts of the station; else only where its looks need one.</summary>
+        public List<Cut> Find(StationShape shape, bool all = false)
         {
             var r = new List<Cut>();
             bool deep = shape.Cut != null;      // there the game's walls go on up to the next node, or are missing
-            if (!shape.AnyElevated && !deep) return r;
+            if (!shape.AnyElevated && !deep && !all) return r;
             var survey = new Survey(shape.Line);
             float hall = Viaduct.End(shape.Extra) + 1f;
-            foreach (Entity track in m_Site.TracksUnder(shape, deep))
+            foreach (Entity track in m_Site.TracksUnder(shape, deep || all))
             {
                 m_Site.PlatformsAt(shape, track, out bool left, out bool right);
                 Bezier4x3 c = m_Entities.GetComponentData<Curve>(track).m_Bezier;
                 bool Along(float t, out float z) => survey.Locate(N(MathUtils.Position(c, t)), out _, out _, out z, 60f);
                 var places = new List<float>();
-                if (left || right || deep)      // else its railing stays
+                if (left || right || deep || all)      // else its railing stays
                 {
                     // not where the platforms were built along the rails of a joint: a node there would leave no room for it
                     float2 free = deep ? 0f : m_Site.Free(shape, track);
@@ -68,6 +71,7 @@ namespace StationDisplayProto
                     if (!Site.IsBent(along ? free.x : free.y)) places.Add(shape.Line.Z0 - Beyond);
                     if (!Site.IsBent(along ? free.y : free.x)) places.Add(shape.Line.Z1 + Beyond);
                 }
+                int atEnds = places.Count;
                 foreach (StationShape.Section s in shape.Sections)
                 {
                     if (!s.Elevated) continue;
@@ -96,8 +100,9 @@ namespace StationDisplayProto
                         if (d < math.abs(end - begin) && places.TrueForAll(q => math.abs(q - place) >= Least)) places.Add(place);
                     }
                 }
-                foreach (float place in places)
+                for (int number = 0; number < places.Count; number++)
                 {
+                    float place = places[number];
                     const int n = 200;
                     bool had = Along(0f, out float before);
                     for (int i = 1; i <= n; i++)
@@ -106,6 +111,7 @@ namespace StationDisplayProto
                         if (had && has && (before - place) * (z - place) <= 0f && before != z)
                         {
                             float a = (i - 1) / (float)n, b = i / (float)n;
+                            bool rising = z > before;
                             for (int k = 0; k < 20; k++)
                             {
                                 float m = (a + b) / 2f;
@@ -113,8 +119,15 @@ namespace StationDisplayProto
                                 if ((before - place) * (zm - place) <= 0f) b = m; else { a = m; before = zm; }
                             }
                             float t = (a + b) / 2f;
-                            float least = deep ? LeastDeep : Least;
-                            if (MathUtils.Length(c, new Bounds1(0f, t)) >= least && MathUtils.Length(c, new Bounds1(t, 1f)) >= least)
+                            float least = deep || all && number < atEnds ? LeastDeep : Least, first = MathUtils.Length(c, new Bounds1(0f, t)), rest = MathUtils.Length(c, new Bounds1(t, 1f));
+                            bool fine = first >= least && rest >= least;
+                            if (fine && !deep && number < atEnds)
+                            {
+                                Edge ends = m_Entities.GetComponentData<Edge>(track);
+                                bool behind = place > shape.Line.Mid == rising;     // the platforms end there, and the track goes on to its end
+                                fine = IsEnough(behind ? rest : first, shape, track, behind ? ends.m_End : ends.m_Start);
+                            }
+                            if (fine)
                                 r.Add(new Cut { Track = track, T = t, At = MathUtils.Position(c, t) });
                             break;
                         }
@@ -159,12 +172,35 @@ namespace StationDisplayProto
 
         private const float Embankment = 3.9f;      // the game's limit is 4 m
 
-        /// <summary>Asks the game for the nodes; it shows them as its tools do, to be applied with the next frame.</summary>
-        public void Order(List<Cut> cuts)
+        /// <summary>Is there enough of a track from the end of the platforms to this node, at its end, for one more node between them?</summary>
+        private bool IsEnough(float rest, StationShape shape, Entity track, Entity node)
+            => rest >= LeastDeep && (shape.Cut != null || rest >= LeastToJoint || rest >= Least && !m_Joints.IsLong(node) || UnderAnother(shape, track, node));
+
+        /// <summary>A track that goes on under the platforms of another station, up to this node, can be a part of neither, unless it is cut between them.</summary>
+        private bool UnderAnother(StationShape shape, Entity track, Entity node)
+        {
+            float3 end = m_Entities.GetComponentData<Node>(node).m_Position;
+            m_Display ??= m_Entities.World.GetOrCreateSystemManaged<DisplaySystem>();
+            foreach (StationShape s in m_Display.Standing())
+                foreach (StationShape o in new[] { s, s.Cross?.Lower })
+                    if (o != null && o.Name != shape.Name && math.distance(new float2(o.Line.Origin.X, o.Line.Origin.Z), new float2(shape.Line.Origin.X, shape.Line.Origin.Z)) < o.Line.Length + shape.Line.Length + 200f
+                        && new Survey(o.Line).Locate(N(end), out float x, out _, out _, 1f) && math.abs(x) < Survey.Half(o.Plan) && m_Site.TracksUnder(o, true).Contains(track)) return true;
+            return false;
+        }
+        private DisplaySystem m_Display;
+
+        /// <summary>Asks the game for the nodes; it shows them as its tools do, to be applied with the next frame. "room": also where a long joint is.</summary>
+        public void Order(List<Cut> cuts, bool room = false)
         {
             Drop();
-            foreach (Cut cut in cuts)
+            if (room) m_Joints.Shorten(cuts.ConvertAll(c => c.Track));
+            using NativeArray<Entity> nodes = m_Nodes.ToEntityArray(Allocator.Temp);
+            for (int i = 0; i < cuts.Count; i++)
             {
+                Cut cut = cuts[i];
+                cut.Others = new HashSet<Entity>();
+                foreach (Entity n in nodes) if (IsNear(m_Entities.GetComponentData<Node>(n).m_Position, cut.At)) cut.Others.Add(n);
+                cuts[i] = cut;
                 var point = new CoursePos
                 {
                     m_Entity = cut.Track,
@@ -178,10 +214,10 @@ namespace StationDisplayProto
                 var course = new NetCourse { m_Curve = new Bezier4x3(cut.At, cut.At, cut.At, cut.At), m_FixedIndex = -1, m_StartPosition = point, m_EndPosition = point };
                 course.m_EndPosition.m_CourseDelta = 1f;
                 Entity e = m_Entities.CreateEntity();
+                m_Orders.Add(e);
                 m_Entities.AddComponentData(e, new CreationDefinition { m_Prefab = m_Entities.GetComponentData<PrefabRef>(cut.Track).m_Prefab, m_RandomSeed = 1 + cut.Track.Index, m_Flags = CreationFlags.SubElevation });
                 m_Entities.AddComponentData(e, course);
                 m_Entities.AddComponent<Updated>(e);
-                m_Orders.Add(e);
             }
         }
 
@@ -208,6 +244,8 @@ namespace StationDisplayProto
             return p.y - (water.isCreated ? WaterUtils.SampleHeight(ref water, ref heights, p) : TerrainUtils.SampleHeight(ref heights, p));
         }
 
+        private static bool IsNear(float3 node, float3 cut) => math.distance(node.xz, cut.xz) <= 1.5f && math.abs(node.y - cut.y) <= 5f;
+
         /// <summary>The node that was made for a cut, joining two or more tracks; none if there is no such.</summary>
         public Entity NodeAt(Cut cut)
         {
@@ -217,23 +255,29 @@ namespace StationDisplayProto
 
         private Entity NodeAt(Cut cut, NativeArray<Entity> nodes, out List<Entity> tracks)
         {
+            // a track that passes over or under this one may have a node there as well
             tracks = null;
+            Entity best = Entity.Null;
+            float least = float.MaxValue;
             foreach (Entity e in nodes)
             {
                 Node node = m_Entities.GetComponentData<Node>(e);
-                if (math.distance(node.m_Position.xz, cut.At.xz) > 1.5f || math.abs(node.m_Position.y - cut.At.y) > 5f || !m_Entities.HasBuffer<ConnectedEdge>(e)) continue;
-                tracks = new List<Entity>();
+                float away = math.distance(node.m_Position, cut.At);
+                if (away >= least || !IsNear(node.m_Position, cut.At) || cut.Others != null && cut.Others.Contains(e) || !m_Entities.HasBuffer<ConnectedEdge>(e)) continue;
+                var its = new List<Entity>();
                 DynamicBuffer<ConnectedEdge> edges = m_Entities.GetBuffer<ConnectedEdge>(e, true);
-                for (int i = 0; i < edges.Length; i++) if (m_Site.IsTrainTrack(edges[i].m_Edge)) tracks.Add(edges[i].m_Edge);
-                if (tracks.Count >= 2) return e;
+                for (int i = 0; i < edges.Length; i++) if (m_Site.IsTrainTrack(edges[i].m_Edge)) its.Add(edges[i].m_Edge);
+                if (its.Count < 2) continue;
+                best = e; least = away; tracks = its;
             }
-            return Entity.Null;
+            return best;
         }
 
         /// <summary>How many of the nodes are there now; those the game has set a little too high or low go back to the track's height.</summary>
         public int Level(List<Cut> cuts)
         {
             int found = 0;
+            if (cuts.Count == 0) return 0;
             using NativeArray<Entity> nodes = m_Nodes.ToEntityArray(Allocator.Temp);
             foreach (Cut cut in cuts)
             {

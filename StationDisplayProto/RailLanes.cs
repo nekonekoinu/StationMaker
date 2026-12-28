@@ -38,6 +38,7 @@ namespace StationDisplayProto
             Dictionary<Entity, TrackEnd> before = m_Tracks;
             m_Tracks = tracks ?? new Dictionary<Entity, TrackEnd>();
             m_Wide = wide ?? new Dictionary<Entity, WideTrack>();
+            if (tracks == null) m_Failed = m_JointsFailed = false;       // another city comes
             try { LookAgain(before, m_Tracks); }
             catch (System.Exception e) { if (!m_Failed) Mod.Log.Error(e, "Could not look at the joints beside stations"); m_Failed = true; }
         }
@@ -105,7 +106,7 @@ namespace StationDisplayProto
             Mod.Log.Info($"Tracks in stations: {across} links between tracks and {remove.Count - across - needless} footpaths along the rails taken away{(needless > 0 ? $", and {needless} links at their ends that no train needs" : "")}");
         }
 
-        private bool IsTrack(Entity e) => EntityManager.HasComponent<Edge>(e) && !EntityManager.HasComponent<Owner>(e) && (m_Tracks.ContainsKey(e) || BothWays.IsMarked(EntityManager, e));
+        private bool IsTrack(Entity e) => EntityManager.HasComponent<Edge>(e) && !DisplaySystem.OfOther(EntityManager, e) && (m_Tracks.ContainsKey(e) || BothWays.IsMarked(EntityManager, e));
 
         /// <summary>A node that joins two pieces of a station's track and nothing else.</summary>
         private bool IsBetween(Entity e)

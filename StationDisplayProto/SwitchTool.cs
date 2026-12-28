@@ -125,6 +125,7 @@ namespace StationDisplayProto
         {
             m_Cuts.Drop();
             if (m_Making != null) Mod.Log.Info("The crossover was given up while it was made");
+            if (m_Making != null && m_Cutting != null && m_Cutting.Count > 0 && m_Frames > 1) try { m_Cuts.Level(m_Cutting); } catch (Exception e) { Mod.Log.Error(e, "Could not look at the nodes for a crossover"); }      // they are made already
             Forget();
             m_Lines.Clear();
             applyMode = ApplyMode.None;
@@ -135,6 +136,9 @@ namespace StationDisplayProto
         {
             base.OnGameLoaded(context);
             Forget();
+            m_Kind = ""; m_Off.Clear();
+            m_Seen = null;
+            m_TakeBack = false;
         }
 
         private void Forget()
@@ -286,7 +290,7 @@ namespace StationDisplayProto
             }
 
             bool onTrack = GetRaycastResult(out Entity hit, out RaycastHit at) & m_Path.TryPoint(hit, at.m_HitPosition, out TrackPath.Point point);
-            bool click = applyAction.WasPressedThisFrame();
+            bool click = !build && applyAction.WasPressedThisFrame();       // the button makes what is shown
             if (!m_HasStart)
             {
                 Switch there = onTrack ? Under(point) : null;
@@ -331,6 +335,7 @@ namespace StationDisplayProto
                 Tell("線路の上で終点を選ぶ　／　右クリックで始点を選び直す", En("Choose the end point on the track / right-click to choose the start point again"));
                 return;
             }
+            if (build) m_Judged = default;      // looked at once more
             Judge();
             List<(string Ja, string En)> wrong = Reasons();
             bool fine = wrong.Count == 0;
@@ -563,6 +568,7 @@ namespace StationDisplayProto
             float low = s.Way[a].From + Mouth(s.Way[a], true) + JointShape.Spare, high = s.Way[b].From + s.Way[b].Length - Mouth(s.Way[b], false) - JointShape.Spare;
             s.Start = math.max(s.Start, low); s.End = math.min(s.End, high);
             if (s.Node == Entity.Null) s.At = (s.Start + s.End) * 0.5f;
+            else if (s.At < s.Start + 1f || s.At > s.End - 1f) s.End = s.Start;       // no room on one side of the node: too short, as told below
             s.Shorter = wanted - s.Length > 3f;
 
             Look(s, s.Way[a]);
@@ -638,8 +644,9 @@ namespace StationDisplayProto
                     if (survey.Locate(new System.Numerics.Vector3(p.x, p.y, p.z), out float x, out float up, out float z, 30f) && math.abs(x) < 80f && math.abs(up) < 3f && z > line.Z0 - 0.5f && z < line.Z1 + 0.5f) return true;
                 return false;
             }
-            for (float m = s.Start - Clear; m < s.End + Clear; m += 2f)
-                if (At(math.clamp(m, 0f, s.Total))) { s.Wrong.Add(($"駅のホームがある所には作れません。ホームの端から {Clear:0} m 以上離してください", En($"Not possible at station platforms; stay at least {Clear:0} m away from their ends"))); return; }
+            const float near = Clear - 0.5f;      // see At
+            for (float m = s.Start - near; m < s.End + near + 2f; m += 2f)
+                if (At(math.clamp(math.min(m, s.End + near), 0f, s.Total))) { s.Wrong.Add(($"駅のホームがある所には作れません。ホームの端から {Clear:0} m 以上離してください", En($"Not possible at station platforms; stay at least {Clear:0} m away from their ends"))); return; }
             if (m_Rails.AtStation(s.Way[a].Edge) && Between(s.Way[a].From, s.Start, At)) s.Nodes.Add(s.Start - JointShape.Spare);
             if (m_Rails.AtStation(s.Way[b].Edge) && Between(s.End, s.Way[b].From + s.Way[b].Length, At)) s.Nodes.Add(s.End + JointShape.Spare);
         }
@@ -647,7 +654,7 @@ namespace StationDisplayProto
         private static bool Between(float from, float to, Func<float, bool> at)
         {
             for (float m = from; m <= to; m += 3f) if (at(m)) return true;
-            return false;
+            return to - 0.6f > from && at(to - 0.6f);       // the station may end where the track does
         }
 
         /// <summary>The new rails lie on one curve from end to end; the track has to run nearly like that already.</summary>
@@ -697,11 +704,11 @@ namespace StationDisplayProto
                         break;
                     case 2: case 3: case 4: return;
                     default:
-                        if (m_Cutting.Count > 0) m_Cuts.Level(m_Cutting);
+                        int there = m_Cutting.Count > 0 ? m_Cuts.Level(m_Cutting) : 0;
                         Entity node = m_Making.Node != Entity.Null ? m_Making.Node : m_Cuts.NodeAt(m_Cutting[0]);
-                        if (node == Entity.Null || !Ends(node, out _, out _))
+                        if (node == Entity.Null || there < m_Cutting.Count || !Ends(node, out _, out _))
                         {
-                            Mod.Log.Error($"The node for a crossover is not there: {m_Making.At:0.0} m along {m_Making.Way.Count} nets");
+                            Mod.Log.Error($"The node for a crossover is not there: {m_Making.At:0.0} m along {m_Making.Way.Count} nets, {there} of {m_Cutting.Count} nodes made");
                             Announce("渡り線を作れませんでした。線路が変わっていないか確かめて、もう一度試してください", En("The crossover could not be built; check whether the track has changed, and try again"), TooltipColor.Error);
                             break;
                         }

@@ -57,7 +57,7 @@ namespace StationDisplayProto
             string text = c.ToLines()[0];
             int cut = text.IndexOf(" gates ", StringComparison.Ordinal);
             if (cut > 0) text = text.Substring(0, cut);     // with the footbridges
-            string key = $"{text}|{c.Lower.Name}|{s.Line.Origin}|{s.Line.Heading}|{s.At}|{s.Extra}|{s.Floor}";
+            string key = $"{text}|{c.Lower.Key}|{s.Line.Origin}|{s.Line.Heading}|{s.At}|{s.Extra}|{s.Floor}";
             bool same = key == m_GateKey;
             if (same && UnityEngine.Time.frameCount - m_GateSeen < 300) return;
             TerrainHeightData heights = m_Terrain.GetHeightData();

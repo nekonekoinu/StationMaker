@@ -800,8 +800,8 @@ namespace StationStudio
                 foreach (int g in new[] { 1, -1 })
                 {
                     float z = g * 3.0f, near = g * s.Extra;     // that far before the stairs
-                    if (plan.Classic) { TrackSign(b, P(p.Middle > 0 ? 5.0f : -5.0f, f + 2.45f, z + near), 2.2f, plan.Number(p), 0, 0.6f); continue; }
-                    int one = plan.Number(p); TrackSign(b, P(p.StairX, f + 2.45f, z * 1.7f + near), p.Island ? 2.75f : 2.2f, one, p.Island ? plan.Number(p.Left) : 0, 0.6f);
+                    if (plan.Classic) { TrackSign(b, P(p.Middle > 0 ? 5.0f : -5.0f, f + 2.45f, z + near), 2.2f, plan.Number(p), 0, 0.6f, WayDown); continue; }
+                    int one = plan.Number(p); TrackSign(b, P(p.StairX, f + 2.45f, z * 1.7f + near), p.Island ? 2.75f : 2.2f, one, p.Island ? plan.Number(p.Left) : 0, 0.6f, WayDown);
                 }
             // ticket machines: three outside the gates on each side, against the front wall
             foreach (int g in new[] { -1, 1 })
@@ -879,16 +879,58 @@ static void Kiosk(MeshBuilder b, float x0, float x1, float f, float z, float roo
             else { b.SignFace(P(c.X, c.Y, c.Z + SignHalf + 0.004f), Vector3.UnitZ, w, h, region); b.SignFace(P(c.X, c.Y, c.Z - SignHalf - 0.004f), -Vector3.UnitZ, w, h, region); }
         }
 
-        /// <summary>The number of a track, or the two of an island, then the word for platform. h follows from the width.</summary>
-        static void TrackSign(MeshBuilder b, Vector3 c, float w, int first, int second, float rod, Func<float, float> ceiling = null)
+        /// <summary>Where an arrow points, in quarters of a turn from up. NoWay: on a platform, where the track is right beside it, no arrow. Ahead, AheadBack: straight on for those who look towards -z or +z, and none on the back.</summary>
+        const int WayUp = 0, WayDown = 2, NoWay = 4, WayAhead = 5, WayAheadBack = 6;
+
+        /// <summary>The way out over the head of stairs that lead down; the picture in the atlas points up, or straight on.</summary>
+        static void ExitDown(MeshBuilder b, Vector3 c, float w, float rod)
         {
-            int tiles = second > 0 ? 5 : 4; float h = w / tiles; SignBox(b, c, w, h, rod, ceiling);
+            float h = w / 4f; if (b.Lod == 2) { HangingSign(b, c, w, SignExit, rod); return; }
+            SignBox(b, c, w, h, rod, null);
+            foreach (int g in new[] { -1, 1 })
+            {
+                float left = b.Mirrored ? -g : g, z = c.Z + g * (SignHalf + 0.004f); Vector3 n = P(0, 0, g);
+                b.TurnedFace(P(c.X + left * h * 1.5f, c.Y, z), n, h, h, 0, 512, 256, WayDown); b.SignFace(P(c.X - left * h * 0.5f, c.Y, z), n, h * 3f, h, new Vector4(256, 512, 768, 256));
+            }
+        }
+
+        /// <summary>The two tracks of an island over its middle, each number on the side of its track: "right" lies towards -x here.</summary>
+        static void BothTracks(MeshBuilder b, Vector3 c, float w, int right, int left, Func<float, float> ceiling)
+        {
+            float h = w / 5f; SignBox(b, c, w, h, 0f, ceiling); if (b.Lod == 2) { b.SignFace(P(c.X, c.Y, c.Z + SignHalf + 0.004f), Vector3.UnitZ, h * 3f, h, SignTrack); b.SignFace(P(c.X, c.Y, c.Z - SignHalf - 0.004f), -Vector3.UnitZ, h * 3f, h, SignTrack); return; }
+            foreach (int g in new[] { -1, 1 })
+            {
+                float z = c.Z + g * (SignHalf + 0.004f); Vector3 n = P(0, 0, g); const float word = 504f / 256f, plain = (3f - word) / 2f;
+                b.SignFace(P(c.X - h * 2f, c.Y, z), n, h, h, SignArt.Number(right)); b.SignFace(P(c.X + h * 2f, c.Y, z), n, h, h, SignArt.Number(left)); b.SignFace(P(c.X, c.Y, z), n, h * word, h, new Vector4(256, 256, 504, 256));
+                foreach (int e in new[] { -1, 1 }) b.SignFace(P(c.X + e * h * (1.5f - plain / 2f), c.Y, z), n, h * plain, h, new Vector4(744, 260, 8, 248));
+            }
+        }
+
+        /// <summary>The number of a track, or the two of an island, then the word for platform, and an arrow. h follows from the width; without an arrow the sign is as much shorter.</summary>
+        static void TrackSign(MeshBuilder b, Vector3 c, float w, int first, int second, float rod, int way, Func<float, float> ceiling = null)
+        {
+            int tiles = second > 0 ? 5 : 4; float h = w / tiles;
+            if (way == NoWay)
+            {
+                const float word = 504f / 256f, edge = 0.08f; float wide = h * (tiles - 3 + word + edge); SignBox(b, c, wide, h, rod, ceiling);
+                foreach (int g in new[] { -1, 1 })
+                {
+                    float left = b.Mirrored ? -g : g, z = c.Z + g * (SignHalf + 0.004f), x = c.X + left * wide / 2f; Vector3 n = P(0, 0, g);
+                    for (int i = 0; i < tiles - 3; i++, x -= left * h) b.SignFace(P(x - left * h / 2f, c.Y, z), n, h, h, SignArt.Number(i == 0 ? first : second));
+                    b.SignFace(P(x - left * h * word / 2f, c.Y, z), n, h * word, h, new Vector4(256, 256, 504, 256)); b.SignFace(P(x - left * h * (word + edge / 2f), c.Y, z), n, h * edge, h, new Vector4(744, 260, 8, 248));
+                }
+                return;
+            }
+            SignBox(b, c, w, h, rod, ceiling);
             foreach (int g in new[] { -1, 1 })
             {
                 // which way is left for somebody who reads this side
                 float left = b.Mirrored ? -g : g, z = c.Z + g * (SignHalf + 0.004f); Vector3 n = P(0, 0, g);
                 for (int i = 0; i < tiles - 3; i++) b.SignFace(P(c.X + left * (w / 2 - h * (i + 0.5f)), c.Y, z), n, h, h, SignArt.Number(i == 0 ? first : second));
-                b.SignFace(P(c.X - left * (w / 2 - h * 1.5f), c.Y, z), n, h * 3f, h, SignTrack);
+                int points = way == WayAhead ? (g > 0 ? WayUp : -1) : way == WayAheadBack ? (g < 0 ? WayUp : -1) : way;
+                if (points == WayDown || b.Lod == 2) { b.SignFace(P(c.X - left * (w / 2 - h * 1.5f), c.Y, z), n, h * 3f, h, SignTrack); continue; }     // as it is in the atlas
+                b.SignFace(P(c.X - left * (w / 2 - h * 2f), c.Y, z), n, h * 2f, h, new Vector4(256, 256, 512, 256)); Vector3 end = P(c.X - left * (w / 2 - h * 0.5f), c.Y, z);
+                if (points < 0) b.SignFace(end, n, h, h, new Vector4(744, 260, 8, 248)); else b.TurnedFace(end, n, h, h, 768, 256, 256, points - WayDown);
             }
         }
 
@@ -912,7 +954,7 @@ static void Kiosk(MeshBuilder b, float x0, float x1, float f, float z, float roo
             ["vending"] = (b, a, z) => VendingMachine(b, a.Back - 0.42f, a.H, z),
             ["bins"] = (b, a, z) => Bins(b, a.Back - 0.3f, a.H, z),
             ["posters"] = (b, a, z) => { PosterCase(b, a.Back, a.H, z - 0.55f, Poster1); PosterCase(b, a.Back, a.H, z + 0.55f, Poster2); },
-            ["sign"] = (b, a, z) => TrackSign(b, P(a.S.Edge + 2.3f, a.H + 2.62f, z), 1.9f, a.Number, 0, 0f, a.Soffit),
+            ["sign"] = (b, a, z) => TrackSign(b, P(a.S.Edge + 2.3f, a.H + 2.62f, z), 1.9f, a.Number, 0, 0f, NoWay, a.Soffit),
             ["name"] = (b, a, z) => NameBoard(b, a.Back - 0.06f, a.H, z),
             ["clock"] = (b, a, z) => PlatformClock(b, a.S.Edge + 2.4f, a.H + 2.6f, z, a.Soffit),
         };
@@ -935,7 +977,7 @@ static void Kiosk(MeshBuilder b, float x0, float x1, float f, float z, float roo
             {
                 // no room for two boards next to each other, or they would hang out over the tracks: one in the middle for both
                 if (f.Track != f.Of.Right) return; b.Even = true; b.Hold(P(inner, 0f, z));
-                TrackSign(b, P(inner, s.PlatformTop + 2.62f, z), 2.3f, s.Plan.Number(f.Of.Right), s.Plan.Number(f.Of.Left), 0f, v => GullY(s, f.Half, (inner - v) / share, z));
+                BothTracks(b, P(inner, s.PlatformTop + 2.62f, z), 2.3f, s.Plan.Number(f.Of.Right), s.Plan.Number(f.Of.Left), v => GullY(s, f.Half, (inner - v) / share, z));
             }
             else { b.Even = above; b.Hold(P(x, 0f, z)); ThingOf(s.Look, n)(b, here, z); }
             b.Release(); b.Even = false;

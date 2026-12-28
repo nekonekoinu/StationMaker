@@ -134,7 +134,7 @@ namespace StationStudio
                     if (walk) b.Beam(P(end - 0.08f, f, (z0 + z1) / 2f), P(end - 0.08f, top + 0.02f, (z0 + z1) / 2f), 0.12f, 0.12f, Mat.SteelWhite);
                     else foreach (float x in new[] { MathF.Max(from + 0.3f, x0 - 0.3f), end - 0.1f }) b.Beam(P(x, f, z1 - 0.1f), P(x, top + 0.02f, z1 - 0.1f), 0.12f, 0.12f, Mat.SteelWhite);
                 }
-                Stair(b, x0, x1, z0, -1, f, low, false); HangingSign(b, P((x0 + x1) / 2f, f + 2.42f, z0 + 0.35f), MathF.Min(2.4f, x1 - x0 - 0.1f), SignExit, 0.25f, 0.30f);
+                Stair(b, x0, x1, z0, -1, f, low, false); ExitDown(b, P((x0 + x1) / 2f, f + 2.42f, z0 + 0.35f), MathF.Min(2.4f, x1 - x0 - 0.1f), 0.33f);
                 if (!walk) LiftTower(b, lift, z0 - 1.25f, low, f);
                 else
                 {

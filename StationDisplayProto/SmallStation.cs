@@ -85,7 +85,7 @@ namespace StationDisplayProto
             bool roomy = math.max(line.Z1, -line.Z0) >= full;
             if (Settings.FootBridge && plan.Platforms.Length > 1)
             {
-                float least = roomy ? full : need;
+                float least = roomy ? math.max(full, need) : need;      // the stairs of a small station begin farther out
                 bool up = line.Z1 >= least, down = -line.Z0 >= least;
                 if (m_OnGround)
                 {

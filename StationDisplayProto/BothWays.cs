@@ -34,11 +34,11 @@ namespace StationDisplayProto
         }
 
         /// <summary>Tracks a player laid that carry anything a player or this mod has added.</summary>
-        public static EntityQueryDesc Marked => new EntityQueryDesc
+        public static EntityQueryDesc[] Marked => DisplaySystem.WithOwned(new EntityQueryDesc
         {
             All = new[] { ComponentType.ReadOnly<Edge>(), ComponentType.ReadOnly<Upgraded>(), ComponentType.ReadOnly<PrefabRef>() },
             None = new[] { ComponentType.ReadOnly<Owner>(), ComponentType.ReadOnly<Deleted>(), ComponentType.ReadOnly<Temp>() },
-        };
+        });
 
         /// <summary>Marks the tracks under these stations and takes the mark off tracks whose station is gone. "tracks": all along the platforms, also those without
         /// a stop. "wide": the nets with more than two tracks among them. A station over the tracks of another one comes right before that.</summary>
@@ -138,7 +138,10 @@ namespace StationDisplayProto
         {
             if (!entities.HasComponent<Upgraded>(e)) return false;
             CompositionFlags f = entities.GetComponentData<Upgraded>(e).m_Flags;
-            return (f.m_Left & f.m_Right & Mark) != 0;
+            if ((f.m_Left & f.m_Right & Mark) == 0 || !entities.HasComponent<PrefabRef>(e)) return false;
+            // a road that another mod has given the same sign is none of ours
+            Entity prefab = entities.GetComponentData<PrefabRef>(e).m_Prefab;
+            return entities.HasComponent<NetData>(prefab) && (entities.GetComponentData<NetData>(prefab).m_RequiredLayers & Rail.Any) != 0;
         }
 
         /// <summary>Carries any mark of ours.</summary>
@@ -242,20 +245,25 @@ namespace StationDisplayProto
     public partial class ChangeSystem : GameSystemBase
     {
         private DisplaySystem m_Display;
+        private EntityQuery m_Gone;
 
         protected override void OnCreate()
         {
             base.OnCreate();
             m_Display = World.GetOrCreateSystemManaged<DisplaySystem>();
             var changed = new[] { ComponentType.ReadOnly<Created>(), ComponentType.ReadOnly<Deleted>(), ComponentType.ReadOnly<Applied>() };
-            RequireForUpdate(GetEntityQuery(
-                new EntityQueryDesc { All = new[] { ComponentType.ReadOnly<Edge>() }, Any = changed, None = new[] { ComponentType.ReadOnly<Temp>(), ComponentType.ReadOnly<Owner>() } },
-                new EntityQueryDesc { All = new[] { ComponentType.ReadOnly<Game.Buildings.TransportStation>() }, Any = changed, None = new[] { ComponentType.ReadOnly<Temp>() } }));
+            var watched = new List<EntityQueryDesc>(DisplaySystem.WithOwned(new EntityQueryDesc { All = new[] { ComponentType.ReadOnly<Edge>() }, Any = changed, None = new[] { ComponentType.ReadOnly<Temp>(), ComponentType.ReadOnly<Owner>() } }))
+            {
+                new EntityQueryDesc { All = new[] { ComponentType.ReadOnly<Game.Buildings.TransportStation>() }, Any = changed, None = new[] { ComponentType.ReadOnly<Temp>() } },
+            };
+            RequireForUpdate(GetEntityQuery(watched.ToArray()));
+            m_Gone = GetEntityQuery(ComponentType.ReadOnly<Game.Buildings.TransportStation>(), ComponentType.ReadOnly<Deleted>(), ComponentType.Exclude<Temp>());
         }
 
         protected override void OnUpdate()
         {
             m_Display.TracksChanged();
+            if (!m_Gone.IsEmptyIgnoreFilter) m_Display.StationGone();
             // SupplySystem no longer runs after the last station is bulldozed.
             m_Display.NetsChanged();
         }

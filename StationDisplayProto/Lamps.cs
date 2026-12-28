@@ -29,7 +29,7 @@ namespace StationDisplayProto
         private readonly PrefabSystem m_Prefabs;
         private readonly LightingSystem m_Sun;
         private float m_Sunlight = -1f;
-        private int m_Set, m_Said, m_Wait;
+        private int m_Seen = -1, m_Said, m_Wait;
 
         public Lamps(World world)
         {
@@ -59,8 +59,8 @@ namespace StationDisplayProto
             float sun = math.saturate(m_Sun.dayLightBrightness);
             bool turned = math.abs(sun - m_Sunlight) > 0.004f && (sun < Day || m_Sunlight < Day);
             // also once in a while, as the game sets a model back to what its prefab says when it sets it up again
-            if (!turned && count == m_Set && --m_Wait > 0) return;
-            m_Wait = 60;
+            if (!turned && count == m_Seen && --m_Wait > 0) return;
+            m_Seen = count;
             if (!turned) sun = m_Sunlight;
             float soft = Strength(sun, true), line = Strength(sun, false);
             LightAnimation Of(float value) => new LightAnimation { m_DurationFrames = 60, m_AnimationCurve = new AnimationCurve1(AnimationCurve.Constant(0f, 1f, value)) };
@@ -80,8 +80,7 @@ namespace StationDisplayProto
                 changed++;
             }
             m_Sunlight = sun;
-            m_Set = set == count ? count : -1;       // some are not set up yet: look again soon
-            if (m_Set < 0) m_Wait = 5;
+            m_Wait = set == count ? 60 : 5;       // some are not set up yet: look again soon
             if (changed > 0 && m_Said++ < 12) Mod.Log.Info($"Light: sun {sun:0.00}, boards and windows {soft:0.000}, lines {line:0.000}, in {changed} of {count} models");
         }
     }

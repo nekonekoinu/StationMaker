@@ -9,7 +9,7 @@ namespace StationStudio
     /// Finds which tracks run beside a line and how far from it, by looking across the line every few metres.
     /// Sideways distances are positive to the right, as everywhere in the generator.
     /// </summary>
-    public sealed class Survey
+    public sealed partial class Survey
     {
         /// <summary>One lane of track in map coordinates, a cubic Bezier curve; Id is whatever the caller wants back; below 0: a track that cannot be used, only stood on.</summary>
         public struct Lane { public Vector3 A, B, C, D; public int Id; }
@@ -91,7 +91,7 @@ namespace StationStudio
                 for (int i = mid + dir; i >= 0 && i < n; i += dir)
                 {
                     bool first = i == mid + dir; float best = first ? 0.8f : Wander, to = x + way, found = float.NaN;
-                    foreach (Hit h in _hits[i]) if (h.Id >= 0 && MathF.Abs(h.Up) < Uneven && MathF.Abs(h.X - to) < best) { best = MathF.Abs(h.X - to); found = h.X; }
+                    foreach (Hit h in _hits[i]) if (h.Id >= 0 && MathF.Abs(h.Up - RiseAt(i)) < Uneven && MathF.Abs(h.X - to) < best) { best = MathF.Abs(h.X - to); found = h.X; }
                     if (float.IsNaN(found)) { if (lost == 0 || missing == 0) gone = _cuts[i].Z; if (first || ++lost > 2) return null; missing++; found = to; } else lost = 0;
                     way = found - x; x = at[i] = found;
                 }
@@ -125,7 +125,7 @@ namespace StationStudio
         public List<Run> Tracks(bool neighbours, int most = Layout.MostTracks, float widest = Widest, float own = 2f)
         {
             Missed.Clear(); TooManyOwn = 0; Lost = float.NaN; var all = new List<Run>(); int mid = _cuts.Length / 2;
-            foreach (float start in _hits[mid].Where(h => h.Id >= 0 && MathF.Abs(h.Up) < Uneven).Select(h => h.X).OrderBy(x => x)) { if (all.Any(o => MathF.Abs(o.X - start) < 0.5f)) continue; Run f = Follow(start, out float gone); if (f != null) all.Add(f); else if (MathF.Abs(start) < MathF.Max(2f, own) + 0.5f && !(MathF.Abs(gone - Line.Mid) >= MathF.Abs(Lost - Line.Mid))) Lost = gone; }
+            foreach (float start in _hits[mid].Where(h => h.Id >= 0 && MathF.Abs(h.Up - RiseAt(mid)) < Uneven).Select(h => h.X).OrderBy(x => x)) { if (all.Any(o => MathF.Abs(o.X - start) < 0.5f)) continue; Run f = Follow(start, out float gone); if (f != null) all.Add(f); else if (MathF.Abs(start) < MathF.Max(2f, own) + 0.5f && !(MathF.Abs(gone - Line.Mid) >= MathF.Abs(Lost - Line.Mid))) Lost = gone; }
             var r = all.Where(t => MathF.Abs(t.X) < MathF.Max(2f, own) + 0.5f).ToList(); if (r.Count == 0 || !neighbours && r.Count <= 2) return r;
             if (r.Count > 2 && (r.Count > most || r[r.Count - 1].X - r[0].X > widest + 0.01f)) TooManyOwn = r.Count;
             for (int side = -1; side <= 1 && neighbours; side += 2)
@@ -141,7 +141,7 @@ namespace StationStudio
                 // one that is there in the middle but could not be followed
                 float from = side > 0 ? r[r.Count - 1].X : r[0].X;
                 foreach (Hit h in _hits[mid].Where(h => h.Id >= 0 && MathF.Abs(h.Up) < 4f && (h.X - from) * side > Layout.Closest && (h.X - from) * side < Layout.GapMax).OrderBy(h => MathF.Abs(h.X - from)).Take(1))
-                    Missed.Add(MathF.Abs(h.Up) >= Uneven ? new Miss { Side = side, Why = Why.Higher, Value = h.Up } : new Miss { Side = side, Why = Why.Ends, Value = MathF.Abs(h.X - from) });
+                    Missed.Add(MathF.Abs(h.Up - RiseAt(mid)) >= Uneven ? new Miss { Side = side, Why = Why.Higher, Value = h.Up - RiseAt(mid) } : new Miss { Side = side, Why = Why.Ends, Value = MathF.Abs(h.X - from) });
             }
             int left = 0, right = 0; while (r.Count > 1 && (r.Count > most || r[r.Count - 1].X - r[0].X > widest + 0.01f)) if (r[r.Count - 1].X > -r[0].X) { r.RemoveAt(r.Count - 1); right++; } else { r.RemoveAt(0); left++; }
             if (left > 0) { Missed.RemoveAll(m => m.Side < 0); Missed.Add(new Miss { Side = -1, Why = Why.TooMany, Value = left }); } if (right > 0) { Missed.RemoveAll(m => m.Side > 0); Missed.Add(new Miss { Side = 1, Why = Why.TooMany, Value = right }); }
@@ -244,11 +244,11 @@ namespace StationStudio
             if (middle.Any(m => MathF.Abs(m) > 0.02f))
             {
                 // a line of its own in the middle between the outermost tracks, and the tracks as seen from there
-                line = StationShape.Beside(Line, z => Spread.Smooth(middle, _half, z), -Line.Length / 2f, Line.Length / 2f); s = new Survey(new Alignment(line), _lanes);
+                line = StationShape.Beside(Line, z => Spread.Smooth(middle, _half, z), -Line.Length / 2f, Line.Length / 2f); s = new Survey(new Alignment(line), _lanes); s._rise = RiseFor(s);
                 var again = new List<Run>(); int mid = s._cuts.Length / 2;
                 foreach (Run t in tracks)
                 {
-                    float want = t.X - middle[n / 2], best = 0.4f, at = float.NaN; foreach (Hit h in s._hits[mid]) if (h.Id >= 0 && MathF.Abs(h.Up) < Uneven && MathF.Abs(h.X - want) < best) { best = MathF.Abs(h.X - want); at = h.X; }
+                    float want = t.X - middle[n / 2], best = 0.4f, at = float.NaN; foreach (Hit h in s._hits[mid]) if (h.Id >= 0 && MathF.Abs(h.Up - s.RiseAt(mid)) < Uneven && MathF.Abs(h.X - want) < best) { best = MathF.Abs(h.X - want); at = h.X; }
                     Run f = float.IsNaN(at) ? null : s.Follow(at, out _); if (f == null) return null; again.Add(f);
                 }
                 runs = again;

@@ -19,7 +19,7 @@ namespace StationDisplayProto
         /// </summary>
         private static class Kept
         {
-            private const int Format = 1;
+            private const int Format = 2;
 
             private static string Folder => Path.Combine(StationDb.Root, "Kept");
             private static string Models => Path.Combine(StationDb.Root, "Geometry");
@@ -94,7 +94,7 @@ namespace StationDisplayProto
                     using (var r = new BinaryReader(new FileStream(f, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))) { if (r.ReadUInt16() != 1) return false; int meshes = r.ReadInt32(); if (meshes < 1 || meshes > 64) return false; }
                     files.Add(f);
                 }
-                return new[] { b.Shop, b.Tower }.Concat(b.Rows ?? Array.Empty<Built>()).Concat(b.Posts?.Values ?? Enumerable.Empty<Built>()).All(o => o == null || Whole(o, files));
+                return new[] { b.Shop, b.Tower }.Concat(b.Rows ?? Array.Empty<Built>()).Concat(b.Passages ?? Array.Empty<Built>()).Concat(b.Posts?.Values ?? Enumerable.Empty<Built>()).All(o => o == null || Whole(o, files));
             }
 
             /// <summary>When the game starts, before the first model is made: what is of no use any more goes.</summary>
@@ -197,6 +197,8 @@ namespace StationDisplayProto
                 foreach (Built o in others) { w.Write(o != null); if (o != null) Write(w, o); }
                 w.Write(b.Posts != null);
                 if (b.Posts != null) { w.Write(b.Posts.Count); foreach (KeyValuePair<string, Built> p in b.Posts) { w.Write(p.Key); Write(w, p.Value); } }
+                w.Write(b.Passages != null);
+                if (b.Passages != null) { w.Write(b.Passages.Length); foreach (Built p in b.Passages) Write(w, p); }
             }
 
             private static Built Read(BinaryReader r, Recipe look)
@@ -219,6 +221,7 @@ namespace StationDisplayProto
                 b.Shop = others[0]; b.Tower = others[1];
                 if (rows) b.Rows = others.Skip(2).ToArray();
                 if (r.ReadBoolean()) b.Posts = Many(r, () => (Kind: r.ReadString(), Built: Read(r, look))).ToDictionary(p => p.Kind, p => p.Built);
+                if (r.ReadBoolean()) b.Passages = Many(r, () => Read(r, look));
                 return b;
             }
         }

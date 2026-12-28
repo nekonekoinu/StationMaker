@@ -44,11 +44,12 @@ namespace StationDisplayProto
 
         public void SetAsOne(bool one)
         {
+            if (one && AsOne && !Crossing && Open && Page == Tracks && m_Wait < 0 && m_Tools.activeTool != m_Net) { m_Wait = m_Tried = 0; return; }       // laid down with the Escape key, for one
             if (!Open || Page != Tracks || one == AsOne && !Crossing || one && !CanBeOne) return;
             if (one && CanAbreast) { m_LastCount = Count; m_LastGap = Gap; }
             Settings.SetAsOne(one);
             m_Stale = true;
-            if (AsOne) { m_Net.parallelCount = 0; m_Wait = 0; return; }
+            if (AsOne) { if (IsTrainTrack(m_Net.prefab)) m_Net.parallelCount = 0; m_Wait = m_Tried = 0; return; }
             m_Wait = -1;
             Item t = FindTracks().Find(x => !x.Locked && x.Entity == m_LastTrack) ?? FindUsual();
             if (t == null || t.Locked) { m_Tools.activeTool = m_Default; return; }
@@ -79,21 +80,24 @@ namespace StationDisplayProto
             else if (w[0] == "ways" && n.Length == 1 && n[0] >= 0 && n[0] <= TrackKind.Same) k = k.WithWays(n[0]);
             else if (w[0] == "turn" && n.Length == 1) k = k.Turn(Lefthand ? k.Count - 1 - n[0] : n[0]);
             else if (w[0] == "kind" && w.Length == 2 && TrackKind.Read(w[1]) is TrackKind given) k = given.As(Metro);
-            if (k.Equals(was)) return;
+            // the same one again: taken up once more when it was laid down meanwhile, with the Escape key for one
+            if (k.Equals(was)) { if (m_Wait < 0 && m_Tools.activeTool != m_Net && !m_Switches.InUse) m_Wait = m_Tried = 0; return; }
             Settings.SetTrackKind(k);
             m_Wait = Rest;
+            m_Tried = 0;
         }
 
         /// <summary>Once a frame on this page.</summary>
         private void HoldOne()
         {
             if (!Open || Page != Tracks) { m_Wait = -1; return; }
-            if (!AsOne) return;
+            if (!AsOne) { m_Wait = -1; m_Tried = 0; return; }       // not in this city, say, where the underground is not to be had yet
             if (m_Tools.activeTool == m_Net && m_Net.applyMode == ApplyMode.Apply && m_Net.prefab is TrackPrefab laid && TrackKind.Read(laid.name) is TrackKind k) Settings.Lay(k);
             if (m_Wait < 0 || m_Wait-- > 0) return;
             m_Wait = 0;                     // until it is there
             TrackPrefab net = Kinds.Get(Kind);
-            if (net != null) m_Tried = 0;
+            Entity e = Entity.Null;
+            if (net != null && m_Prefabs.TryGetEntity(net, out e)) m_Tried = 0;
             else
             {
                 if (!Kinds.Failed(Kind) && ++m_Tried < Patience) return;
@@ -110,9 +114,10 @@ namespace StationDisplayProto
             if (m_Tools.activeTool is BulldozeToolSystem) return;      // after that
             m_Wait = -1;
             m_Broken = false;
-            m_Net.parallelCount = 0;
+            if (IsTrainTrack(m_Net.prefab)) m_Net.parallelCount = 0;       // a road has a number of its own
             if (m_Net.mode == NetToolSystem.Mode.Grid) m_Net.mode = NetToolSystem.Mode.Straight;
-            if (m_Prefabs.TryGetEntity(net, out Entity e)) Take(new Item { Entity = e, Prefab = net });
+            Take(new Item { Entity = e, Prefab = net });
+            if (IsTrainTrack(m_Net.prefab)) m_Net.parallelCount = 0;
         }
 
         /// <summary>

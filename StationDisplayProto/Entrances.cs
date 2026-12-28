@@ -103,11 +103,14 @@ namespace StationDisplayProto
             {
                 if (!ours.TryGetValue(EntityManager.GetComponentData<PrefabRef>(e).m_Prefab, out StationShape shape)) continue;
                 gone.Remove(e);
-                if (!m_All.TryGetValue(e, out List<Entrance> all)) m_All[e] = all = Entrances(shape);
+                if (!m_All.TryGetValue(e, out List<Entrance> all)) m_All[e] = all = Entrances(m_Display.Now(e, shape));
                 foreach (Entrance o in all) { FindPath(e, o); FindLanes(e, o); Warn(e, o); }
             }
             foreach (Entity e in gone) { m_All.Remove(e); m_Told.Remove(e); m_Ways.Remove(e); }
         }
+
+        /// <summary>This one stands somewhere else now.</summary>
+        internal void Forget(Entity station) { m_All.Remove(station); m_Told.Remove(station); m_Ways.Remove(station); }
 
         private static List<Entrance> Entrances(StationShape shape)
         {
@@ -222,8 +225,13 @@ namespace StationDisplayProto
         {
             Edge first = EntityManager.GetComponentData<Edge>(path);
             var open = new Queue<(Entity Node, float Far)>();
-            var seen = new HashSet<Entity>();
-            void Reach(Entity n, float far) { if (far < Farthest && Real(n) && EntityManager.HasComponent<Node>(n) && EntityManager.HasBuffer<ConnectedEdge>(n) && seen.Add(n)) open.Enqueue((n, far)); }
+            var seen = new Dictionary<Entity, float>();       // and how far it is: a shorter way may come later
+            void Reach(Entity n, float far)
+            {
+                if (!(far < Farthest) || !Real(n) || !EntityManager.HasComponent<Node>(n) || !EntityManager.HasBuffer<ConnectedEdge>(n) || seen.TryGetValue(n, out float had) && had <= far + 0.1f) return;
+                seen[n] = far;
+                open.Enqueue((n, far));
+            }
             Reach(first.m_Start, 0f);
             Reach(first.m_End, 0f);
             while (open.Count > 0)

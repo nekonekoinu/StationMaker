@@ -25,7 +25,7 @@ namespace StationDisplayProto
 
         public sealed class Pavements
         {
-            private struct Road { public Bezier4x3 Line; public Bounds2 Area; public float Half; /* right, left */ public float2 Inner, Outer, Height; public bool2 Has; }
+            private struct Road { public Entity Edge; public Bezier4x3 Line; public Bounds2 Area; public float Half; /* right, left */ public float2 Inner, Outer, Height; public bool2 Has; }
 
             private const float Along = 0.94f;      // cosine of the largest angle between the road and the tracks
             private const float Farthest = 40f;
@@ -34,7 +34,7 @@ namespace StationDisplayProto
             private readonly Alignment m_Line;
             private readonly List<Road> m_Roads = new List<Road>();
             /// <summary>What else may lie there: other nets, with half their width.</summary>
-            private readonly List<(Bezier4x3 Line, float Half, Bounds2 Area)> m_All = new List<(Bezier4x3, float, Bounds2)>();
+            private readonly List<(Entity Edge, Bezier4x3 Line, float Half, Bounds2 Area)> m_All = new List<(Entity, Bezier4x3, float, Bounds2)>();
 
             public bool Any { get { foreach (Road r in m_Roads) if (math.any(r.Has)) return true; return false; } }
 
@@ -48,7 +48,7 @@ namespace StationDisplayProto
                 {
                     Entity e = nets[i];
                     if (!site.IsStreet(e, out Bezier4x3 c, out float half)) continue;
-                    var road = new Road { Line = c, Half = half, Area = MathUtils.Expand(MathUtils.Bounds(c.xz), 1f) };
+                    var road = new Road { Edge = e, Line = c, Half = half, Area = MathUtils.Expand(MathUtils.Bounds(c.xz), 1f) };
                     if (!all.HasComponent<Owner>(e) && all.HasComponent<Composition>(e) && (all.GetComponentData<NetData>(all.GetComponentData<PrefabRef>(e).m_Prefab).m_RequiredLayers & Layer.Road) != 0)
                     {
                         Entity built = all.GetComponentData<Composition>(e).m_Edge;
@@ -60,7 +60,7 @@ namespace StationDisplayProto
                             m_Roads.Add(road);
                         }
                     }
-                    if (math.abs(MathUtils.Position(c, 0.5f).y - level) < 60f) m_All.Add((c, half, MathUtils.Expand(MathUtils.Bounds(c.xz), half + Corner)));
+                    if (math.abs(MathUtils.Position(c, 0.5f).y - level) < 60f) m_All.Add((e, c, half, MathUtils.Expand(MathUtils.Bounds(c.xz), half + Corner)));
                 }
             }
 
@@ -123,7 +123,7 @@ namespace StationDisplayProto
                     int k = math.dot(MathUtils.Right(way), out1) >= 0f ? 0 : 1;
                     if (!road.Has[k]) continue;
                     var p = new Pavement { Inner = x + road.Inner[k] / slant, Outer = x + road.Outer[k] / slant, Height = MathUtils.Position(road.Line, t).y + road.Height[k] };
-                    if (p.Inner <= 1f || !Free(p, middle, out1, ahead, x)) continue;
+                    if (p.Inner <= 1f || !Free(p, middle, out1, ahead, x, road.Edge)) continue;
                     p.Inner += lean;
                     p.Outer += lean;
                     r.Add(p);
@@ -148,19 +148,19 @@ namespace StationDisplayProto
                 return false;
             }
 
-            private bool Free(Pavement p, float2 middle, float2 out1, float2 ahead, float own)
+            private bool Free(Pavement p, float2 middle, float2 out1, float2 ahead, float own, Entity mine)
             {
-                foreach (var (line, half, area) in m_All)
+                foreach (var (edge, line, half, area) in m_All)
                     foreach (float x in new[] { p.Inner + 0.2f, (p.Inner + p.Outer) * 0.5f, p.Outer - 0.2f })
                     {
                         float2 at = middle + out1 * x;
-                        if (!MathUtils.Intersect(area, at)) continue;
+                        if (edge == mine || !MathUtils.Intersect(area, at)) continue;
                         float d = MathUtils.Distance(line.xz, at, out float t);
                         if (d >= half + Corner) continue;
                         float3 on = MathUtils.Position(line, t);
                         if (math.abs(on.y - p.Height) > UnderTrack) continue;
                         float slant = math.abs(math.dot(math.normalizesafe(MathUtils.Tangent(line.xz, t)), ahead));
-                        if (slant >= Along ? math.abs(math.dot(on.xz - middle, out1) - own) > 2f /* not the same road */ && d < half : true) return false;
+                        if (slant >= Along ? math.abs(math.dot(on.xz - middle, out1) - own) > 2f /* not where the same road goes on */ && d < half : true) return false;
                     }
                 return true;
             }

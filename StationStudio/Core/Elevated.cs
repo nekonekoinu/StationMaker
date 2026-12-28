@@ -168,7 +168,7 @@ namespace StationStudio
                 foreach (Face f in Faces(s)) if (f.Of.X0 == p.X0) b.X = f.X;
                 if (p.Island) b.X = Centre(p);
                 if (s.Inside) { float cx = p.Island ? 0f : s.Outer - Well.FromEdge, high = new Ceiling(s, Viaduct.HallX(s.Plan)).At(Well.Middle(p)); Hole? space = VoidOf(s); bool Bare(Well w) => space is Hole o && w.Z(0f) > o.Z0 && w.Z(0f) < o.Z1; Fold(b, s, v.Inner, cx, high, Bare(v.Inner)); foreach (Well w in v.More) FoldAt(b, s, w, cx, high, Bare(w)); if (v.Rising != null) Rise(b, s, v.Rising, cx); continue; }
-                foreach (Viaduct.Climb c in v.Stairs) { b.Level = true; Climb(b, s, x0, x1, c, Mover(b, s, c.Dir, c.Dir > 0, c.High - c.Low, c.Dir * c.Top)); b.Level = false; HangingSign(b, P((x0 + x1) / 2f, s.PlatformTop + 2.42f, c.Z(c.Length + 0.35f)), 2.5f, SignExit, 0.5f); }
+                foreach (Viaduct.Climb c in v.Stairs) { b.Level = true; Climb(b, s, x0, x1, c, Mover(b, s, c.Dir, c.Dir > 0, c.High - c.Low, c.Dir * c.Top)); b.Level = false; ExitDown(b, P((x0 + x1) / 2f, s.PlatformTop + 2.42f, c.Z(c.Length + 0.35f)), 2.5f, 0.5f); }
             }
         }
 
@@ -379,7 +379,7 @@ namespace StationStudio
             void Track(Layout.Platform p, float x, float z, float over, int towards)
             {
                 float w = p.Island ? 2.75f : 2.2f, y = wall + 2.62f, rod = over - wall - 2.62f - 0.27f; bool open = InSpace(z); if (open) { rod = 0.2f; float bar = y + w / (p.Island ? 5f : 4f) / 2f + 0.2f, half = Well.Half + 0.02f; b.Box(x - half - 0.05f, x + half + 0.05f, bar, bar + 0.09f, z - 0.045f, z + 0.045f, Mat.SteelWhite, 0.008f); foreach (int g in new[] { -1, 1 }) if (towards == 0) b.Box(x + g * half - 0.045f, x + g * half + 0.045f, f, bar + 0.09f, z - 0.045f, z + 0.045f, Mat.SteelWhite, 0.008f); else b.Box(x + g * half - 0.045f, x + g * half + 0.045f, bar, bar + 0.09f, MathF.Min(z, z + towards * 0.34f), MathF.Max(z, z + towards * 0.34f), Mat.SteelWhite); }
-                TrackSign(b, P(x, y, z), w, plan.Number(p), p.Island ? plan.Number(p.Left) : 0, rod);
+                TrackSign(b, P(x, y, z), w, plan.Number(p), p.Island ? plan.Number(p.Left) : 0, rod, WayUp);
             }
             foreach (Layout.Platform p in plan.Platforms) foreach (int g in new[] { -1, 1 })
             {

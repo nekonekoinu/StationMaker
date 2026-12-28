@@ -106,7 +106,7 @@ namespace StationDisplayProto
                 reader.Read(out s.Shape);
                 reader.Read(out int pairs);
                 if (pairs < 0 || pairs > 64) { m_Broken = true; Mod.Log.Error("The crossovers of this city are damaged; those after the first " + m_All.Count + " are left out"); return; }
-                for (int j = 0; j < pairs; j++) { reader.Read(out int a); reader.Read(out int b); s.Pairs.Add((a, b)); }
+                for (int j = 0; j < pairs; j++) { reader.Read(out int a); reader.Read(out int b); if (a >= 0 && b > a && !s.Pairs.Contains((a, b))) s.Pairs.Add((a, b)); }
                 if (s.Node != Entity.Null) m_All[s.Node] = s;
             }
         }
@@ -124,11 +124,13 @@ namespace StationDisplayProto
 
     /// <summary>
     /// The game makes one track of two that lie in a line whenever the node between them is touched by what is being built. Those with a crossover stay: it leaves out nodes
-    /// of nets with fixed pieces, so they look like such to it (NodeReductionSystem) and to nothing else.
+    /// of nets with fixed pieces, so they look like such to it (NodeReductionSystem) and to nothing else. All nodes stay while those at the ends of a station are made: with one end done the
+    /// game would move that node, or take it away, when it comes to the other.
     /// </summary>
     public partial class SwitchGuardSystem : GameSystemBase
     {
         private SwitchRecords m_Switches;
+        private StationToolSystem m_Tool;
         private EntityQuery m_Nodes;
         internal readonly List<Entity> Held = new List<Entity>();
 
@@ -136,14 +138,16 @@ namespace StationDisplayProto
         {
             base.OnCreate();
             m_Switches = World.GetOrCreateSystemManaged<SwitchRecords>();
+            m_Tool = World.GetOrCreateSystemManaged<StationToolSystem>();
             m_Nodes = GetEntityQuery(ComponentType.ReadOnly<Node>(), ComponentType.ReadOnly<Temp>(), ComponentType.ReadOnly<Updated>(), ComponentType.Exclude<Deleted>(), ComponentType.Exclude<Fixed>());
         }
 
         protected override void OnUpdate()
         {
-            if (m_Switches.Count == 0 || m_Nodes.IsEmptyIgnoreFilter) return;
+            bool all = m_Tool.Ordering;
+            if (!all && m_Switches.Count == 0 || m_Nodes.IsEmptyIgnoreFilter) return;
             using NativeArray<Entity> nodes = m_Nodes.ToEntityArray(Allocator.Temp);
-            foreach (Entity n in nodes) if (m_Switches.At(n) != null) Held.Add(n);
+            foreach (Entity n in nodes) if (all || m_Switches.At(n) != null) Held.Add(n);
             foreach (Entity n in Held) EntityManager.AddComponent<Fixed>(n);
         }
 

@@ -53,7 +53,7 @@ namespace StationDisplayProto
             m_Head = m_Turned = false;
             m_Site.Extra = Settings.Extra;
             Judge(afresh, m_Start, m_End, false);
-            if (noHouse.Ja != null) Refuse(noHouse.Ja, "Not possible: " + noHouse.En);
+            if (noHouse.Ja != null) Refuse(noHouse.Ja, En("Not possible: ") + noHouse.En);
             else if (OwnHouse && m_Role == Role.None && m_Allowed && m_Shape != null && m_Shape.Works && !m_Shape.House) Refuse("この駅舎は線路の横に建つので、最初の 1 か所は、線路が地面に近い所を選んでください", En("This hall stands beside the tracks, so the first place you choose must be where the tracks are close to the ground"));
             if (m_NoHead.Ja != null && m_Shape != null) Tell("線路の先には駅舎を建てられないので、線路の上に建てます：" + m_NoHead.Ja, En("The hall cannot be built beyond the track ends, so it will be built over the tracks: ") + m_NoHead.En, TooltipColorWarning);
         }

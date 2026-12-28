@@ -49,9 +49,11 @@ namespace StationDisplayProto
         {
             string language = Settings.Language;
             if (s_Atlas != null) Advance(s_Atlas, language, () => DrawAtlas(Library.SignPixels(), language, out _));
+            var seen = new HashSet<string>();
             foreach (KeyValuePair<string, string> p in placed)
             {
-                if (!s_Plates.TryGetValue(p.Key, out Sheet plate)) continue;
+                // copies of a station share its picture: the name of the first one is on all of them, instead of one after the other in turn
+                if (!seen.Add(p.Key) || !s_Plates.TryGetValue(p.Key, out Sheet plate)) continue;
                 string name = Settings.Names ? p.Value : null;
                 Advance(plate, Key(language, name), () => DrawPlate(name, language, out _));
             }

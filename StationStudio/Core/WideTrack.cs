@@ -39,11 +39,12 @@ namespace StationStudio
             int i = Find(At, mine), on = Find(beyond, mine), to = Find(beyond, its);
             if (i < 0 || on < 0 || to < 0 || on == to) return true;     // not laid out alike: as the game has it
             if (!m_Served[i]) return false;
-            for (int k = 0; k + 1 < At.Count; k++) if (m_Split[k] && (At[k] + At[k + 1]) / 2f is float middle && mine < middle != its < middle) return false;
+            bool Through(float x) { for (int k = 0; k + 1 < At.Count; k++) if (m_Split[k] && (At[k] + At[k + 1]) / 2f is float middle && mine < middle != x < middle) return true; return false; }
+            if (Through(its)) return false;
             if (MathF.Abs(to - on) == 1) return true;
             int nearest = -1;
             for (int k = 0; k < beyond.Count; k++)
-                if (k != on && (ways[k] == 0 || ways[k] != ways[on]) && (nearest < 0 || MathF.Abs(beyond[k] - mine) < MathF.Abs(beyond[nearest] - mine))) nearest = k;
+                if (k != on && (ways[k] == 0 || ways[k] != ways[on]) && !Through(beyond[k]) && (nearest < 0 || MathF.Abs(beyond[k] - mine) < MathF.Abs(beyond[nearest] - mine))) nearest = k;
             return to == nearest;
         }
     }

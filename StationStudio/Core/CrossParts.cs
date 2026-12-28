@@ -77,7 +77,7 @@ namespace StationStudio
                 float at = a + e * z, deck = Viaduct.DeckUnder + s.Line.Rise(at) + 0.05f; if (t > x0 - 0.35f && t < x1 + 0.35f) continue; if (e * (w.ZIn + (t - w.In) * (w.ZOut - w.ZIn) / (w.Out - w.In) - at) < 0.8f) continue; /* that would be on the platform */ b.Cylinder(P(t, f - 1.2f, at), P(t, s.Cross.Middle != null ? s.Cross.Middle.Level - Cross.Girder + 0.05f : deck, at), 0.27f, Mat.Concrete, 0.27f, 24); b.Cylinder(P(t, f - 0.4f, at), P(t, f + 0.28f, at), 0.34f, Mat.SteelDark, 0.34f, 24);
             }
             // the numbers of the near platform's tracks over the way to it
-            Layout under = s.Cross.Lower.Plan; Layout.Platform o1 = under.Platforms[w.Platform]; if (y - wall > 2.9f && e * (w.Foot - a) > 1.2f) { int one = under.Number(o1); TrackSign(b, P(w.X + w.Side * 0.6f, wall + 2.5f, a + e * 0.7f), 2.0f, one, 0, y - wall - 2.75f); }
+            Layout under = s.Cross.Lower.Plan; Layout.Platform o1 = under.Platforms[w.Platform]; if (y - wall > 2.9f && e * (w.Foot - a) > 1.2f) { int one = under.Number(o1); TrackSign(b, P(w.X + w.Side * 0.6f, wall + 2.5f, a + e * 0.7f), 2.0f, one, 0, y - wall - 2.75f, e < 0 ? WayAhead : WayAheadBack); }
             b.Level = false;
         }
 
@@ -268,7 +268,7 @@ namespace StationStudio
             }
             // signs: at the foot the way out and to the other tracks, at the top the tracks below
             float zf = Z(len + past + 0.05f), sf = s.PlatformTop + s.Line.Rise(zf) + 2.42f; HangingSign(b, P(cx, MathF.Max(sf, t.Low + 2.42f), Z(len + past - 0.35f)), 2.4f, SignExit, MathF.Max(0.05f, Eave(len) - t.Low - 2.42f - 0.3f));
-            Layout plan = s.Plan; Layout.Platform of = plan.Platforms[t.Platform]; int first = plan.Number(of); TrackSign(b, P(cx, t.High + 2.36f, Z(-0.35f)), of.Island ? 2.3f : 1.9f, first, of.Island ? plan.Number(of.Left) : 0, 0.1f); b.Level = false;
+            Layout plan = s.Plan; Layout.Platform of = plan.Platforms[t.Platform]; int first = plan.Number(of); TrackSign(b, P(cx, t.High + 2.36f, Z(-0.35f)), of.Island ? 2.3f : 1.9f, first, of.Island ? plan.Number(of.Left) : 0, 0.1f, WayDown); b.Level = false;
         }
         const float Half = Cross.Half;
     }

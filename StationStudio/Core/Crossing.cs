@@ -21,12 +21,14 @@ namespace StationStudio
         {
             public readonly Dictionary<(int, int), Vector3> High = new Dictionary<(int, int), Vector3>();
             public readonly List<Vector3[]> Squares = new List<Vector3[]>();
+            /// <summary>At which heights there is something, not only the highest: one bit for every 75 cm, from 24 m under the tracks.</summary>
+            readonly Dictionary<(int, int), ulong> _levels = new Dictionary<(int, int), ulong>(); readonly float _lowest;
 
             /// <param name="below">Only what is lower than this in the map: for walking under what is higher.</param>
             public Footing(StationShape s, float below = float.MaxValue)
             {
-                Mesh m = ModernStation.Build(s, 1, true); Alignment line = s.Line; float c = MathF.Cos(line.Heading), n = MathF.Sin(line.Heading);
-                void Put(Vector3 p) { Vector3 q = line.Origin + new Vector3(p.X * c + p.Z * n, p.Y, -p.X * n + p.Z * c); if (q.Y > below) return; var k = ((int)MathF.Floor(q.X), (int)MathF.Floor(q.Z)); if (!High.TryGetValue(k, out Vector3 o) || o.Y < q.Y) High[k] = q; }
+                Mesh m = ModernStation.Build(s, 1, true); Alignment line = s.Line; _lowest = line.Origin.Y - 24f; float c = MathF.Cos(line.Heading), n = MathF.Sin(line.Heading);
+                void Put(Vector3 p) { Vector3 q = line.Origin + new Vector3(p.X * c + p.Z * n, p.Y, -p.X * n + p.Z * c); if (q.Y > below) return; var k = ((int)MathF.Floor(q.X), (int)MathF.Floor(q.Z)); if (!High.TryGetValue(k, out Vector3 o) || o.Y < q.Y) High[k] = q; int level = (int)MathF.Floor((q.Y - _lowest) / 0.75f); if (level >= 0 && level < 64) { _levels.TryGetValue(k, out ulong all); _levels[k] = all | 1UL << level; } }
                 for (int i = 0; i < m.V.Count; i += 3)
                 {
                     Vector3 a = m.V[i].P, b = m.V[i + 1].P, d = m.V[i + 2].P; float size = MathF.Max((a - b).Length(), MathF.Max((b - d).Length(), (d - a).Length())); if (size < 0.9f) { Put(a); Put(b); Put(d); continue; }
@@ -41,6 +43,13 @@ namespace StationStudio
                 int r = (int)MathF.Ceiling(more), x = (int)MathF.Floor(p.X), z = (int)MathF.Floor(p.Z);
                 for (int i = -r; i <= r; i++) for (int j = -r; j <= r; j++) if (High.TryGetValue((x + i, z + j), out Vector3 q) && q.Y > p.Y - 3f && Away(p.X, x + i) < more && Away(p.Z, z + j) < more) return true;
                 foreach (Vector3[] a in Squares) if (MathF.Abs(a[0].Y - p.Y) < Least && Passage.Inside(a, p, more)) return true; return false;
+            }
+            /// <summary>Can nobody walk here any more: something of the station is at the height of people, or a square of it?</summary>
+            public bool Shuts(Vector3 p)
+            {
+                if (_levels.TryGetValue(((int)MathF.Floor(p.X), (int)MathF.Floor(p.Z)), out ulong all))
+                    for (int i = Math.Max(0, (int)MathF.Floor((p.Y - 1f - _lowest) / 0.75f)); i < 64 && _lowest + i * 0.75f < p.Y + 3.4f; i++) if ((all >> i & 1UL) != 0UL) return true;
+                foreach (Vector3[] a in Squares) if (MathF.Abs(a[0].Y - p.Y) < Least && Passage.Inside(a, p)) return true; return false;
             }
             /// <summary>Does something of the station stand here, from what one steps over up?</summary>
             public bool Stands(Vector3 p, float more) => Highest(p, more) > p.Y + 0.7f;

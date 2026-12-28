@@ -65,10 +65,12 @@ namespace StationDisplayProto
                 Entity e = s.m_SubLane;
                 if (!EntityManager.Exists(e) || EntityManager.HasComponent<Deleted>(e) || !EntityManager.HasComponent<Lane>(e) || !EntityManager.HasComponent<Curve>(e)) continue;
                 bool area = EntityManager.HasComponent<ConnectionLane>(e) && (EntityManager.GetComponentData<ConnectionLane>(e).m_Flags & ConnectionLaneFlags.Pedestrian) != 0;
-                if (!area && !EntityManager.HasComponent<PedestrianLane>(e) || !w.Lanes.Add(e)) continue;
-                into?.Add(e);
-                Lane l = EntityManager.GetComponentData<Lane>(e);
+                if (!area && !EntityManager.HasComponent<PedestrianLane>(e)) continue;
                 float half = EntityManager.GetComponentData<Curve>(e).m_Length / 2f;
+                if (!(half >= 0f) || float.IsInfinity(half)) continue;      // the search below would never end
+                into?.Add(e);
+                if (!w.Lanes.Add(e)) continue;
+                Lane l = EntityManager.GetComponentData<Lane>(e);
                 if (EntityManager.HasComponent<LaneConnection>(e))
                 {
                     // as LanesModifiedSystem does it: an end in an area is there and no more where it was
@@ -135,8 +137,7 @@ namespace StationDisplayProto
                         {
                             if (!EntityManager.Exists(c.m_Waypoint)) continue;
                             lines++;
-                            if (EntityManager.HasComponent<AccessLane>(c.m_Waypoint)) waypoint = c.m_Waypoint;
-                            if (lane == Entity.Null && waypoint != Entity.Null) lane = EntityManager.GetComponentData<AccessLane>(c.m_Waypoint).m_Lane;
+                            if (lane == Entity.Null && EntityManager.HasComponent<AccessLane>(c.m_Waypoint) && EntityManager.Exists(EntityManager.GetComponentData<AccessLane>(c.m_Waypoint).m_Lane)) { waypoint = c.m_Waypoint; lane = EntityManager.GetComponentData<AccessLane>(waypoint).m_Lane; }
                             if (EntityManager.HasComponent<WaitingPassengers>(c.m_Waypoint)) waiting += EntityManager.GetComponentData<WaitingPassengers>(c.m_Waypoint).m_Count;
                         }
                     }
@@ -154,7 +155,7 @@ namespace StationDisplayProto
                 var (lanes, joined) = own[o];
                 if (lanes.Count == 0) { text.Add($"{o.Name}: no lanes"); continue; }
                 PathNode[] begin = lanes.Select(e => EntityManager.GetComponentData<Lane>(e).m_MiddleNode).ToArray();
-                Dictionary<PathNode, float> inside = w.From(begin, streets), outside = w.From(begin, new HashSet<Entity>(w.Lanes.Where(e => !streets.Contains(e) && !lanes.Contains(e))));
+                Dictionary<PathNode, float> inside = w.From(begin, new HashSet<Entity>(streets.Where(e => !lanes.Contains(e)))), outside = w.From(begin, new HashSet<Entity>(w.Lanes.Where(e => !streets.Contains(e) && !lanes.Contains(e))));
                 // the pavement itself: a lane all along the street, not the short piece that leads to it
                 int pavements = streets.Count(e => EntityManager.HasComponent<EdgeLane>(e) && EntityManager.HasComponent<PedestrianLane>(e) && outside.ContainsKey(EntityManager.GetComponentData<Lane>(e).m_MiddleNode.StripCurvePos()));
                 string far = string.Join(" ", stops.Select(s => s.On && inside.TryGetValue(s.At, out float d) ? $"{d:0}" : s.On ? "no way" : "-"));

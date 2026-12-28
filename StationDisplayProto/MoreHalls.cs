@@ -81,7 +81,7 @@ namespace StationDisplayProto
         private string OtherExits()
         {
             string r = "";
-            foreach (Other o in m_Others) r += "＋" + (Mod.Japanese ? (o.Hall.Back ? "両側" : "片側") : o.Hall.Back ? En("both sides") : En("one side"));
+            foreach (Other o in m_Others) r += (Mod.Japanese ? "＋" : " + ") + (Mod.Japanese ? (o.Hall.Back ? "両側" : "片側") : o.Hall.Back ? En("both sides") : En("one side"));
             return r;
         }
 

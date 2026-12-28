@@ -86,11 +86,17 @@ namespace StationStudio
         private static HashSet<(int, int)> Pairs(float[] a, int[] goA, float[] b, int[] goB, Func<int, int, bool> can)
         {
             var r = new HashSet<(int, int)>();
-            if (a.Length == b.Length && Enumerable.Range(0, a.Length).All(i => can(i, i))) { for (int i = 0; i < a.Length; i++) r.Add((i, i)); return r; }
+            int Ways(int i, int j) => (goA[i] >= 0 && goB[j] >= 0 ? 1 : 0) | (goA[i] <= 0 && goB[j] <= 0 ? 2 : 0);
+            if (a.Length == b.Length && Enumerable.Range(0, a.Length).All(i => can(i, i)))
+            {
+                // unless there would be no way left at all in one of the directions
+                int all = 0, straight = 0;
+                for (int i = 0; i < a.Length; i++) { straight |= Ways(i, i); for (int j = 0; j < b.Length; j++) if (can(i, j)) all |= Ways(i, j); }
+                if (straight == all) { for (int i = 0; i < a.Length; i++) r.Add((i, i)); return r; }
+            }
 
             // The best chain of pairs of which each lies to the right of the one before, on one of the sides at least. What counts of those before is the last one,
             // and which ways its two tracks have been given so far: 1 = along, 2 = against.
-            int Ways(int i, int j) => (goA[i] >= 0 && goB[j] >= 0 ? 1 : 0) | (goA[i] <= 0 && goB[j] <= 0 ? 2 : 0);
             double More(int go, int had, int has) => (had == 0 ? Served : 0) + (go == 0 && had != 3 && (had | has) == 3 ? BothWays : 0);
             var cells = new List<(int I, int J)>();
             for (int i = 0; i < a.Length; i++) for (int j = 0; j < b.Length; j++) if (can(i, j) && Ways(i, j) != 0) cells.Add((i, j));
@@ -115,6 +121,16 @@ namespace StationStudio
                 for (int x = 1; x < 4; x++) for (int y = 1; y < 4; y++) if (best[c, x, y] > top) { top = best[c, x, y]; end = (c, x, y); }
             }
             while (end.Cell >= 0) { r.Add(cells[end.Cell]); end = from[end.Cell, end.X, end.Y]; }
+            // a direction there was a way for must not go lost: rather one that crosses another
+            int could = 0, had = 0;
+            foreach (var (i, j) in cells) could |= Ways(i, j);
+            foreach (var (i, j) in r) had |= Ways(i, j);
+            for (int way = 1; way <= 2; way++)
+            {
+                if ((could & ~had & way) == 0) continue;
+                var next = cells.Where(c => (Ways(c.I, c.J) & way) != 0).OrderBy(c => MathF.Abs(a[c.I] - b[c.J])).First();
+                r.Add(next); had |= Ways(next.I, next.J);
+            }
             return r;
         }
     }
