@@ -6,7 +6,7 @@ Lay train and subway tracks, then build working stations that follow their curve
 
 鉄道・地下鉄の線路を敷いて、カーブや勾配に沿った駅を作れるMOD。駅舎やホームの配置、見た目を選べて、実際に列車が停まり、乗客が乗り降りします。
 
-Paradox Mods: (link after publishing)
+Paradox Mods: https://mods.paradoxplaza.com/mods/174955/Windows
 
 - [English](#english)
 - [日本語](#日本語)
@@ -276,7 +276,7 @@ MOD「Road Builder」で作った、3 本や 4 本の線路が 1 本にまとま
 * **自作の駅を追加するツール** — 上の「自作の駅を Station Maker に追加したい方へ」をご覧ください。
 * その他。
 
-アイディアをお持ちでしたら、Station Maker のメニューの**「要望を送る」**ボタンから、またはコメントでお知らせください。
+アイディアをお持ちでしたら、Station Maker のメニューの**「要望を送る」**ボタンからお知らせください。
 
 ### 注意事項
 
@@ -309,7 +309,7 @@ zip ファイルが自動で送られることはありません。GitHub の報
 
 ### 開発を応援する
 
-Station Maker を気に入っていただけたら、コーヒー 1 杯分の応援をいただけるとうれしいです。今後の開発の励みになります。☕
+Station Maker を気に入っていただけたら、コーヒーを奢っていただけるとうれしいです。今後の開発の励みになります。☕
 
 **Ko-fi:** https://ko-fi.com/nekonekoinu
 

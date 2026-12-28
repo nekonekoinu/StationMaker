@@ -1,6 +1,6 @@
 <Publish>
-	<!--Before the first publish: put ModId in after it, and the GitHub repository must exist (the description links to it).-->
-	<ModId Value="" />
+	<!--The number of the mod on Paradox Mods.-->
+	<ModId Value="174955" />
 	<DisplayName Value="Station Maker (Beta)" />
 	<ShortDescription Value="Lay train and subway tracks, then build working stations that follow their curves and grades. Choose the building, platforms, and look, and add the station to your line." />
 	<LongDescription>
@@ -259,7 +259,7 @@ MOD「Road Builder」で作った、3 本や 4 本の線路が 1 本にまとま
 * **自作の駅を追加するツール** — 上の「自作の駅を Station Maker に追加したい方へ」をご覧ください。
 * その他。
 
-アイディアをお持ちでしたら、Station Maker のメニューの**「要望を送る」**ボタンから、またはコメントでお知らせください。
+アイディアをお持ちでしたら、Station Maker のメニューの**「要望を送る」**ボタンからお知らせください。
 
 ## 注意事項
 
@@ -292,7 +292,7 @@ zip ファイルが自動で送られることはありません。GitHub の報
 
 ## 開発を応援する
 
-Station Maker を気に入っていただけたら、コーヒー 1 杯分の応援をいただけるとうれしいです。今後の開発の励みになります。☕
+Station Maker を気に入っていただけたら、コーヒーを奢っていただけるとうれしいです。今後の開発の励みになります。☕
 
 **Ko-fi:** https://ko-fi.com/nekonekoinu
 
@@ -302,14 +302,15 @@ Station Maker を気に入っていただけたら、コーヒー 1 杯分の応
 	</LongDescription>
 	<Thumbnail Value="Properties/Thumbnail.png" />
 	<!--At most 2.1 MB each-->
-	<Screenshot Value="Properties/Game_1_OverRoad.jpg" />
 	<Screenshot Value="Properties/Game_2_Build_Steps.jpg" />
-	<Screenshot Value="Properties/Game_3_Curve.jpg" />
-	<Screenshot Value="Properties/Game_4_Crossing.jpg" />
-	<Screenshot Value="Properties/Game_5_Ground.jpg" />
-	<Screenshot Value="Properties/Game_6_Menu_Tracks.jpg" />
 	<Screenshot Value="Properties/Types_1.jpg" />
 	<Screenshot Value="Properties/Types_2.jpg" />
+	<Screenshot Value="Properties/Game_6_Menu_Tracks.jpg" />
+	<Screenshot Value="Properties/Game_4_Crossing.jpg" />
+	<Screenshot Value="Properties/Game_3_Curve.jpg" />
+	<Screenshot Value="Properties/Game_5_Ground.jpg" />
+	<Screenshot Value="Properties/Game_1_OverRoad.jpg" />
+	<ForumLink Value="https://forum.paradoxplaza.com/forum/threads/station-maker.1958536/" />
 	<Tag Value="Code Mod" />
 	<ModVersion Value="0.86.6-beta" />
 	<GameVersion Value="1.7.*" />
