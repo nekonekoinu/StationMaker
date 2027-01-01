@@ -49,7 +49,7 @@ namespace StationStudio
         internal Cross Moved(Mover m, StationShape upper)
         {
             var c = (Cross)MemberwiseClone(); StationShape low = Lower.Moved(m);
-            c.Kept = new Record { Lower = low, Door = Kept.Door, Mid = Kept.Mid }; c.Kept.Stairs.AddRange(Kept.Stairs); c.Kept.Without.AddRange(Kept.Without); c.Kept.Gates.AddRange(Kept.Gates); c.Kept.Bridges.AddRange(Kept.Bridges);
+            c.Kept = new Record { Lower = low, Door = Kept.Door, Mid = Kept.Mid, Wrap = Kept.Wrap, Far = Kept.Far, Ending = Kept.Ending, Lobby = Kept.Lobby, Clear = Kept.Clear, Down = Kept.Down, Rear = Kept.Rear }; c.Kept.Stairs.AddRange(Kept.Stairs); c.Kept.Without.AddRange(Kept.Without); c.Kept.Gates.AddRange(Kept.Gates); c.Kept.Bridges.AddRange(Kept.Bridges);
             c._upper = upper; c._up = m.Of(_up); c._low = m.Of(_low); c._above = new Survey(upper.Line); c._under = new Survey(low.Line); low.Spec.Under = c; return c;
         }
     }

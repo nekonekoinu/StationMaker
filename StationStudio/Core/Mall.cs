@@ -81,7 +81,7 @@ namespace StationStudio
             if (s.Mall.Apart && !ShowApart) return;
             var w = new Walkways(s, s.Front, s.Back); var b = new MeshBuilder(new Alignment(), lod) { Swap = s.Look.Materials }; Mall m = s.Mall; m.Place(s, out float x0, out float x1, out float z0, out float z1);
             if (m.IsForecourt) Turning(b, new Forecourt(m, s, w), w); else if (m.Storeys == Mall.Rotary) Turning(b, new Rotary(s), m.Side); else if (m.Open) Plaza(b, m, x0, x1, z0, z1); else Store(b, Style.Of(s), m, x0, x1, z0, z1); if (!m.Open && !m.Apart && !s.Head && !s.Elevated && m.Side == s.Front && !w.IsGate) Bridge(b, s, w, x0, x1, z0);
-            foreach (Vtx v in b.Mesh.V) all.V.Add(new Vtx { P = w.ToModel(v.P), N = w.ToModel(v.N) - w.ToModel(Vector3.Zero), UV = v.UV }); all.M.AddRange(b.Mesh.M);
+            foreach (Vtx v in b.Mesh.V) all.V.Add(new Vtx { P = w.ToModel(v.P), N = w.ToModel(v.N) - w.ToModel(Vector3.Zero), UV = v.UV, Seed = v.Seed }); all.M.AddRange(b.Mesh.M);
             foreach (Lamp l in b.Mesh.Lamps) all.Lamps.Add(new Lamp { P = w.ToModel(l.P), Power = l.Power, Room = l.Room });
             foreach (Stand t in b.Mesh.Things) all.Things.Add(new Stand { Name = t.Name, P = w.ToModel(t.P), D = w.ToModel(t.D) - w.ToModel(Vector3.Zero) });
         }

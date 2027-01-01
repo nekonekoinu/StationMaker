@@ -91,7 +91,7 @@ namespace StationStudio
                 {
                     if (there.Contains(y.Number + e)) continue; float z = e > 0 ? y.Z1 + 0.30f : y.Z0 - 0.30f, x0 = left - ArchOut + ArchThick, x1 = right + ArchOut - ArchThick;
                     var cuts = new List<float> { x0, x1 }; foreach (float t in s.Plan.Tracks) foreach (int g in new[] { -1, 1 }) { float c = t + g * Viaduct.DeckEdge; if (c > x0 + 0.05f && c < x1 - 0.05f) cuts.Add(c); }
-                    cuts.Sort(); for (int i = 0; i + 1 < cuts.Count; i++) b.Box(cuts[i], cuts[i + 1], y.Floor - 0.2f, Under((cuts[i] + cuts[i + 1]) / 2f), z - 0.12f, z + 0.12f, Mat.Concrete);
+                    cuts.Sort(); for (int i = 0; i + 1 < cuts.Count; i++) b.Box(cuts[i], cuts[i + 1], y.Floor - 0.2f, Under((cuts[i] + cuts[i + 1]) / 2f), z - 0.116f, z + 0.116f, Mat.Concrete);
                     var w = new Side(true, z + e * 0.12f, e); int n = ShopStoreys(y.Top + 0.35f - y.Floor); float h = (y.Top + 0.35f - y.Floor) / n; if (b.Lod < 2) for (int i = 0; i < n; i++) Holes(b, w, x0 + 0.8f, x1 - 0.8f, y.Floor + i * h + 1.1f, y.Floor + (i + 1) * h - 0.6f, y.Number * 7 + i + (e > 0 ? 50 : 0), (p, q) => true);
                 }
                 // between two viaducts without a platform there is only the sky
@@ -122,7 +122,7 @@ namespace StationStudio
             // the wall, in the concrete of the viaduct
             void Wall(float z0, float y0, float z1, float y1) => b.Quad(P(face, y0, z0), P(face, y1, z1), P(face, high, z1), P(face, high, z0), Vector3.UnitX, Mat.Concrete);
             Wall(a, f, mid - half, f); Wall(mid + half, f, c, f); for (int i = 0; i < n; i++) Wall(arch[i].X, arch[i].Y, arch[i + 1].X, arch[i + 1].Y);
-            foreach (int e in new[] { -1, 1 }) { float z = e < 0 ? a : c; b.Quad(P(inner, f, z), P(face, f, z), P(face, high, z), P(inner, high, z), P(0, 0, e), Mat.Concrete); }
+            foreach (int e in new[] { -1, 1 }) { float z = e < 0 ? a + 0.004f : c - 0.004f; b.Quad(P(inner, f, z), P(face, f, z), P(face, high, z), P(inner, high, z), P(0, 0, e), Mat.Concrete); }
             // its inside: wood, with a dark edge towards the street
             var line = new List<Vector2> { Q(mid - half, f) }; line.AddRange(arch); line.Add(Q(mid + half, f)); Vector2 Turn(Vector2 d) => Vector2.Normalize(Q(d.Y, -d.X)); float run = 0f;
             Vector2 Normal(int i) { Vector2 p = line[Math.Max(0, i - 1)], q = line[Math.Min(line.Count - 1, i + 1)]; if (i == 0) q = line[1]; if (i == line.Count - 1) p = line[i - 1]; return Turn(q - p); }
@@ -204,12 +204,12 @@ namespace StationStudio
             // windows left and right of the door
             foreach (var (p, q) in new[] { (z0, door - dh - 0.08f), (door + dh + 0.08f, z1) })
             {
-                if (q - p < 0.35f) { b.Box(front - 0.10f, front + 0.06f, f, sill, p, q, wall); continue; }
+                if (q - p < 0.35f) { if (q - p > 0.003f) b.Box(front - 0.10f, front + 0.06f, f, sill, p, q, wall); continue; }
                 b.Box(front - 0.12f, front + 0.08f, f, low, p, q, wall); b.Box(front - 0.14f, front + 0.12f, low, low + 0.05f, p, q, Mat.SteelDark); b.Box(front - 0.08f, front + 0.05f, head, sill, p, q, Mat.SteelDark);
                 b.Quad(P(front, low + 0.05f, p), P(front, low + 0.05f, q), P(front, head, q), P(front, head, p), Vector3.UnitX, Mat.Glass); int n = Math.Max(1, (int)MathF.Round((q - p) / 1.35f)); for (int i = 0; i <= n; i++) { float z = p + (q - p) * i / n; b.Box(front - 0.05f, front + 0.05f, low, sill, MathF.Max(p, z - 0.03f), MathF.Min(q, z + 0.03f), Mat.SteelDark); }
                 // the display: a floor, walls round it, light from above
-                float back = front - deep; b.Quad(P(back, low + 0.05f, p), P(front, low + 0.05f, p), P(front, low + 0.05f, q), P(back, low + 0.05f, q), Vector3.UnitY, Mat.Wood); b.Quad(P(back, low, p), P(back, low, q), P(back, sill, q), P(back, sill, p), Vector3.UnitX, trade == Trade.Gallery || trade == Trade.Flowers ? Mat.Panel : trade == Trade.Books ? Mat.SteelWhite : Mat.ClothC);
-                b.Quad(P(back, head, p), P(front, head, p), P(front, head, q), P(back, head, q), -Vector3.UnitY, Mat.Panel); foreach (int e in new[] { -1, 1 }) { float z = e < 0 ? p + 0.004f : q - 0.004f; b.Quad(P(back, low, z), P(front, low, z), P(front, head, z), P(back, head, z), P(0, 0, -e), Mat.Panel); }
+                float back = front - deep; b.Quad(P(back, low + 0.05f, p), P(front - 0.14f, low + 0.05f, p), P(front - 0.14f, low + 0.05f, q), P(back, low + 0.05f, q), Vector3.UnitY, Mat.Wood); b.Quad(P(back, low, p), P(back, low, q), P(back, sill, q), P(back, sill, p), Vector3.UnitX, trade == Trade.Gallery || trade == Trade.Flowers ? Mat.Panel : trade == Trade.Books ? Mat.SteelWhite : Mat.ClothC);
+                b.Quad(P(back, head, p), P(front - 0.08f, head, p), P(front - 0.08f, head, q), P(back, head, q), -Vector3.UnitY, Mat.Panel); foreach (int e in new[] { -1, 1 }) { float z = e < 0 ? p + 0.008f : q - 0.008f; b.Quad(P(back, low, z), P(front, low, z), P(front, head, z), P(back, head, z), P(0, 0, -e), Mat.Panel); }
                 b.Quad(P(front - 0.62f, head - 0.006f, p + 0.2f), P(front - 0.54f, head - 0.006f, p + 0.2f), P(front - 0.54f, head - 0.006f, q - 0.2f), P(front - 0.62f, head - 0.006f, q - 0.2f), -Vector3.UnitY, Mat.LedWarm);
                 if (b.Lod == 0) for (float z = p + 0.62f; z < q - 0.45f; z += 1.12f) Show(b, trade, back, front, low + 0.05f, z, Dice(seed, (int)(z * 7f), 8));
             }
@@ -230,7 +230,7 @@ namespace StationStudio
         {
             float x = front - 0.62f; Mat Any(int i, params Mat[] m) => m[(seed + i & 1023) % m.Length];
             void Table(float high, Mat m) { b.Box(x - 0.28f, x + 0.28f, y + high - 0.05f, y + high, z - 0.45f, z + 0.45f, m, 0.008f); foreach (int g in new[] { -1, 1 }) b.Box(x - 0.22f, x + 0.22f, y, y + high - 0.05f, z + g * 0.38f - 0.02f, z + g * 0.38f + 0.02f, Mat.SteelDark); }
-            void Shelves(int n, Action<float, float> put) { float wall = back + 0.02f; b.Box(wall, wall + 0.30f, y, y + 0.06f, z - 0.50f, z + 0.50f, Mat.Wood); for (int r = 0; r < n; r++) { float h = y + 0.10f + r * 0.46f; b.Box(wall, wall + 0.30f, h, h + 0.03f, z - 0.50f, z + 0.50f, Mat.Wood); put(wall + 0.16f, h + 0.03f); } foreach (int g in new[] { -1, 1 }) b.Box(wall, wall + 0.30f, y, y + 0.10f + n * 0.46f, z + g * 0.50f - 0.015f, z + g * 0.50f + 0.015f, Mat.SteelDark); }
+            void Shelves(int n, Action<float, float> put) { float wall = back + 0.02f; b.Box(wall, wall + 0.30f, y, y + 0.06f, z - 0.50f, z + 0.50f, Mat.Wood); for (int r = 0; r < n; r++) { float h = y + 0.10f + r * 0.46f; b.Box(wall, wall + 0.30f, h, h + 0.03f, z - 0.50f, z + 0.50f, Mat.Wood); put(wall + 0.16f, h + 0.03f); } foreach (int g in new[] { -1, 1 }) b.Box(wall, wall + 0.304f, y, y + 0.10f + n * 0.46f, z + g * 0.50f - 0.015f, z + g * 0.50f + 0.015f, Mat.SteelDark); }
             switch (t)
             {
                 case Trade.Cafe: case Trade.Bar:

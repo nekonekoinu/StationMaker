@@ -17,13 +17,14 @@ namespace StationStudio
         public const float GateDown = 1.2f, GateSide = 12f;
 
         /// <summary>The same for stations with higher platforms: the steps are no longer than usual.</summary>
-        public static float GateLow(float platformTop) => GateDown + 0.45f - platformTop;
+        /// <remarks>The highest of the classic platforms may have a few steps more.</remarks>
+        public static float GateLow(float platformTop) => platformTop == ClassicForm.HighTop ? GateDown + 0.45f - ClassicForm.UsualTop : GateDown + 0.45f - platformTop;
 
         /// <summary>Risers from the ground at this height (from the track) to the platform.</summary>
         static int Risers(StationSpec s, float street) => Math.Max(0, (int)MathF.Ceiling((s.PlatformTop - street - 0.03f) / 0.165f));
 
         /// <summary>From the back of the platform to the foot of the steps before the gates. house: before a station house, see StationHouse.cs.</summary>
-        public static float GateFoot(StationSpec s, float street, bool house = false, bool slim = false) => house && s.Ahead != null ? GateFoot(s, street, false, true) + Ahead.Gap + s.Ahead.Off + s.Ahead.Deep + 0.2f : (house ? HouseDepth + HouseLanding : slim ? SlimDepth + SlimLanding : GateDepth + GateLanding) + Math.Max(0, Risers(s, street) - 1) * GateStep;
+        public static float GateFoot(StationSpec s, float street, bool house = false, bool slim = false) => house && s.Ahead != null && s.Dress.Classic != null ? ClassicAt(s) + s.Ahead.Deep + 0.2f + Math.Max(0, Risers(s, street) - 1) * GateStep : house && s.Ahead != null ? GateFoot(s, street, false, true) + Ahead.Gap + s.Ahead.Off + s.Ahead.Deep + 0.2f : (house ? HouseDepth + HouseLanding : slim ? SlimDepth + SlimLanding : GateDepth + GateLanding) + Math.Max(0, Risers(s, street) - 1) * GateStep;
         /// <summary>Has this side the station house? The other one has a gate house.</summary>
         public static bool HouseOn(StationSpec s, int side) => s.House && side == s.Front;
 
@@ -50,21 +51,21 @@ namespace StationStudio
         /// <summary>Is there a gate at the back of this side platform?</summary>
         static bool Opens(StationSpec s, Layout.Platform p) => s.Gate && s.Under == null && !s.Shut && !p.Island && ((p.Left >= 0 ? 1 : -1) == s.Front || s.Back);
         /// <summary>Half of the opening in the back of this platform; 0 = there is none.</summary>
-        static float Opening(StationSpec s, Layout.Platform p) => !Opens(s, p) ? 0f : s.Ahead == null && HouseOn(s, p.Left >= 0 ? 1 : -1) ? HouseHalf : GateHalf;
+        static float Opening(StationSpec s, Layout.Platform p) => !Opens(s, p) ? 0f : s.Ahead != null && s.Dress.Classic != null && HouseOn(s, p.Left >= 0 ? 1 : -1) ? ClassicOpen(s.Dress.Classic) : s.Ahead == null && HouseOn(s, p.Left >= 0 ? 1 : -1) ? HouseHalf : GateHalf;
 
         static readonly Dictionary<string, Part> s_Gate = new Dictionary<string, Part>
         {
-            ["platform"] = (b, s) => { foreach (Face f in Faces(s)) { b.X = f.X; Platform(b, s, f.Half, f.Of.Island, Opening(s, f.Of), s.Under == null ? null : UnderOpenings(s, f.Of, 0f, 0.1f)); } },
+            ["platform"] = (b, s) => { foreach (Face f in Faces(s)) { b.X = f.X; Platform(b, s, f.Half, f.Of.Island, Opening(s, f.Of), s.Under == null ? null : UnderOpenings(s, f.Of, 0f, 0.1f)); } if (s.Raised) Slabs(b, s); RearStrip(b, s); },
             ["canopy"] = GateCanopies,
             ["furniture"] = GateFurniture,
-            ["street"] = (b, s) => { foreach (Face f in Faces(s)) if (Opens(s, f.Of)) { b.X = f.X; int side = f.Of.Left >= 0 ? 1 : -1; if (HouseOn(s, side)) { if (s.Ahead != null) AheadHouse(b, s, s.Street); else StationHouse(b, s, s.Street); } else GateHouse(b, s, side == s.Front ? s.Street : s.StreetBack); } if (s.Halt) HaltThings(b, s); else if (s.Bridge != 0f) BesideBridge(b, s); FootBridge(b, s); UnderEntries(b, s); CrossStairs(b, s); },
+            ["street"] = (b, s) => { foreach (Face f in Faces(s)) if (Opens(s, f.Of)) { b.X = f.X; int side = f.Of.Left >= 0 ? 1 : -1; if (HouseOn(s, side)) { if (s.Ahead != null) AheadHouse(b, s, s.Street); else StationHouse(b, s, s.Street); } else GateHouse(b, s, side == s.Front ? s.Street : s.StreetBack); } if (s.Halt) HaltThings(b, s); else if (s.Bridge != 0f) BesideBridge(b, s); FootBridge(b, s); UnderEntries(b, s); CrossStairs(b, s); WrapWings(b, s); EndHouse(b, s); if (s.Raised) Columns(b, s); },
         };
 
         static void GateCanopies(MeshBuilder b, StationSpec s)
         {
             if (s.Under != null) { UnderCanopies(b, s); return; }
             float z0 = Lower(s), z1 = Upper(s);
-            if (s.Dress.Roof) { GreatRoof(b, s, z0, z1, null, p => Opening(s, p)); return; }
+            if (s.Dress.Roof) { if (s.Bridge != 0f) RoofAndBridge(b, s, z0, z1, p => Opening(s, p)); else GreatRoof(b, s, z0, z1, null, p => Opening(s, p)); return; }
             foreach (Layout.Platform p in s.Plan.Platforms) if (p.Island) IslandRoofs(b, s, p, z0, z1);
             foreach (Face f in Faces(s)) { b.X = f.X; if (!f.Of.Island) CanopyRun(b, s, z0, z1, null, Opening(s, f.Of)); }
             b.X = Matrix4x4.Identity; if (!s.Plan.Classic || s.Halt) foreach (int dir in new[] { 1, -1 }) if (dir > 0 || !s.Head) Portals(b, s, dir, z0, z1, open: NoRoof(s, z0, z1, null));
@@ -124,10 +125,12 @@ namespace StationStudio
         static void GateHouse(MeshBuilder b, StationSpec s, float street, float? place = null, bool slim = false, Ahead ahead = null)
         {
             float h = s.PlatformTop, o = s.Outer, w = o + (slim ? SlimDepth : GateDepth), c = place ?? GateAt(s), z0 = c - GateHalf, z1 = c + GateHalf, y = h + 2.78f, top = y + 0.20f, eave = ahead != null ? o + AheadAt(s, street) - 0.05f /* right up to the building behind it */ : w + (slim ? SlimEave : 1.5f), under = MathF.Min(street, 0f) - 0.6f, floor = h + 0.004f;
+            bool classic = s.Dress.Classic != null;     // a pavilion of stone, see ClassicGate
             // floor and base
-            b.Box(o - 0.02f, w + 0.05f, under, h, z0 - 0.05f, z1 + 0.05f, Mat.Concrete, 0f, MeshBuilder.Skip.NegY | MeshBuilder.Skip.PosY);
+            b.Box(o - 0.02f, w + 0.05f, under, h, z0 - 0.05f, z1 + 0.05f, classic ? ClassicArt.Stone : Mat.Concrete, 0f, MeshBuilder.Skip.NegY | MeshBuilder.Skip.PosY);
             // the paving of the platform goes on in here, with its pattern (see Platform)
             b.UVOrigin = Q(s.Edge + 1.26f, 0f); b.Quad(P(o - 0.28f, floor, z0), P(w + 0.05f, floor, z0), P(w + 0.05f, floor, z1), P(o - 0.28f, floor, z1), Vector3.UnitY, Mat.Paver); b.UVOrigin = Vector2.Zero;
+            if (classic) { ClassicGate(b, s, o, w, c, street, under, slim); GateStair(b, s, c, w, slim ? SlimLanding : GateLanding, street, under, ClassicArt.Bronze); return; }
             // glass on three sides, open to the platform and in the middle of the front
             foreach (int g in new[] { -1, 1 }) CurtainWall(b, true, c + g * GateHalf, o - 0.1f, w, floor, y, g, _ => false, true);
             CurtainWall(b, false, w, z0, z1, floor, y, 1, z => MathF.Abs(z - c) < GateSteps - 0.5f, true);
@@ -159,21 +162,21 @@ namespace StationStudio
             { b.LampRow(P(o + 2f, y - 0.12f, z0 + 1f), P(o + 2f, y - 0.12f, z1 - 1f), 3f, 0.8f); b.LampRow(P(w + 0.75f, y - 0.12f, z0 + 1.5f), P(w + 0.75f, y - 0.12f, z1 - 1.5f), 3f, 0.7f); }
         }
 
-        /// <summary>The gates in a line across the way at gx, with glass from them to the walls ("wall": from the middle) and a sign hanging from y: people walk through the middle lane.</summary>
-        static void GateLine(MeshBuilder b, float gx, float c, float floor, float y, float wall)
+        /// <summary>The gates in a line across the way at gx, with glass from them to the walls ("wall": from the middle of the opening, from which they stand "aside") and a sign hanging from y: people walk through the middle lane.</summary>
+        static void GateLine(MeshBuilder b, float gx, float c, float floor, float y, float wall, float aside = 0f)
         {
             for (int i = 0; i < 4; i++)
             {
                 float z = c + (i - 1.5f) * 0.95f; b.Box(gx - 0.80f, gx + 0.80f, floor, floor + 0.98f, z - 0.11f, z + 0.11f, Mat.Stainless, 0.03f); b.Box(gx - 0.75f, gx + 0.75f, floor + 0.98f, floor + 1.02f, z - 0.10f, z + 0.10f, Mat.SteelDark, 0.01f);
-                foreach (int e in new[] { -1, 1 }) b.Quad(P(gx + e * 0.802f, floor + 0.55f, z - 0.05f), P(gx + e * 0.802f, floor + 0.55f, z + 0.05f), P(gx + e * 0.802f, floor + 0.65f, z + 0.05f), P(gx + e * 0.802f, floor + 0.65f, z - 0.05f), P(e, 0, 0), Mat.WhiteLine);
+                foreach (int e in new[] { -1, 1 }) b.Quad(P(gx + e * 0.805f, floor + 0.55f, z - 0.05f), P(gx + e * 0.805f, floor + 0.55f, z + 0.05f), P(gx + e * 0.805f, floor + 0.65f, z + 0.05f), P(gx + e * 0.805f, floor + 0.65f, z - 0.05f), P(e, 0, 0), Mat.WhiteLine);
             }
-            foreach (int j in new[] { -1, 1 }) Guard(b, P(gx, floor, c + j * 1.6f), P(gx, floor, c + j * wall));
+            foreach (int j in new[] { -1, 1 }) Guard(b, P(gx, floor, c + j * 1.6f), P(gx, floor, c - aside + j * wall));
             b.Box(gx - 0.05f, gx + 0.05f, floor + 2.22f, floor + 2.62f, c - 0.82f, c + 0.82f, Mat.SteelDark, 0.01f); foreach (float z in new[] { c - 0.7f, c + 0.7f }) b.Cylinder(P(gx, floor + 2.62f, z), P(gx, y, z), 0.016f, Mat.SteelDark, -1, 6);
             b.SignFace(P(gx + 0.055f, floor + 2.42f, c), Vector3.UnitX, 1.56f, 0.39f, SignGates); b.SignFace(P(gx - 0.055f, floor + 2.42f, c), -Vector3.UnitX, 1.56f, 0.39f, SignExit);
         }
 
         /// <summary>A landing before the wall at w, and steps from it down to the street, solid down into the ground.</summary>
-        static void GateStair(MeshBuilder b, StationSpec s, float c, float w, float landing, float street, float under)
+        static void GateStair(MeshBuilder b, StationSpec s, float c, float w, float landing, float street, float under, Mat rail = Mat.Stainless)
         {
             float h = s.PlatformTop; int n = Risers(s, street); float r = n == 0 ? 0f : (h - street) / n, x0 = w + 0.05f, x1 = w + landing;
             b.Box(x0, x1, under, h, c - GateSteps, c + GateSteps, Mat.StairTread, 0f, MeshBuilder.Skip.NegY);
@@ -184,12 +187,12 @@ namespace StationStudio
             }
             if (n > 0)
             {
-                if (b.Lod < 2) { b.Box(x1 - 0.045f, x1 + 0.004f, h - 0.035f, h + 0.004f, c - GateSteps + 0.02f, c + GateSteps - 0.02f, Mat.WhiteLine, 0f); b.Quad(P(x1 - 0.42f, h + 0.004f, c - GateSteps + 0.1f), P(x1 - 0.12f, h + 0.004f, c - GateSteps + 0.1f), P(x1 - 0.12f, h + 0.004f, c + GateSteps - 0.1f), P(x1 - 0.42f, h + 0.004f, c + GateSteps - 0.1f), Vector3.UnitY, Mat.Tactile); }
+                if (b.Lod < 2) { b.Box(x1 - 0.045f, x1 + 0.004f, h - 0.035f, h + 0.004f, c - GateSteps + 0.02f, c + GateSteps - 0.02f, Mat.WhiteLine, 0f); b.Quad(P(x1 - 0.42f, h + 0.008f, c - GateSteps + 0.1f), P(x1 - 0.12f, h + 0.008f, c - GateSteps + 0.1f), P(x1 - 0.12f, h + 0.008f, c + GateSteps - 0.1f), P(x1 - 0.42f, h + 0.008f, c + GateSteps - 0.1f), Vector3.UnitY, Mat.Tactile); }
                 float foot = x1 + (n - 1) * GateStep;
                 foreach (float z in new[] { c - GateSteps + 0.08f, c + GateSteps - 0.08f })
                 {
-                    foreach (float up in new[] { 0.65f, 0.85f }) b.Tube(new[] { P(w + MathF.Min(0.2f, landing / 2f), h + up, z), P(x1, h + up, z), P(foot, street + up, z), P(foot + 0.3f, street + up, z) }, 0.019f, Mat.Stainless, 8);
-                    foreach (var (x, base_) in new[] { (w + MathF.Min(0.25f, landing / 2f), h), (x1, h), (foot + 0.25f, street) }) b.Cylinder(P(x, base_ - 0.1f, z), P(x, base_ + 0.86f, z), 0.019f, Mat.Stainless, -1, 8);
+                    foreach (float up in new[] { 0.65f, 0.85f }) b.Tube(new[] { P(w + MathF.Min(0.2f, landing / 2f), h + up, z), P(x1, h + up, z), P(foot, street + up, z), P(foot + 0.3f, street + up, z) }, 0.019f, rail, 8);
+                    foreach (var (x, base_) in new[] { (w + MathF.Min(0.25f, landing / 2f), h), (x1, h), (foot + 0.25f, street) }) b.Cylinder(P(x, base_ - 0.1f, z), P(x, base_ + 0.86f, z), 0.019f, rail, -1, 8);
                 }
             }
         }
@@ -208,10 +211,13 @@ namespace StationStudio
                 int side = i == 0 ? Front : -Front; Layout.Platform p = side > 0 ? plan.Platforms[plan.Platforms.Length - 1] : plan.Platforms[0]; if (p.Island) throw new ArgumentException("no platform for this gate");
                 bool house = ModernStation.HouseOn(s, side); float back = side > 0 ? p.X1 : p.X0, ground = side == Front ? s.Street : s.StreetBack, foot = ModernStation.GateFoot(s, ground, house), steps = foot - (ModernStation.GateFoot(s, y, house)); float low = ground;
                 Vector3 X(float x, float h) => new Vector3(back + side * x, h, c);
-                if (house && s.Ahead != null) { foot = MathF.Max(foot, s.Plan.SquareX0 + ModernStation.OutOf(s) - side * back - 0.3f); /* not before the lot */ ThroughAhead(s, X, low, y, foot); } else { int from = Node(), top = Node(), bottom = Node();
+                if (ModernStation.IsTurned(s, side)) { int on = Node(), wall = Node(); Vector3 gate = ToBuilding(_turned.At(s.Dress.Classic.GateEnd * s.Dress.Classic.Half, s.Dress.Classic.GateMid)); Ways.Add(new Way { A = M(X(-1.2f, y)), B = Vector3.Lerp(M(X(-1.2f, y)), gate, 1f / 3f), C = Vector3.Lerp(M(X(-1.2f, y)), gate, 2f / 3f), D = gate, From = on, To = wall }); ByTurned(s, side, wall, gate, steps, s.Lot && i == 0); continue; }
+                if (house && s.Ahead != null) { foot = MathF.Max(foot, s.Plan.SquareX0 + ModernStation.OutOf(s) - side * back - 0.3f); /* not before the lot */ if (s.Dress.Classic != null) ThroughClassic(s, X, low, y, foot); else ThroughAhead(s, X, low, y, foot); } else { int from = Node(), top = Node(), bottom = Node();
                 Link(from, top, X(-1.2f, y), X(foot - steps, y)); if (steps < 0.5f) Link(top, bottom, X(foot - steps, y), X(foot + 1.1f, low)); else { int end = Node(); Link(top, bottom, X(foot - steps, y), X(foot + 0.1f, low)); Link(bottom, end, X(foot + 0.1f, low), X(foot + 1.1f, low)); } }
                 const float inset = 0.3f; float last = s.Plan.SquareX0 + (house ? ModernStation.OutOf(s) : 0f) + (s.Lot && i == 0 ? FullDepth /* the lot */ : _depth), x0 = back + side * (foot + inset), x1 = side * (last - inset), z0 = -LotWidth * 4f + inset, z1 = -z0;
                 float G(float z) => ground + _line.Rise(c) - _line.Rise(z);
+                // so far out of a curve everything along the track is longer; the lot is not
+                if (house && s.Dress.Classic?.Grand == true) { float longer = Vector3.Distance(M(x1, low, z0), M(x1, low, z1)) / (z1 - z0); if (longer > 1f) { z0 /= longer; z1 /= longer; } }
                 Squares.Add(new[] { M(x0, G(z0), z0), M(x0, G(z1), z1), M(x1, G(z1), z1), M(x1, G(z0), z0) });
                 Vector3 pa = M(side * (last - 1.5f), G(3.5f), 3.5f), pd = M(side * last, G(3.5f), 3.5f);
                 Paths.Add(new Ground { A = pa, B = Vector3.Lerp(pa, pd, 1f / 3f), C = Vector3.Lerp(pa, pd, 2f / 3f), D = pd, Level = s.Lot && i == 0 });
@@ -223,7 +229,7 @@ namespace StationStudio
         public static float GateRoom(StationSpec s, int side, float street)
         {
             Layout plan = s.Plan; Layout.Platform p = side > 0 ? plan.Platforms[plan.Platforms.Length - 1] : plan.Platforms[0];
-            bool house = ModernStation.HouseOn(s, side); return MathF.Abs(side > 0 ? p.X1 : p.X0) + ModernStation.GateFoot(s, street, house) + 2.4f - plan.SquareX0 - (house ? ModernStation.OutOf(s) : 0f);
+            if (ModernStation.IsTurned(s, side)) return FullDepth; bool house = ModernStation.HouseOn(s, side); return MathF.Abs(side > 0 ? p.X1 : p.X0) + ModernStation.GateFoot(s, street, house) + 2.4f - plan.SquareX0 - (house ? ModernStation.OutOf(s) : 0f);
         }
     }
 }

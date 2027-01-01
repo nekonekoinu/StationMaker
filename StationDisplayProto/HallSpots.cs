@@ -19,7 +19,7 @@ namespace StationDisplayProto
     /// </summary>
     public partial class StationToolSystem
     {
-        private enum Spot { Fine, End, Stairs, Bend, Low, High, Uneven, Gap, Between, Near, Steps, Deep, Falls, Broken, /* for two tracks that cross: */ Unknown, Over, Far, Taken, Apart, Roof, Clash }
+        private enum Spot { Fine, End, Stairs, Bend, Low, High, Uneven, Gap, Between, Near, Steps, Deep, Falls, Broken, /* for two tracks that cross: */ Unknown, Over, Short, Far, Taken, Apart, Roof, Clash, /* a grand hall has its back at the platform, elsewhere */ Rear }
 
         private const float SpotStep = 2f;
         private static readonly Color s_Free = new Color(1f, 1f, 1f, .75f), s_NotFree = new Color(1f, .15f, .1f, .9f), s_NoHall = new Color(1f, .15f, .1f, .55f);
@@ -95,11 +95,12 @@ namespace StationDisplayProto
         /// <summary>Metres from the hall to the nearer end of the station.</summary>
         private float LeastSide(List<V3> points, Layout plan, bool elevated) => elevated
             ? Viaduct.End(m_Site.Extra) + 3f
-            : ModernStation.LeastSide(new StationShape(Settings.LookMark, points, 1, true, floor: m_Dug ? m_DugFloor : StationSpec.UsualFloor, plan: plan, extra: m_Site.Extra).Spec);
+            : ModernStation.LeastSide(new StationShape(Settings.LookMark, points, 1, true, floor: m_Dug ? m_DugFloor : StationSpec.UsualFloor, plan: plan, extra: OverExtra, dress: DressOver(plan)).Spec);
 
         /// <summary>Looks at every place along the station, but not at buildings and streets: those are looked at with the hall there. "line" is counted from halfway.</summary>
         private void FindSpots(Alignment line, Layout plan, List<V3> points)
         {
+            using var took_ = Timing.Of("spots");
             var now = (m_Start.Edge, m_Start.T, m_End.Edge, m_End.T, (Settings.Stamp * 4 + m_Entry) * 3 + m_AimNow.Sign);
             if (!m_Fixed || line.Length < TrackRules.MinLength) { m_Spots = Array.Empty<Spot>(); return; }
             if (m_Spots.Length > 0 && now.Equals(m_SpotsFor) && UnityEngine.Time.frameCount - m_SpotsAt < 300) return;
@@ -128,7 +129,7 @@ namespace StationDisplayProto
         }
 
         /// <summary>The layout seen from a hall under the tracks there; null when it does not fit.</summary>
-        private Layout UnderTracks(Layout plan, float at) => at == 0f ? plan : plan.Moved(at, m_Site.Extra, true, Settings.Inside && m_Role == Role.None);
+        private Layout UnderTracks(Layout plan, float at) => at == 0f ? plan : plan.Moved(at, m_Site.Extra, true, StairsIn && m_Role == Role.None);
 
         private Spot Look(ref TerrainHeightData heights, Alignment line, Layout plan, bool elevated, float least, float z)
         {
@@ -144,11 +145,11 @@ namespace StationDisplayProto
                 if (above > Viaduct.Most) return Spot.High;
                 if (top - bottom > UnevenHall) return Spot.Uneven;
                 // stairs outside the building go on along the track, some two metres for every metre up
-                if (z != 0f && !Settings.Inside && m_Role != Role.Upper && side < least + 2f * above + 4f) return Spot.Stairs;
+                if (z != 0f && !StairsIn && m_Role != Role.Upper && side < least + 2f * above + 4f) return Spot.Stairs;
             }
             else if (m_Dug && LookDugAt(ref heights, line, plan, z) is Spot deep && deep != Spot.Fine) return deep;
             if (z == 0f || plan.Spread == null) return Spot.Fine;
-            Layout there = elevated ? UnderTracks(plan, z) : plan.Moved(z, m_Site.Extra);
+            Layout there = elevated ? UnderTracks(plan, z) : plan.Moved(z, OverExtra);
             return there == null || elevated && Narrow(there, out _) ? Spot.Gap : Spot.Fine;
         }
 
@@ -167,10 +168,12 @@ namespace StationDisplayProto
                 Spot.Unknown => ("置けるかどうかを調べています", En("checking whether it can be placed here")),
                 Spot.Over => ("下の線路の真上か、近すぎます", En("directly over the lower tracks or too close to them")),
                 Spot.Far => ("線路がクロスする所から遠すぎます", En("too far from where the tracks cross")),
+                Spot.Short => ("この大きさの駅舎を置くには、ホームの端に近すぎます", En("too close to the end of the platforms for a hall of this size")),
                 Spot.Taken => ("道路・線路・建物か、ほかの駅があります", En("a road, a track, a building or another station is in the way")),
                 Spot.Apart => ("ここからは、下のホームと階段や通路でつなげません", En("the lower platforms cannot be reached from here by stairs or walkways")),
                 Spot.Roof => ("上の線路が、下の駅の屋根に近すぎます", En("the upper track is too close to the roof of the station below")),
                 Spot.Clash => ("下の駅とぶつかります", En("it would run into the lower station")),
+                Spot.Rear => ("横向きにした「壮大」の駅舎は、裏側が下のホームにぴったり付く場所にだけ建てられます", En("a \"Grand\" hall turned sideways can only be built where its back wall fits against the lower platform")),
                 Spot.Near => ("ほかの駅舎に近すぎます", En("too close to another hall")),
                 Spot.Gap => ("線路の間隔が、狭すぎるか広すぎるか、急に変わっています", En("the tracks are too close together or too far apart, or the track spacing changes too suddenly")),
                 _ => ("MOD の内部エラーで、駅の形を計算できませんでした", En("the station layout could not be calculated because of an internal error in the mod")),
@@ -184,7 +187,7 @@ namespace StationDisplayProto
         }
 
         /// <summary>White along the track where the hall can stand, red where it cannot.</summary>
-        private void DrawSpots(OverlayRenderSystem.Buffer buffer)
+        private void DrawSpots(Paint buffer)
         {
             Spot[] spots = FirstSet ? m_MoreSpots : m_Spots;
             if (m_Shape == null || spots.Length == 0 || OnlyDoors) return;       // there the lines across say it
@@ -200,7 +203,7 @@ namespace StationDisplayProto
         }
 
         /// <summary>The outline of a hall where there cannot be one.</summary>
-        private void DrawNoHall(OverlayRenderSystem.Buffer buffer, float along)
+        private void DrawNoHall(Paint buffer, float along)
         {
             Alignment line = m_Shape.Bent;
             float end = m_Site.Floor != null ? Viaduct.End(m_Site.Extra) : m_Shape.Spec.HallEnd, z = line.Mid + along;

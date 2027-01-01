@@ -100,29 +100,7 @@ static class Materials
         void Plain(Mat k, int hex, float r, float metal = 0) => m[(int)k] = new Material { Base = L(hex), Rough = r, Metal = metal };
         void Baked(Mat k, float su, float sv, int w, int h, Tex.Fn f) => m[(int)k] = new Material { T = Tex.Bake(su, sv, w, h, f) };
 
-        Baked(Mat.Concrete, 4, 4, 1024, 1024, (u, v) =>
-        {
-            float n = Noise.Fbm(u, v, 4, 4), f = Noise.Fbm(u, v, 64, 64, 3, 9), st = Noise.Fbm(u, v, 24, 2, 4, 5), pore = Noise.S(.16f, .05f, Noise.Cell(u, v, 90, 3).d1) * (Noise.R((int)(u * 90), (int)(v * 90), 8) > .8f ? 1 : 0);
-            return (C(0xA9A8A2) * (1 + .10f * n + .06f * f + .09f * st - .35f * pore), .86f + .08f * n, 0, .0006f * f - .003f * pore);
-        });
-        Baked(Mat.Coping, 2, 2, 1024, 1024, (u, v) =>
-        {
-            float j = MathF.Min(Fr(v), 1 - Fr(v)) * 2, n = Noise.Fbm(u, v, 5, 5), f = Noise.Fbm(u, v, 160, 160, 2, 3), g = Noise.S(.004f, .008f, j);
-            float rib = MathF.Abs(Fr(v * 50) - .5f) < .2f && Fr(u) > .05f && Fr(u) < .16f ? 1 : 0;
-            return (Vector3.Lerp(C(0x55534F), C(0xBDBBB4) * (1 + .09f * n + .05f * f), g), .84f, 0, .004f * g + .0004f * f + .0015f * rib);
-        });
-        Baked(Mat.Paver, 2.4f, 2.4f, 1024, 1024, (u, v) =>
-        {
-            float j = Joint(u, v, 8, 8, 2.4f, 2.4f), g = Noise.S(.0015f, .004f, j); int a = (int)(u * 8), b = (int)(v * 8); float id = Noise.R(a, b, 2), n = Noise.Fbm(u, v, 3, 3, 5, 4), f = Noise.Fbm(u, v, 200, 200, 2, 1);
-            var c = C(0xA6A39C) * (.93f + .13f * id + .08f * n + .07f * f); return (Vector3.Lerp(C(0x6A6760), c, g), .72f + .1f * n, 0, .0015f * g + .0002f * f);
-        });
-        Baked(Mat.Tactile, 1.2f, 1.2f, 1024, 1024, (u, v) =>
-        {
-            float j = Joint(u, v, 3, 4, 1.2f, 1.2f), g = Noise.S(.001f, .003f, j); float cu = Fr(u * 3) * .4f, cv = Fr(v * 4) * .3f; // 0.3 m of studs, then the inner line
-            float hgt = 0; if (cu < .30f) { float du = Fr(cu / .06f) - .5f, dv = Fr(cv / .06f) - .5f, r = MathF.Sqrt(du * du + dv * dv) * .06f; hgt = Noise.S(.0135f, .0085f, r); }
-            else hgt = Noise.S(.016f, .010f, MathF.Abs(cu - .35f)) * Noise.S(.0f, .008f, MathF.Min(cv, .3f - cv));
-            float n = Noise.Fbm(u, v, 4, 4, 5, 6); return (Vector3.Lerp(C(0x7A6420), C(0xE3B21C) * (1 + .12f * n + .05f * hgt), g), .62f, 0, .005f * hgt + .001f * g);
-        });
+        m[(int)Mat.Concrete] = new Material { T = WearArt.Concrete(WearArt.Modern) }; m[(int)Mat.Coping] = new Material { T = WearArt.Coping(WearArt.Modern) }; m[(int)Mat.Paver] = new Material { T = WearArt.Paver(WearArt.Modern) }; m[(int)Mat.Tactile] = new Material { T = WearArt.Tactile(WearArt.Modern) };
         Baked(Mat.Wood, 1.2f, 4.8f, 1024, 2048, (u, v) =>
         {
             int k = (int)(u * 12); float x = Fr(u * 12), off = Noise.R(k, 7), end = Fr(v * 2 + off), id = Noise.R(k, (int)MathF.Floor(v * 2 + off) % 2, 3);
@@ -130,20 +108,7 @@ static class Materials
             float grain = Noise.Fbm(Fr(u + id), v, 96, 5, 4, k), ring = MathF.Sin(40 * (x + .25f * Noise.G(u, v, 12, 6, k + 50))) * .5f;
             var c = Vector3.Lerp(C(0xB98C58), C(0xDDB985), id) * (1 + .22f * grain + .05f * ring); return (Vector3.Lerp(C(0x4A3420), c, gap), .52f + .1f * grain, 0, .009f * gap + .0004f * grain);
         });
-        Baked(Mat.RoofMetal, 1.8f, 3.6f, 1024, 512, (u, v) =>
-        {
-            float x = Fr(u * 4), s = MathF.Min(x, 1 - x) * .45f, seam = Noise.S(.016f, .008f, s), n = Noise.Fbm(u, v, 3, 4, 5, 2), d = Noise.Fbm(u, v, 20, 3, 3, 8);
-            return (C(0x5E676D) * (1 + .07f * n + .06f * d + .12f * seam), .38f + .08f * n, .55f, .025f * seam);
-        });
-        // the same sheets in dark steel: every strip a little different, ends of sheets, streaks the rain has left, not quite flat between the seams
-        Baked(Mat.RoofDark, 1.8f, 3.6f, 1024, 512, (u, v) =>
-        {
-            int k = (int)(u * 4) % 4; float x = Fr(u * 4), s = MathF.Min(x, 1 - x) * .45f, seam = Noise.S(.024f, .014f, s), foot = Noise.S(.060f, .024f, s) * (1 - seam);
-            float at = Fr(v + Noise.R(k, 3, 31)), lap = MathF.Min(at, 1 - at) * 3.6f, end = Noise.S(.014f, .006f, lap) * (1 - seam), id = Noise.R(k, 5, 17) - .5f;
-            float n = Noise.Fbm(u, v, 3, 5, 5, 2), rain = Noise.Fbm(u, v, 14, 2, 2, 21), dust = Noise.Fbm(u, v, 60, 90, 3, 33);
-            return (C(0x41474D) * (1 + .10f * id + .10f * n + .07f * rain + .05f * dust + .75f * seam - .42f * foot - .40f * end), .48f + .12f * n + .08f * rain + .05f * id - .06f * seam, .5f, .025f * seam - .003f * end + .0035f * n);
-        });
-        Baked(Mat.StairTread, 1.2f, 1.2f, 512, 512, (u, v) => { float n = Noise.Fbm(u, v, 6, 6), f = Noise.Cell(u, v, 60, 2).id; return (C(0x8E8C88) * (.94f + .1f * n + .12f * f), .7f, 0, .0002f * f); });
+        m[(int)Mat.RoofMetal] = new Material { T = WearArt.RoofMetal(WearArt.Modern) }; m[(int)Mat.RoofDark] = new Material { T = WearArt.RoofDark(WearArt.Modern) }; m[(int)Mat.StairTread] = new Material { T = WearArt.Tread(WearArt.Modern) };
         Baked(Mat.FloorTile, 2.4f, 2.4f, 1024, 1024, (u, v) =>
         {
             float g = Noise.S(.0008f, .002f, Joint(u, v, 4, 4, 2.4f, 2.4f)); float id = Noise.R((int)(u * 4), (int)(v * 4), 5), sp = Noise.Cell(u, v, 220, 4).id;
@@ -163,7 +128,7 @@ static class Materials
         });
         Baked(Mat.Panel, 2, 2, 256, 256, (u, v) => { float n = Noise.Fbm(u, v, 4, 4, 5, 2); return (C(0xD9D8D3) * (1 + .03f * n), .45f + .05f * n, 0, 0); });
 
-        Plain(Mat.WhiteLine, 0xE8E7E0, .6f); Plain(Mat.SteelWhite, 0xE4E5E2, .32f); Plain(Mat.SteelDark, 0x33373C, .38f); Plain(Mat.Alu, 0xC4C7C9, .34f, .85f);
+        Plain(Mat.WhiteLine, 0xD9D6CA, .6f); Plain(Mat.SteelWhite, 0xDADAD4, .35f); Plain(Mat.SteelDark, 0x33373C, .38f); Plain(Mat.Alu, 0xC4C7C9, .34f, .85f);
         m[(int)Mat.Glass] = new Material { Glass = true, Tint = .955f }; m[(int)Mat.GlassFrit] = new Material { Base = L(0xE9EDEC), Rough = .5f, Thin = true };
         Plain(Mat.NosingDark, 0x2B2C2E, .8f); Plain(Mat.SeatShell, 0x1F5F78, .38f); Plain(Mat.Rubber, 0x222222, .8f); Plain(Mat.Stainless, 0xC9CBCC, .24f, 1);
         Plain(Mat.Sleeper, 0x9C988F, .88f); Plain(Mat.Rail, 0x8A8079, .30f, .9f);

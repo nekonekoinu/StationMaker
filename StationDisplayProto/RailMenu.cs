@@ -243,7 +243,7 @@ namespace StationDisplayProto
             var bridges = new List<Item>();
             using NativeArray<Entity> all = m_TrackPrefabs.ToEntityArray(Allocator.Temp);
             foreach (Entity e in all)
-                if ((Entities.GetComponentData<TrackData>(e).m_TrackType & (Metro ? TrackTypes.Subway : TrackTypes.Train)) != 0 && Describe(e) is Item t && t.Group != -1) (IsBridge(e) ? bridges : r).Add(t);
+                if ((Rail.MadeAs(Entities, e) & (Metro ? TrackTypes.Subway : TrackTypes.Train)) != 0 && Describe(e) is Item t && t.Group != -1) (IsBridge(e) ? bridges : r).Add(t);
             Sort(r);
             if (!m_Told)
             {
@@ -353,6 +353,9 @@ namespace StationDisplayProto
         public int WaysOff { get; private set; }
 
         private bool Laying => Open && Page == Tracks && m_Tools.activeTool == m_Net && m_Net.prefab != null;
+
+        /// <summary>What is drawn now is to stay at one height; see LevelSystem.</summary>
+        public bool KeepsLevel => Settings.Level && Laying && IsTrainTrack(m_Net.prefab) && m_Net.mode != NetToolSystem.Mode.Replace && m_Net.mode != NetToolSystem.Mode.Point;
 
         /// <summary>The distance between the facing rails' middles of two tracks laid without any space between them.</summary>
         private float Least()

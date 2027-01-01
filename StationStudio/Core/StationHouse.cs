@@ -127,7 +127,7 @@ namespace StationStudio
         {
             float x1 = w + 1.15f, y0 = h + WingUnder, y1 = h + WingTop, p = outer < 0 ? za - 0.55f : za, q = outer > 0 ? zb + 0.55f : zb;
             b.Quad(P(a, y0, p), P(x1, y0, p), P(x1, y0, q), P(a, y0, q), -Vector3.UnitY, Mat.Wood); b.SwapUV = true; b.Quad(P(a, y1 - 0.08f, p), P(x1, y1 - 0.08f, p), P(x1, y1 - 0.08f, q), P(a, y1 - 0.08f, q), Vector3.UnitY, Mat.RoofMetal); b.SwapUV = false;
-            float e = outer < 0 ? p : q; b.Box(x1 - 0.02f, x1 + 0.06f, y0 - 0.03f, y1, p, q, Mat.SteelDark, 0.012f); b.Box(a - 0.04f, a + 0.04f, y0, y1, p, q, Mat.SteelDark); b.Box(a - 0.04f, x1 + 0.06f, y0 - 0.03f, y1, e, e + outer * 0.07f, Mat.SteelDark, 0.012f);
+            float e = outer < 0 ? p : q; b.Box(x1 - 0.02f, x1 + 0.06f, y0 - 0.03f, y1, p, q, Mat.SteelDark, 0.012f); b.Box(a - 0.04f, a + 0.04f, y0 - 0.004f, y1, p, q, Mat.SteelDark); b.Box(a - 0.04f, x1 + 0.06f, y0 - 0.03f, y1, e, e + outer * 0.07f, Mat.SteelDark, 0.012f);
             b.Quad(P(x1 + 0.066f, y0 + 0.05f, p + 0.1f), P(x1 + 0.066f, y0 + 0.05f, q - 0.1f), P(x1 + 0.066f, y0 + 0.09f, q - 0.1f), P(x1 + 0.066f, y0 + 0.09f, p + 0.1f), Vector3.UnitX, Mat.SteelWhite);
             Light(b, w + 0.55f, y0, p + 0.5f, q - 0.5f, Mat.LedWarm); b.LampRow(P(w + 0.55f, y0 - 0.12f, p + 0.8f), P(w + 0.55f, y0 - 0.12f, q - 0.8f), 3f, 0.6f);
         }
@@ -161,7 +161,7 @@ namespace StationStudio
             Boarded(b, true, z0, back - 0.07f, w + 0.07f, f - 0.02f, top, -1);
             Windowed(b, true, z1, a + 0.1f, w - 0.1f, f, top, 1, 0.0f, w - 2.4f, w - 1.2f);
             if (b.Lod == 2) return;
-            b.Box(back, w, f, top, z0, z0 + 0.03f, Mat.Panel);      // the wall of boards from inside
+            b.Box(back, w, f, top - 0.004f, z0 + 0.004f, z0 + 0.03f, Mat.Panel);      // the wall of boards from inside
             float y = h + WingUnder; foreach (float x in new[] { o + 2.3f, o + 4.4f }) Light(b, x, y, z0 + 0.5f, z1 - 0.5f, Mat.LedWarm); b.Lamp(P(o + 3.3f, y - 0.2f, (z0 + z1) / 2f), 1.1f, true);
             if (b.Lod > 0) return;
             // seats in two rows back to back, a bench at the window, a machine and pictures on the wall, a plant

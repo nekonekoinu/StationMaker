@@ -31,7 +31,7 @@ namespace StationStudio
         static void CrossWay(MeshBuilder b, StationSpec s)
         {
             Cross.Way w = s.Cross?.Door; if (w == null) return; b.X = Matrix4x4.Identity; b.Level = true; int e = w.End; float f = w.Floor, x0 = MathF.Min(w.In, w.Out), x1 = MathF.Max(w.In, w.Out), a = w.Hall; const float drop = 1.5f;
-            float End(float x) => w.ZIn + (w.ZOut - w.ZIn) * (x - w.In) / (w.Out - w.In); float y = w.Ceiling, wall = f + 0.02f;
+            float End(float x) => w.ZIn + (w.ZOut - w.ZIn) * (x - w.In) / (w.Out - w.In); float y = w.Ceiling, wall = f + 0.02f; bool inside = s.Cross.Around?.Joined == true;      // then the building has walls and a roof, see WrapHall
             void Floor(float p, float q, float top)      // from p to q along the track; q not a number: to the edge of the platform
             {
                 float q0 = float.IsNaN(q) ? End(x0) : q, q1 = float.IsNaN(q) ? End(x1) : q; b.UVOrigin = Q(x0, a); b.Quad(P(x0, top, p), P(x1, top, p), P(x1, top, q1), P(x0, top, q0), Vector3.UnitY, Mat.FloorTile); b.UVOrigin = Vector2.Zero;
@@ -51,7 +51,7 @@ namespace StationStudio
                 foreach (float x in new[] { x0 + 0.14f, x1 - 0.14f }) foreach (float h in new[] { 0.65f, 0.85f }) b.Tube(new[] { P(x, wall + h, w.Foot - e * 0.3f), P(x, wall + h, w.Foot), P(x, w.High + h, w.Head), P(x, w.High + h, w.Head + e * 0.3f) }, 0.019f, Mat.Stainless, 8);
             }
             // walls: glass between posts, on a low base that follows the steps
-            foreach (int g in new[] { -1, 1 })
+            if (!inside) foreach (int g in new[] { -1, 1 })
             {
                 float x = g < 0 ? x0 : x1, to = End(x), len = MathF.Abs(to - a); int n = Math.Max(1, (int)MathF.Round(len / 1.6f)); float d = (to - a) / n; float Base(float z) => MathF.Max(wall, w.High) > wall + 0.03f && e * (z - w.Foot) > -0.01f ? w.High : wall;
                 for (int i = 0; i <= n; i++) b.Beam(P(x, wall - 0.05f, a + i * d), P(x, y, a + i * d), i == 0 || i == n ? 0.14f : 0.06f, 0.12f, Mat.SteelWhite, up: Vector3.UnitX, chamfer: 0.006f);
@@ -63,6 +63,7 @@ namespace StationStudio
                 b.Box(x - 0.07f, x + 0.07f, y - 0.14f, y + 0.02f, MathF.Min(a, to), MathF.Max(a, to), Mat.SteelWhite, 0.01f);
             }
             // ceiling and roof
+            if (!inside) {
             const float o = 0.35f, thick = 0.22f; float r0 = x0 - o, r1 = x1 + o, e0 = End(r0), e1 = End(r1), s0 = a + e * 0.55f;
             b.UVOrigin = Q(r0, a); b.Quad(P(r0, y, a), P(r1, y, a), P(r1, y, e1), P(r0, y, e0), -Vector3.UnitY, Mat.Wood); b.SwapUV = true; b.Quad(P(r0, y + thick, s0), P(r1, y + thick, s0), P(r1, y + thick, e1), P(r0, y + thick, e0), Vector3.UnitY, Mat.RoofMetal); b.SwapUV = false; b.UVOrigin = Vector2.Zero;
             b.Quad(P(r0, y - 0.02f, a), P(r0, y - 0.02f, e0), P(r0, y + thick + 0.02f, e0), P(r0, y + thick + 0.02f, a), -Vector3.UnitX, Mat.SteelWhite); b.Quad(P(r1, y - 0.02f, a), P(r1, y - 0.02f, e1), P(r1, y + thick + 0.02f, e1), P(r1, y + thick + 0.02f, a), Vector3.UnitX, Mat.SteelWhite);
@@ -71,13 +72,15 @@ namespace StationStudio
             {
                 float x = x0 + (i + 0.5f) * (x1 - x0) / rows, to = End(x) - e * 0.4f, from = a + e * 0.4f; if (e * (to - from) < 0.5f) continue; b.Quad(P(x - 0.05f, y - 0.012f, from), P(x + 0.05f, y - 0.012f, from), P(x + 0.05f, y - 0.012f, to), P(x - 0.05f, y - 0.012f, to), -Vector3.UnitY, Mat.LedWarm); b.LampRow(P(x, y - 0.25f, from + e * 0.6f), P(x, y - 0.25f, to), 5f, 0.9f);
             }
+            }
             // the tracks above rest on columns of the station's own here, as in the hall
-            for (float z = 3.8f; z < e * (w.ZX - a) - 1.5f; z += 7.3f) foreach (float t in s.Plan.Tracks)
+            bool stone = HasMasonry(s) && s.Cross.Middle == null;      // there the masonry carries them, arches and all
+            for (float z = 3.8f; !stone && z < e * (w.ZX - a) - 1.5f; z += 7.3f) foreach (float t in s.Plan.Tracks)
             {
                 float at = a + e * z, deck = Viaduct.DeckUnder + s.Line.Rise(at) + 0.05f; if (t > x0 - 0.35f && t < x1 + 0.35f) continue; if (e * (w.ZIn + (t - w.In) * (w.ZOut - w.ZIn) / (w.Out - w.In) - at) < 0.8f) continue; /* that would be on the platform */ b.Cylinder(P(t, f - 1.2f, at), P(t, s.Cross.Middle != null ? s.Cross.Middle.Level - Cross.Girder + 0.05f : deck, at), 0.27f, Mat.Concrete, 0.27f, 24); b.Cylinder(P(t, f - 0.4f, at), P(t, f + 0.28f, at), 0.34f, Mat.SteelDark, 0.34f, 24);
             }
             // the numbers of the near platform's tracks over the way to it
-            Layout under = s.Cross.Lower.Plan; Layout.Platform o1 = under.Platforms[w.Platform]; if (y - wall > 2.9f && e * (w.Foot - a) > 1.2f) { int one = under.Number(o1); TrackSign(b, P(w.X + w.Side * 0.6f, wall + 2.5f, a + e * 0.7f), 2.0f, one, 0, y - wall - 2.75f, e < 0 ? WayAhead : WayAheadBack); }
+            Layout under = s.Cross.Lower.Plan; Layout.Platform o1 = under.Platforms[w.Platform]; if (y - wall > 2.9f && e * (w.Foot - a) > 1.2f) { int one = under.Number(o1); TrackSign(b, P(w.X + w.Side * 0.6f, wall + 2.5f, a + e * (inside ? 0.3f : 0.7f)), 2.0f, one, 0, y - wall - 2.75f, e < 0 ? WayAhead : WayAheadBack); }
             b.Level = false;
         }
 
@@ -91,6 +94,12 @@ namespace StationStudio
 
         internal static List<(float A, float C)> StairsCover(StationSpec s, int platform, bool wires)
         {
+            if (s.Under.Around is Cross.Cover all)
+            {
+                // where the building ends at the edge of the viaduct a stair may begin farther under it
+                Layout.Platform on = s.Plan.Platforms[platform]; float a0 = MathF.Min(all.Wall(-1, on.X0), all.Wall(-1, on.X1)), a1 = MathF.Max(all.Wall(1, on.X0), all.Wall(1, on.X1)); foreach (Cross.Stair t in s.Under.Stairs) if (t.Platform == platform) { a0 = MathF.Min(a0, MathF.Min(t.Z(-1f), t.Z(t.Length + 1.5f))); a1 = MathF.Max(a1, MathF.Max(t.Z(-1f), t.Z(t.Length + 1.5f))); }
+                return new List<(float, float)> { (a0, a1) };
+            }
             if (s.Under.Middle != null)
             {
                 // from the building to the feet of the stairs on both sides
@@ -103,7 +112,7 @@ namespace StationStudio
         /// <summary>As Covered, for the canopies themselves: where the edge of the building runs askew over the platform they go on below it until all of the platform is under the building.</summary>
         static List<(float A, float C)> Roofless(StationSpec s, int platform)
         {
-            if (s.Under.Middle == null) return Covered(s, platform, false); Layout.Platform o = s.Plan.Platforms[platform]; var (a0, c0) = s.Under.Roofed(o.X0); var (a1, c1) = s.Under.Roofed(o.X1); float from = MathF.Max(a0, a1) + 0.5f, to = MathF.Min(c0, c1) - 0.5f; if (from >= to) { from = float.MaxValue; to = float.MinValue; }
+            if (s.Under.Middle == null || s.Under.Around != null) return Covered(s, platform, false); Layout.Platform o = s.Plan.Platforms[platform]; var (a0, c0) = s.Under.Roofed(o.X0); var (a1, c1) = s.Under.Roofed(o.X1); float from = MathF.Max(a0, a1) + 0.5f, to = MathF.Min(c0, c1) - 0.5f; if (from >= to) { from = float.MaxValue; to = float.MinValue; }
             foreach (Cross.Stair t in s.Under.Stairs) if (t.Platform == platform) foreach (float at in new[] { -1f, t.Length + 1.5f }) { from = MathF.Min(from, t.Z(at)); to = MathF.Max(to, t.Z(at)); }
             var r = new List<(float, float)>(); if (from < to) r.Add((from, to)); foreach (Cross.Span q in s.Under.Kept.Bridges) r.Add(BridgeStrip(s, q)); return r;
         }
@@ -123,7 +132,7 @@ namespace StationStudio
                 void Roof(float from, float to, float[] on)
                 {
                     if (p.Island) { IslandRoofs(b, s, p, from, to, on); foreach (var r in Roofs(s, p, from, to, on)) roofs.Add((p.X0, r.Z0, r.Z1)); }
-                    else foreach (Face f in Faces(s)) if (f.Of.X0 == p.X0) { b.X = f.X; CanopyRun(b, s, from, to, on, 0f, open); }
+                    else foreach (Face f in Faces(s)) if (f.Of.X0 == p.X0) { b.X = f.X; CanopyRun(b, s, from, to, on, 0f, open); RearEaves(b, s, p, from, to); }
                 }
                 foreach (var (a, c) in Cross.Without(z0, z1, off))
                 {
@@ -141,7 +150,7 @@ namespace StationStudio
                 }
                 foreach (Cross.Stair t in s.Under.Stairs)
                 {
-                    if (t.Platform != k) continue; float a = t.Z(s.Under.Middle != null ? -0.9f : t.Lower(4.15f) - 0.7f), c = t.Z(t.Length + 1.5f), low = MathF.Max(z0, MathF.Min(a, c)), high = MathF.Min(z1, MathF.Max(a, c)); if (high - low < 2f) continue;
+                    if (t.Platform != k || s.Under.Around != null) continue; float a = t.Z(s.Under.Middle != null ? -0.9f : t.Lower(4.15f) - 0.7f), c = t.Z(t.Length + 1.5f), low = MathF.Max(z0, MathF.Min(a, c)), high = MathF.Min(z1, MathF.Max(a, c)); if (high - low < 2f) continue;
                     foreach (Face f in Faces(s)) if (f.Of.X0 == p.X0) { b.X = f.X; SlimRun(b, s, p.Island ? s.Edge + f.Half - StairHalf : s.Outer - 0.40f - 2.7f, low, high); }
                 }
             }
@@ -155,16 +164,16 @@ namespace StationStudio
         {
             if (s.Under == null) return true; int k = Array.IndexOf(s.Plan.Platforms, p); foreach (var (u, v) in Covered(s, k, false)) if (a < v + 0.6f && c > u - 0.6f) return false;
             foreach (Cross.Stair t in s.Under.Stairs) if (t.Platform == k) foreach (float at in Posts(t, s)) if (a < t.Z(at) + 0.5f && c > t.Z(at) - 0.5f) return false;
-            foreach (var (u, v) in UnderOpenings(s, p, 0.6f, 0f)) if (a < v && c > u && !p.Island && s.Under.Kept.Gates.Exists(e => e.Z > u && e.Z < v)) return false;
-            Cross.Way w = s.Under.Door; return w == null || w.Platform != k || c < w.Gap0 - 0.6f || a > w.Gap1 + 0.6f;
+            foreach (var (u, v) in UnderOpenings(s, p, 0.6f, 0f)) if (a < v && c > u && !p.Island && s.Under.Kept.Gates.Exists(e => e.Z > u && e.Z < v && (s.Under.AtBack == null || e.Side > 0 == p.Left >= 0))) return false; if (s.Under.AtBack is Cross.Rear r && r.Platform == k && r.Before(a, c, 0.2f)) return false;
+            if (s.Under.Down is Well down && a < down.Mouth.B + 0.6f && c > down.Mouth.A - 0.6f) return false; Cross.Way w = s.Under.Door; return w == null || w.Platform != k || c < w.Gap0 - 0.6f || a > w.Gap1 + 0.6f;
         }
 
         // ---------------------------------------------------------------- the stairs between them
 
         /// <summary>Where pairs of columns stand under a stair, from its top: at landings, not too far apart, and only where one walks under it anyway.</summary>
-        static List<float> Posts(Cross.Stair s, StationSpec low)
+        internal static List<float> Posts(Cross.Stair s, StationSpec low)
         {
-            if (low.Under.Middle != null) return new List<float>();        // the building carries it
+            if (low.Under?.Middle != null) return new List<float>();        // the building carries it
             var r = new List<float> { 0.35f }; float end = s.Lower(2.6f); var on = new List<float>(); for (int i = 1; i + 1 < s.Line.Count; i += 2) on.Add((s.Line[i].X + s.Line[i + 1].X) / 2f);
             foreach (float t in on) if (t < end - 0.3f) { while (t - r[r.Count - 1] > 11f) r.Add(r[r.Count - 1] + (t - r[r.Count - 1]) / 2f); r.Add(t); } return r;
         }
@@ -209,6 +218,7 @@ namespace StationStudio
                 }
             }
             foreach (float hx in new[] { x0 + 0.20f, x1 - 0.20f }) foreach (float hr in new[] { 0.65f, 0.85f }) if (moving.Side == 0 || moving.Side * (hx - cx) < 0f) { var path = new List<Vector3> { P(hx, t.High + hr, Z(-0.3f)) }; foreach (Vector2 q in t.Line) path.Add(P(hx, q.Y + hr + 0.04f, Z(q.X))); path.Add(P(hx, t.Low + hr, Z(len + 0.35f))); b.Tube(path, 0.019f, Mat.Stainless, 8); }
+            if (s.Under.Around != null) { OpenStair(b, s, t); b.Level = false; return; }
             // the box: everything runs in straight lines from the top to the foot
             float Sill(float at) => t.Chord(at) + t.Above + 0.95f; float Head(float at) => Sill(at) + 1.25f; float Eave(float at) => Head(at) + 0.28f; float Base(float at) => MathF.Max(t.Under(at), t.Low); const float rise = 0.62f, over = 0.32f;
             var cuts = new List<float>(); int parts = Math.Max(2, (int)MathF.Round(len / 2.2f)); for (int i = 0; i <= parts; i++) cuts.Add(len * i / parts); float ground = t.Lower(0f); if (ground < len - 0.1f) cuts.Add(ground); cuts.Sort(); const float w = 0.06f;
@@ -278,7 +288,7 @@ namespace StationStudio
         /// <summary>The platforms under a station on other tracks: stops and places to wait, without the feet of the stairs. The ways are made by the upper one.</summary>
         void Under(StationSpec s)
         {
-            if (s.Under.Kept.Gates.Count > 0) UnderEntries(s); if (s.Bridge != 0f) { OverBridge(s); return; }       // then there are no stairs from above
+            if (s.Under.Kept.Gates.Count > 0 || s.Under.Kept.Far != null) UnderEntries(s); EndWays(s); if (s.Bridge != 0f) { OverBridge(s); return; }       // then there are no stairs from above
             Layout plan = s.Plan; float y = s.PlatformTop;
             for (int i = plan.Platforms.Length - 1; i >= 0; i--)
             {
@@ -286,7 +296,7 @@ namespace StationStudio
                 if (s.StopZ != null && p.Right >= 0) Stop(s, p.Right, At(StopX(s, p.X1 - p.Stop, p.Right), y, s.StopZ.Value, 1)); if (s.StopZ != null && p.Left >= 0) Stop(s, p.Left, At(StopX(s, p.X0 + p.Stop, p.Left), y, s.StopZ.Value, -1));
                 var taken = new List<(float A, float C)>(); foreach (Cross.Stair t in s.Under.Stairs) if (t.Platform == i) { float a = t.Z(t.Lower(2.2f) - 0.2f), c = t.Z(t.Length + 0.3f); taken.Add((MathF.Min(a, c), MathF.Max(a, c))); }
                 foreach (Cross.Span o in s.Under.Kept.Bridges) { float a = o.Z - o.Down * (ModernStation.BridgeHalf + 0.2f), c = ModernStation.BridgeFoot(s, o) + o.Down * 0.25f; taken.Add((MathF.Min(a, c), MathF.Max(a, c))); }
-                taken.Sort((a, b) => b.A.CompareTo(a.A)); var area = new List<Vector3>(); void Along(float x, float a, float b) => Line(area, x, y, a, b); const float half = StairHalf + 0.2f, gap = 0.6f; float at = s.Wait1;
+                if (s.Under.Down is Well down) taken.Add((down.Mouth.A - 0.25f, down.Mouth.B + 0.25f)); taken.Sort((a, b) => b.A.CompareTo(a.A)); var area = new List<Vector3>(); void Along(float x, float a, float b) => Line(area, x, y, a, b); const float half = StairHalf + 0.2f, gap = 0.6f; float at = s.Wait1;
                 if (p.Island)
                 {
                     // round every stair, with a narrow gap from it to one edge: an area cannot have a hole
@@ -322,7 +332,7 @@ namespace StationStudio
                 for (int i = 1; i < s.Line.Count; i++) { to = Node(); Vector2 p = s.Line[i - 1], q = s.Line[i]; Straight(from, to, Below(x, p.Y, s.Z(p.X)), Below(x, q.Y, s.Z(q.X))); from = to; }
                 Straight(from, Node(), Below(x, s.Low, s.Z(s.Length)), Below(x, low.PlatformTop + under.Rise(s.Z(s.Length + 1.3f)), s.Z(s.Length + 1.3f)));
             }
-            Cross.Way w = c.Door; if (w == null) return; var aisle = _aisles[w.Side]; float floor = w.Floor; Vector3 On(float y, float z) => new Vector3(w.X, y - _line.Rise(z), z);
+            LobbyWays(shape); RearWays(shape); Cross.Way w = c.Door; if (w == null) return; var aisle = _aisles[w.Side]; float floor = w.Floor; Vector3 On(float y, float z) => new Vector3(w.X, y - _line.Rise(z), z);
             int at = w.End > 0 ? aisle.Gate : aisle.Row; float begin = w.End > 0 ? Well.GateZ : -Viaduct.RowZ; int hall = Node(), foot = Node(), top = Node(); Link(at, hall, On(floor, begin), On(floor, w.Hall)); int last = hall, parts = Parts(w.X, w.Hall, w.Foot);
             for (int i = 1; i <= parts; i++) { int to = i == parts ? foot : Node(); Link(last, to, On(floor, w.Hall + (w.Foot - w.Hall) * (i - 1) / parts), On(floor, w.Hall + (w.Foot - w.Hall) * i / parts)); last = to; }
             if (w.Steps > 0) { Link(foot, top, On(floor, w.Foot), On(w.High, w.Head)); last = top; } Link(last, Node(), On(w.High, w.Head), On(w.High, w.ZLast));

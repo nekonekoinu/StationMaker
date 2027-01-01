@@ -93,7 +93,7 @@ namespace StationDisplayProto
             Tell($"濃い赤の所（{place}）で、線路の並びを読み取れませんでした。線路のつなぎ目が、横や上下にずれていないか確かめてください", En($"The track layout could not be read in the dark red area ({place}). Check that the track nodes line up both horizontally and vertically"), TooltipColor.Error);
         }
 
-        private void DrawWorst(OverlayRenderSystem.Buffer buffer)
+        private void DrawWorst(Paint buffer)
         {
             if (m_WorstLine == null) return;
             foreach ((float from, float to) in m_Worst)
@@ -108,13 +108,13 @@ namespace StationDisplayProto
             }
         }
 
-        private void Stripe(OverlayRenderSystem.Buffer buffer, float x, float from, float to, float width)
+        private void Stripe(Paint buffer, float x, float from, float to, float width)
         {
             List<V3> p = StationShape.Beside(m_WorstLine, x, from, to);
             for (int i = 0; i < p.Count; i += 4) Line3(buffer, new Bezier4x3(F(p[i]), F(p[i + 1]), F(p[i + 2]), F(p[i + 3])), width);
         }
 
-        private void Line3(OverlayRenderSystem.Buffer buffer, Bezier4x3 c, float width)
+        private void Line3(Paint buffer, Bezier4x3 c, float width)
         {
             const float over = 1f;      // clear of the platforms, which are drawn half a metre up
             bool high = Raised || High(c.a) || High(c.d);

@@ -24,7 +24,7 @@ static class TrimArt
             {
                 Mat.TrimTile => (u, v) => Tile(u, v, false), Mat.TrimTileHead => (u, v) => Tile(u, v, true), Mat.TrimClay => (u, v) => Clay(u, v, false), Mat.TrimClayHead => (u, v) => Clay(u, v, true),
                 Mat.TrimStone => (u, v) => Stone(u, v, false), Mat.TrimStoneHead => (u, v) => Stone(u, v, true), Mat.TrimZinc => (u, v) => Zinc(u, v, false), Mat.TrimZincHead => (u, v) => Zinc(u, v, true),
-                Mat.FrameLight => (u, v) => Sheet(u, v, Hex(0xD9D9D5), 71), Mat.FrameDark => (u, v) => Sheet(u, v, Hex(0x3B4045), 83), Mat.Spandrel => Spandrel, _ => Soffit,
+                Mat.FrameLight => (u, v) => Sheet(u, v, Hex(0xD9D9D5), 71), Mat.FrameDark => (u, v) => Sheet(u, v, Hex(0x3B4045), 83), Mat.Spandrel => Spandrel, Mat.TrackWall => TrackWall, _ => Soffit,
             };
             int w = Trims.Wide, h = band.Count; var t = new Tex { W = w, H = h, SU = 1, SV = 1, Color = new Vector4[w * h], Nrm = new Vector4[w * h] }; var high = new float[w * h]; var lean = new Vector2[w * h]; float px = Trims.Long / w, py = band.High / h;
             // three by three samples: joints are thinner than a pixel
@@ -107,6 +107,15 @@ static class TrimArt
     {
         int i = (int)(u * 8) % 8; float x = Fr(u * 8), ex = Edge(x, 1.5f), ey = Edge(v, 1.2f), gap = S(.004f, .009f, MathF.Min(ex, ey)), id = R(i, 3, 131) - .5f, rain = MathF.Max(0f, Noise.Fbm(u, v * .3f, 200, 1, 4, 132));
         Vector3 c = Hex(0x3E4A50) * (1f + .16f * id + .30f * rain + .06f * Noise.Fbm(u, v, 30, 3, 3, 133)); return new Spot { Color = Vector3.Lerp(Hex(0x0C0D0E), c, gap), Rough = .10f + .14f * rain, Metal = .55f, Height = .003f * gap, Tilt = new Vector2((R(i, 4, 131) - .5f) * .022f + (x - .5f) * .012f, (R(i, 5, 131) - .5f) * .018f) * gap };
+    }
+
+    /// <summary>The wall of a platform beside the track: concrete, brown with the iron dust of wheels and brakes, most of all low down; from under the kerb the rain draws it in runs.</summary>
+    static Spot TrackWall(float u, float v)
+    {
+        float x = Fr(u * 6), joint = S(.004f, .010f, Edge(x, 2f)), cloud = Noise.Fbm(u, v, 26, 3, 5, 171), grain = Noise.Fbm(u, v, 500, 50, 2, 172), id = R((int)(u * 6) % 6, 1, 173) - .5f, fall = (1 - v) * 1.2f;
+        float reach = Math.Clamp(.34f + 1.3f * Noise.Fbm(u, .4f, 60, 1, 4, 174) + .6f * Noise.Fbm(u, .7f, 240, 1, 3, 175), .05f, 1.1f), run = S(reach, reach * .15f, fall) * Math.Clamp(.55f + 1.4f * Noise.Fbm(u, .2f, 130, 1, 3, 176), 0, 1), low = S(.95f, .15f, v);
+        Vector3 c = Hex(0xA19D94) * (1f + .08f * id + .10f * cloud + .06f * grain); c = Vector3.Lerp(c, Hex(0x6E5240), Math.Clamp(.20f + .34f * low + .22f * cloud, 0, .7f)); c = Vector3.Lerp(c, Hex(0x463A30), Math.Clamp(.46f * run + .16f * S(.10f, 0f, fall), 0, .7f));
+        return new Spot { Color = Vector3.Lerp(Hex(0x3A322A), c, joint), Rough = .88f, Height = .003f * joint + .0006f * grain };
     }
 
     /// <summary>Boards of 0.15 m along the band, the colour of oak, for undersides and the reveals of openings.</summary>

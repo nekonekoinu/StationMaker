@@ -26,6 +26,7 @@ namespace StationStudio
 
         static Cladding CladdingOf(StationSpec s)
         {
+            if (s.Dress?.Classic != null) return new Cladding { Wall = ClassicArt.Cream, Head = ClassicArt.Cream, Frame = Mat.FrameDark, Order = Order.Ledges };      // boards and iron, as its footbridge
             int seed = SeedOf(s), k = Shown < 0 ? seed % 4 : Shown % 4; Mat wall = (Mat)((int)Mat.TrimTile + 2 * k); bool dark = DarkSteel(s.Look);
             return new Cladding { Wall = wall, Head = wall + 1, Frame = dark ? Mat.FrameDark : Mat.FrameLight, Order = (Order)(Shown < 0 ? Dice(seed, 2, 5) % 3 : Shown / 4 % 3) };
         }
@@ -93,7 +94,7 @@ namespace StationStudio
                 // the end of the building: between its corners as beside them
                 Zone last = g > 0 ? zones[zones.Count - 1] : zones[0], next = zones.Count == 1 ? last : g > 0 ? zones[zones.Count - 2] : zones[1]; float line = g * half; var e = new Wall(b, true, line, g); float top = MathF.Max(upper(x0, line), upper(x1, line));
                 if (Shut(last, x1 - x0)) { EndWall(e, clad, low, ys, upper, line, x0, x1); continue; }
-                float p = x0 + Bookend, q = x1 - Bookend; e.Clad(clad.Wall, clad.Head, TowerOut, WallIn, low, top, x0 - corner, p); e.Clad(clad.Wall, clad.Head, TowerOut, WallIn, low, top, q, x1 + corner);
+                float p = x0 + Bookend, q = x1 - Bookend; const float face = TowerOut + 0.004f; /* as EndWall */ e.Clad(clad.Wall, clad.Head, face, WallIn, low, top, x0 - face, p); e.Clad(clad.Wall, clad.Head, face, WallIn, low, top, q, x1 + face);
                 if (next.Kind == Space.Void) { float deck = ys[ys.Length - 1]; Tall(e, clad, low, _ => deck, p, q, false); } else Curtain(e, clad, ys, p, q);
             }
         }
@@ -105,17 +106,17 @@ namespace StationStudio
         static void EndWall(Wall e, Cladding clad, float y0, float[] ys, Func<float, float, float> upper, float line, float x0, float x1)
         {
             // under the viaduct it ends lower than under the platforms; the strip between is Attic's
-            float y1 = ys[ys.Length - 1], wide = x1 - x0; int n = wide < 12f ? 1 : wide < 24f ? 2 : 3; const float half = 0.30f; float at = x0 - TowerOut, lo = y0 + 0.9f, hi = y1 - 0.9f; if (hi - lo < 1.6f) n = 0;
+            float y1 = ys[ys.Length - 1], wide = x1 - x0; int n = wide < 12f ? 1 : wide < 24f ? 2 : 3; const float half = 0.30f; const float face = TowerOut + 0.004f; /* before the sides of the long walls, not in one plane with them */ float at = x0 - face, lo = y0 + 0.9f, hi = y1 - 0.9f; if (hi - lo < 1.6f) n = 0;
             for (int i = 0; i < n; i++)
             {
                 float m = x0 + wide * (i + 0.5f) / n; foreach (float s in new[] { m - 0.75f, m + 0.75f })
                 {
-                    e.Clad(clad.Wall, clad.Head, TowerOut, WallIn, y0, y1, at, s - half); e.Clad(clad.Wall, clad.Head, TowerOut, WallIn, hi, y1, s - half, s + half); e.Clad(clad.Wall, clad.Wall, TowerOut, WallIn, y0, lo, s - half, s + half); at = s + half;
+                    e.Clad(clad.Wall, clad.Head, face, WallIn, y0, y1, at, s - half); e.Clad(clad.Wall, clad.Head, face, WallIn, hi, y1, s - half, s + half); e.Clad(clad.Wall, clad.Wall, face, WallIn, y0, lo, s - half, s + half); at = s + half;
                     e.Box(-0.06f, 0f, lo, hi, s - half, s + half, Mat.Spandrel); foreach (float f in new[] { s - half, s + half - 0.05f }) e.Box(0f, TowerOut + 0.02f, lo, hi, f, f + 0.05f, clad.Frame); e.Box(0f, TowerOut + 0.05f, lo - 0.05f, lo + 0.01f, s - half - 0.03f, s + half + 0.03f, clad.Frame);
                     for (int k = 1; k + 1 < ys.Length; k++) if (ys[k] > lo + 0.3f && ys[k] < hi - 0.3f) e.Box(-0.01f, 0.05f, ys[k] - 0.05f, ys[k] + 0.05f, s - half, s + half, clad.Frame);
                 }
             }
-            e.Clad(clad.Wall, clad.Head, TowerOut, WallIn, y0, y1, at, x1 + TowerOut);
+            e.Clad(clad.Wall, clad.Head, face, WallIn, y0, y1, at, x1 + face);
         }
 
         /// <summary>
@@ -163,8 +164,9 @@ namespace StationStudio
             for (int i = 0; i < n; i++) { float s = p + i * d + (i == 0 ? 0f : 0.035f), t = p + (i + 1) * d - (i == n - 1 ? 0f : 0.035f); w.Slant(GlassOut, y0 + foot - 0.02f, upper(s) + 0.02f, upper(t) + 0.02f, s, t, Mat.Glass); }
         }
 
+        /// <param name="seen">Nothing stands behind it: seen from inside, the pillars are before the dark strips.</param>
         /// <summary>The glass before floors that go through: a frame round all of it, dark strips before the edges of the floors, and the lines of the order.</summary>
-        static void Curtain(Wall w, Cladding clad, float[] ys, float a, float c)
+        static void Curtain(Wall w, Cladding clad, float[] ys, float a, float c, bool seen = false)
         {
             int n = ys.Length - 1; Mat m = clad.Frame; const float jamb = 0.42f, foot = 0.30f; float y0 = ys[0] - 0.02f, y1 = ys[n], under = y1 - Cornice, p = a + jamb, q = c - jamb; if (q - p < 1f) { w.Clad(clad.Wall, clad.Head, TowerOut, WallIn, y0, y1, a, c); return; }
             w.Box(WallIn, FrameOut + 0.02f, under, y1, a, c, m, 0.018f); foreach (float at in new[] { a, c - jamb }) w.Box(WallIn, FrameOut, y0, under, at, at + jamb, m, 0.018f); w.Box(WallIn, FrameOut - 0.02f, y0, y0 + foot, p, q, m, 0.018f);
@@ -184,8 +186,8 @@ namespace StationStudio
                 for (int k = 0; k < panes; k++) w.Face(GlassOut, lo + 0.03f, hi - 0.03f, p + k * d + 0.02f, p + (k + 1) * d - 0.02f, Mat.Glass);
                 if (clad.Order != Order.Fins) for (int k = 0; k <= panes; k++) { if (Pier(k)) continue; float at = MathF.Max(p + 0.025f, MathF.Min(q - 0.025f, p + k * d)); w.Box(GlassOut - 0.05f, GlassOut + (clad.Order == Order.Ledges ? 0.09f : 0.035f), lo, hi, at - 0.025f, at + 0.025f, Mat.SteelDark); }
             }
-            if (clad.Order == Order.Fins) for (int k = 1; k < panes; k++) { if (w.Lod == 2 && k % 2 == 1) continue; float at = p + k * d; bool broad = k % 4 == 0; w.Box(GlassOut - 0.05f, FrameOut - (broad ? 0.02f : 0.08f), y0 + foot - 0.01f, under + 0.01f, at - (broad ? 0.055f : 0.03f), at + (broad ? 0.055f : 0.03f), m, 0.006f); }
-            if (clad.Order == Order.Grid) for (int k = 1; k < panes; k++) if (Pier(k)) { float at = p + k * d; w.Box(WallIn, FrameOut - 0.01f, y0 + foot - 0.01f, under + 0.01f, at - 0.19f, at + 0.19f, m, 0.018f); }
+            if (clad.Order == Order.Fins) for (int k = 1; k < panes; k++) { if (w.Lod == 2 && k % 2 == 1) continue; float at = p + k * d; bool broad = k % 4 == 0; w.Box(seen ? GlassOut - 0.07f : GlassOut - 0.05f, FrameOut - (broad ? 0.02f : 0.08f), y0 + foot - 0.01f, under + 0.01f, at - (broad ? 0.055f : 0.03f), at + (broad ? 0.055f : 0.03f), m, 0.006f); }
+            if (clad.Order == Order.Grid) for (int k = 1; k < panes; k++) if (Pier(k)) { float at = p + k * d; w.Box(seen ? WallIn - 0.02f : WallIn, FrameOut - 0.01f, y0 + foot - 0.01f, under + 0.01f, at - 0.19f, at + 0.19f, m, 0.018f); }
         }
 
         /// <summary>Which of the lines between the panes are the edges of large frames.</summary>
@@ -200,6 +202,8 @@ namespace StationStudio
 
         /// <summary>The underside of the viaduct or of the platform over a place, level.</summary>
         static Func<float, float, float> PlatformsOver(StationSpec s) => (x, z) => { bool deck = false; foreach (float t in s.Plan.Tracks) deck |= MathF.Abs(x - t) < Viaduct.DeckEdge - 0.02f; return (deck ? Viaduct.DeckUnder : Viaduct.Under) + 0.05f + s.Line.Rise(z); };
+        /// <summary>The highest of that between two places: the track may rise and fall again between them.</summary>
+        static float HighestOver(StationSpec s, float x, float a, float c) { var over = PlatformsOver(s); float r = MathF.Max(over(x, a), over(x, c)); for (float z = MathF.Min(a, c) + 1f; z < MathF.Max(a, c); z += 1f) r = MathF.Max(r, over(x, z)); return r; }
 
         /// <summary>
         /// Between the cornice and the platforms: a dark strip that lies back, with upright ribs. Its lower edge is level like the building, its upper one follows

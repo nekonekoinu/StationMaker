@@ -67,8 +67,8 @@ namespace StationStudio
             Layout plan = s.Plan; Well w = v.Inner; const float z = -Viaduct.RowZ; var row = new List<(float X, int Node)>();
             for (int i = 0; i < (Back ? 2 : 1); i++)
             {
-                int side = i == 0 ? Front : -Front, outside = s.Over != null ? FromStreet(s, side) : Node(), gate = Node(), n = Node(); float x = side * Viaduct.Aisle(plan, side);
-                Link(outside, gate, on(side * (s.Over != null ? Viaduct.HallX(plan) + 0.2f : SquareX0 + 0.9f), Well.GateZ), on(x, Well.GateZ)); Link(gate, n, on(x, Well.GateZ), on(x, z)); row.Add((x, n)); _aisles[side] = (x, gate, n); if (s.Over == null) Square(side);
+                int side = i == 0 ? Front : -Front, outside = s.Over != null ? FromStreet(s, side) : s.Flank?.Side == side ? -1 : Node(), gate = Node(), n = Node(); float x = side * Viaduct.Aisle(plan, side);
+                if (s.Flank?.Side == side) ThroughFlank(s, gate, on(x, Well.GateZ)); else Link(outside, gate, on(side * (s.Over != null ? Viaduct.HallX(plan) + 0.2f : SquareX0 - _aside + 0.9f), Well.GateZ), on(x, Well.GateZ)); Link(gate, n, on(x, Well.GateZ), on(x, z)); row.Add((x, n)); _aisles[side] = (x, gate, n); if (s.Over == null && (_turned == null || side != Front)) Square(side);
             }
             UpWells(s, w, z, row, on); if (v.Rising != null) UpRising(s, v.Rising, on);
             // the stairs further out: on along the hall, there across once more

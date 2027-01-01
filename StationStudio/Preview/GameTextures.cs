@@ -12,7 +12,7 @@ namespace StationStudio.Preview;
 /// normals uncompressed, all with ready-made smaller sizes (mips).
 /// File: "SST1", count, then per picture: name, format (0 RGBA32, 1 DXT1, 3 RGB24, 5 DXT5), sRGB flag, w, h, mips, bytes. Deflate packed.
 /// </summary>
-static class GameTextures
+static partial class GameTextures
 {
     sealed class Img { public int W, H; public Vector4[] C; public Vector4[] N; }   // linear rgb + smoothness; normal + metal
 
@@ -120,11 +120,12 @@ static class GameTextures
             var mat = Enum.Parse<Mat>(GameMaterials.Groups[g]); var t = mats[(int)mat].T; var tile = GameMaterials.Tile(g); if (t.SU != tile.X || t.SV != tile.Y) throw new Exception($"{mat}: tile size differs between preview and game");
             var a = Half(FromTex(t)); if (g == 7) for (int i = 0; i < a.C.Length; i++) { a.C[i].W *= 0.55f; a.N[i].W *= 0.3f; }   /* the painted roof mirrored the moon as white glare */ Darken(a, g == 6 || g == 7 ? 0.8f : 0.6f); string n = GameMaterials.Groups[g];
             Put(n + ".c", a, Color, g == 7 ? 0 : 1, true, true);   // DXT1 turns the dark, even roof into green and purple patches
-            Put(n + ".m", a, Mask, 5, false, true); Put(n + ".n", a, Normal, 0, false, true);
+            // where a picture covers more metres than it did (0.99.1), relief and gloss stay as large as they were
+            if (mat is not (Mat.Wood or Mat.FloorTile)) a = Half(a); Put(n + ".m", a, Mask, 5, false, true); Put(n + ".n", a, Normal, 0, false, true);
         }
         {
             var a = Half(FromTex(mats[(int)Mat.RoofDark].T)); for (int i = 0; i < a.C.Length; i++) { a.C[i].W *= 0.7f; a.N[i].W *= 0.3f; } Darken(a, 0.8f);
-            Put("RoofDark.c", a, Color, 0, true, true); Put("RoofDark.m", a, Mask, 5, false, true); Put("RoofDark.n", a, Normal, 0, false, true);
+            Put("RoofDark.c", a, Color, 0, true, true); a = Half(a); Put("RoofDark.m", a, Mask, 5, false, true); Put("RoofDark.n", a, Normal, 0, false, true);
         }
         int cell = 8, size = GameMaterials.PaletteCells * cell;
         var pal = Flat(size, size, (x, y) => { int i = y / cell * GameMaterials.PaletteCells + x / cell; if (i >= (int)Mat.Count) return (default, .5f, 0); var m = mats[i]; if (m.T != null) { var c = m.T.Color[m.T.W * m.T.H / 2]; return (new Vector3(c.X, c.Y, c.Z), c.W, 0); } return (m.Base, m.Rough, m.Metal * 0.4f); });   // full metal mirrors the night sky: bins and handrails went black

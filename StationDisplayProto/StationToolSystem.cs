@@ -69,7 +69,7 @@ namespace StationDisplayProto
         /// <summary>The station the button would make: "name of a text TAB value" in every line.</summary>
         public string Plan => m_HasStart && m_Shape != null ? m_Plan : "";
 
-        /// <summary>What is wrong or worth knowing, one per line; "!" before what makes it impossible, "+" before good news.</summary>
+        /// <summary>What is wrong or worth knowing, one per line; "!" before what makes it impossible, "+" before good news, "?" while that is still being worked out.</summary>
         public string Notes
         {
             get
@@ -78,7 +78,7 @@ namespace StationDisplayProto
                 if (!m_HasStart) return m_NewsUntil > UnityEngine.Time.realtimeSinceStartup ? (m_News.Color == TooltipColor.Error ? "!" : "+") + m_News.Text : "";
                 if (m_Verdict.Count == 0) return "";
                 string r = "";
-                foreach (Line l in m_Verdict) if (l.Color != TooltipColor.Info) r += (r.Length > 0 ? "\n" : "") + (l.Color == TooltipColor.Error ? "!" : l.Color == TooltipColor.Success ? "+" : " ") + l.Text;
+                foreach (Line l in m_Verdict) if (l.Color != TooltipColor.Info || m_Waiting) r += (r.Length > 0 ? "\n" : "") + (l.Color == TooltipColor.Info ? "?" : l.Color == TooltipColor.Error ? "!" : l.Color == TooltipColor.Success ? "+" : " ") + l.Text;
                 return r;
             }
         }
@@ -144,6 +144,7 @@ namespace StationDisplayProto
         private EntityQuery m_OldOrders;
         private List<TrackCuts.Cut> m_Cutting;      // being made right now
         private int m_CutFrames;
+        private List<TrackCuts.Cut> m_CutLess;      // when the game refuses these, only those: the ones of the upper track of two crossing elevated ones
         private StationShape m_Next;                // the station to be made when its tracks are ready
         private readonly HashSet<string> m_CutBefore = new HashSet<string>();   // tried once since the game was started
 
@@ -151,7 +152,7 @@ namespace StationDisplayProto
         {
             base.OnGameLoaded(context);
             m_CutBefore.Clear();
-            m_Cutting = null;
+            m_Cutting = m_CutLess = null;
             m_Next = null;
             m_Joining = Entity.Null;
         }
@@ -160,9 +161,17 @@ namespace StationDisplayProto
         protected override void OnGamePreload(Colossal.Serialization.Entities.Purpose purpose, Game.GameMode mode)
         {
             base.OnGamePreload(purpose, mode);
-            m_Cutting = null;
+            m_Cutting = m_CutLess = null;
             m_Next = null;
             m_Joining = Entity.Null;
+            m_EndsFor = default;
+            m_NoPairFor = default;
+            m_BesideFor = default;
+            m_Footings.Clear();
+            m_Made.Clear();
+            m_MadeOrder.Clear();
+            m_OwnFooting = default;
+            NoGates();
             Forget();
         }
 
@@ -216,7 +225,13 @@ namespace StationDisplayProto
                     if (moved > 0) { m_Cutting = new List<TrackCuts.Cut>(); m_CutFrames = 2; return true; }      // the game gets a few frames for it, then the rest is looked at
                 }
                 List<TrackCuts.Cut> cuts = m_Cuts.Find(shape, join);
-                if (join && shape.Cross != null) cuts.AddRange(m_Cuts.Find(shape.Cross.Lower, true));
+                m_CutLess = null;
+                if (shape.Cross != null && (join || shape.Cross.Lower.AnyElevated))
+                {
+                    List<TrackCuts.Cut> low = m_Cuts.Find(shape.Cross.Lower, join);
+                    if (!join && low.Count > 0 && cuts.Count > 0) m_CutLess = new List<TrackCuts.Cut>(cuts);
+                    cuts.AddRange(low);
+                }
                 if (cuts.Count == 0) return false;
                 m_Cutting = cuts;
                 m_CutFrames = 0;
@@ -241,7 +256,16 @@ namespace StationDisplayProto
                         bool fine = m_Cuts.StillThere(m_Cutting) && !m_OriginalDeletedSystem.GetOriginalDeletedResult(0) && m_Cuts.Harmless(m_ErrorQuery, m_Display, m_PrefabSystem, out refused);
                         applyMode = fine ? ApplyMode.Apply : ApplyMode.Clear;
                         if (fine) return;
+                        if (m_CutLess != null && m_Cuts.StillThere(m_CutLess))
+                        {
+                            Mod.Log.Info("The game refused the nodes at the ends of the station: " + refused + "; now only those of the upper track");
+                            m_Cutting = m_CutLess;
+                            m_CutLess = null;
+                            m_CutFrames = 0;
+                            return;
+                        }
                         m_AllMade = false;
+                        m_CutLess = null;
                         Mod.Log.Warn("The game refused the nodes at the ends of the station: " + refused + "; the railing stays away up to the next node");
                         break;
                     case 2: case 3: case 4: return;
@@ -259,7 +283,7 @@ namespace StationDisplayProto
                 applyMode = ApplyMode.Clear;
                 m_AllMade = false;
             }
-            m_Cutting = null;
+            m_Cutting = m_CutLess = null;
             if (m_Next != null && m_AllMade && m_JoinRounds < 4)
             {
                 m_JoinRounds++;
@@ -289,6 +313,7 @@ namespace StationDisplayProto
             catch (Exception e) { Mod.Log.Error(e, "Could not end what the station tool had begun"); }      // the buttons below have to be let go all the same
             Forget();
             m_Lines.Clear();
+            if (Timing.Take() is string took) Mod.Log.Info("The menu took: " + took);
             applyMode = ApplyMode.None;
             base.OnStopRunning();       // turns the actions off
         }
@@ -317,10 +342,21 @@ namespace StationDisplayProto
             m_ToolRaycastSystem.typeMask = TypeMask.Net;
             m_ToolRaycastSystem.netLayerMask = Rail.Any;
             m_ToolRaycastSystem.collisionMask = CollisionMask.OnGround | CollisionMask.Overground;
+#if UNDERGROUND
+            if (Under) m_ToolRaycastSystem.collisionMask = CollisionMask.Underground;
+#endif
         }
+
+#if UNDERGROUND
+        /// <summary>For trying out stations under the ground (StationMakerTester; build with -p:Underground=true): tracks in tunnels are looked for, and taken as if they were in a trench.</summary>
+        internal static bool Under;
+#endif
 
         protected override JobHandle OnUpdate(JobHandle inputDeps)
         {
+#if UNDERGROUND
+            requireUnderground = Under;
+#endif
             // Previews left by the tool used before have to be cleared away once.
             applyMode = m_Fresh < 2 ? ApplyMode.Clear : ApplyMode.None;
             m_Fresh++;
@@ -346,7 +382,8 @@ namespace StationDisplayProto
             // stations made before there were such nodes
             if (m_Fresh > 3 && !m_HasStart && m_Fresh % 10 == 0)
                 foreach (StationShape s in m_Display.Standing()) if (!s.IsMoved && (s.AnyElevated || s.Cut != null) && !m_CutBefore.Contains(s.Name) && StartCuts(s)) return inputDeps;
-            try { Step(); }
+            if (m_Fixed) Timing.Frame();
+            try { using (Timing.Of("tool")) Step(); }
             catch (Exception e)
             {
                 Mod.Log.Error(e, "The station tool stumbled; the start point is forgotten");
@@ -419,16 +456,18 @@ namespace StationDisplayProto
 
             // the backs of the lower platforms of a station on two tracks
             m_GateAim = null;
-            bool lower = m_Fixed && !build && !placing && m_Shape?.Cross != null;
-            if (lower) { FindGatePlaces(m_Shape); lower = OverLower(out m_GateAim); }
+            bool lower = m_Fixed && !build && !placing && m_Shape?.Cross != null && m_Shape.Cross.Lower.Raised == null;      // high up there are no gates
+            if (m_Shape?.Cross?.Lower.Raised != null) NoGates();
+            if (lower) { using (Timing.Of("gates")) FindGatePlaces(m_Shape); lower = OverLower(out m_GateAim); }
             bool gate = lower && click && ClickGate();
 
-            bool pinned = click && !placing && !lower && onTrack && math.distance(m_Start.Position, point.Position) >= 5f && m_Path.Check(point.Edge) == TrackPath.Kind.Fine;      // also when there is an end already: it moves
+            bool pinned = click && !placing && !lower && (!m_Fixed || !m_Waiting && m_GateWork?.IsCompleted != false) /* what was clicked at is not to be seen yet */ && onTrack && math.distance(m_Start.Position, point.Position) >= 5f && m_Path.Check(point.Edge) == TrackPath.Kind.Fine;      // also when there is an end already: it moves
             if (onTrack && (pinned || !m_Fixed) && (point.Edge != m_End.Edge || math.abs(point.T - m_End.T) > 1e-5f)) { m_End = point; m_Shape = null; }
             if (pinned) { m_Fixed = true; m_Away = false; }
             if (m_End.Edge == Entity.Null || math.distance(m_Start.Position, m_End.Position) < 5f) { m_Shape = null; m_Worst.Clear(); m_Allowed = false; m_Verdict.Clear(); Mark(m_Start.Position, true); Tell("線路の上で終点を選ぶ", En("Choose the end point on the track")); return; }
             int first = m_Lines.Count;
             m_Now = build;
+            m_NoWait = build || choosing || gate;
             JudgeWhenNeeded(pinned || build || choosing || gate);
             if (choosing && m_Allowed)
             {
@@ -452,18 +491,18 @@ namespace StationDisplayProto
                 foreach (Line l in m_Verdict) if (l.Color == TooltipColor.Error && reason.Length == 0) reason = l.Text;
                 Announce("ここには駅舎を置けません：" + reason, En("The station hall cannot go here: ") + reason, TooltipColor.Error);
             }
-            LookOn();
-            Draw(m_Fixed && !(another && full), placing && spot != Spot.Fine ? along : float.NaN);
+            using (Timing.Of("places")) LookOn();
+            using (Timing.Of("drawing")) Draw(m_Fixed && !(another && full), placing && spot != Spot.Fine ? along : float.NaN);
             if (m_Fixed)
             {
-                // the panel shows the rest
-                for (int i = m_Lines.Count - 1; i >= first; i--) if (m_Lines[i].Color != TooltipColor.Error && m_Lines[i].Text != m_PairNote) m_Lines.RemoveAt(i);
+                // that is over the station (Tag.cs) and in the panel; the cursor tells only what can be done
+                m_Lines.RemoveRange(first, m_Lines.Count - first);
                 if (m_GateLost.Ja != null && m_Shape?.Cross != null) Tell("地上ホームの改札口を 1 か所、作れなくなりました：" + m_GateLost.Ja, En("One set of ticket gates on a lower platform can no longer be built: ") + m_GateLost.En, TooltipColor.Error);
                 if (choosing && m_Allowed) { }
                 else if (lower) TellGate();
                 else if (street != null && !street.Fine) TellDoor(street);
                 else if (placing && spot != Spot.Fine) TellSpot(spot);
-                else if (placing && another && full && m_Shape?.Cross != null) Tell("駅舎は 1 か所です。地上ホームの白い所には、改札口を足せます", En("There is one hall; ticket gates can be added in the white areas of the lower platforms"));
+                else if (placing && another && full && m_Shape?.Cross != null && m_Shape.Cross.Lower.Raised == null) Tell("駅舎は 1 か所です。地上ホームの白い所には、改札口を足せます", En("There is one hall; ticket gates can be added in the white areas of the lower platforms"));
                 else if (placing && another && full && m_Alone) Tell("この形の駅には、2 か所目の駅舎や改札口を付けられません", En("This kind of station cannot have further halls or ticket gates"));
                 else if (placing && another && full) Tell($"駅舎と改札口は、合わせて {MostMore + 1} か所までです", En($"There can be at most {MostMore + 1} halls and sets of ticket gates in total"));
                 else if (placing && another && m_Allowed) Tell($"クリックで {m_More.Count + 2} か所目の{NameOf(NewKind, true)}をここに置く（{Beside(along)}）", En($"Click to put {NameOf(NewKind, false)} here as number {m_More.Count + 2} ({Beside(along)})"));
@@ -479,12 +518,23 @@ namespace StationDisplayProto
                 else if (m_Allowed && m_Shape.Cross != null) Tell("上の線路の白い所をクリックすると、改札のある駅舎の場所を選べます（省略できます）", En("Click a white part of the upper track to choose where the hall with ticket gates goes (optional)"));
                 else if (m_Allowed && !OnlyDoors) Tell("線路の白い所の左右どちらかをクリックすると、駅舎や改札口の場所と向きを選べます（省略できます）", En("Click either side of a white part of the track to choose where the hall or ticket gates go and which way they face (optional)"));
                 if (m_Allowed && !placing && !FirstSet && m_Shape?.Cross == null && m_Doors.Exists(d => d.Fine)) Tell("線路を横切る白い線をクリックすると、交差する道路に向けて出入口を付けられます", En("Click a white line across the tracks to add an entrance facing the crossing road"));
-                if (m_Allowed && !placing && !lower && m_Shape?.Cross != null && m_GatesAt.Count < Cross.MostGates && m_GatePlaces.Exists(p => p.Fine)) Tell($"地上ホームの白い所をクリックすると、改札口を足せます（{Cross.MostGates} か所まで。省略できます）", En($"Click a white area on a lower platform to add ticket gates (up to {Cross.MostGates} locations, optional)"));
+                if (m_Allowed && !placing && !lower && m_Shape?.Cross != null && m_Shape.Cross.Lower.Raised == null && m_GatesAt.Count < Cross.MostGates && m_GatePlaces.Exists(p => p.Fine)) Tell($"地上ホームの白い所をクリックすると、改札口を足せます（{Cross.MostGates} か所まで。省略できます）", En($"Click a white area on a lower platform to add ticket gates (up to {Cross.MostGates} locations, optional)"));
                 if (placing || FirstSet) { }
                 else if (m_Allowed) Tell("メニューでデザインを選び、「生成」を押してください　／　右クリックで終点を選び直す", En("Choose the design in the menu and press \"Build\" / right-click to choose the end point again"));
                 else Tell("右クリックで終点を選び直す", En("Right-click to choose the end point again"));
             }
-            else Tell("クリックで終点を決める　／　右クリックで始点を選び直す", En("Click to set the end point / right-click to choose the start point again"));
+            else
+            {
+                // the end still follows the cursor: only what one goes by, the rest is told once it is chosen
+                if (m_Shape != null && Plan.Length > 0)
+                {
+                    m_Lines.RemoveRange(first, m_Lines.Count - first);
+                    foreach (Line l in m_Verdict) if (l.Color == TooltipColor.Error) m_Lines.Add(l);
+                    foreach (string row in Brief()) Tell(row, row);
+                    if (m_PairNote.Length > 0) m_Lines.Add(new Line { Text = m_PairNote, Color = TooltipColor.Warning });
+                }
+                Tell("クリックで終点を決める　／　右クリックで始点を選び直す", En("Click to set the end point / right-click to choose the start point again"));
+            }
             if ((pinned || build) && !m_Allowed)
             {
                 var why = new List<string>();
@@ -494,7 +544,7 @@ namespace StationDisplayProto
             if (build && m_Fixed && m_Allowed)
             {
                 Mod.Log.Info($"{m_Shape.Name}: ordered, {m_Shape.Line.Length:0.0} m, tightest radius {m_Shape.Line.Radius:0}, steepest {m_Shape.Line.Slope * 1000f:0.0} per mille, {m_Way.Count} curves{(m_Eased == 0 ? "" : $", {m_Eased} joints made smooth")}{(m_Raised == 0f ? "" : $", rails up to {m_Raised:+0.00;-0.00} m off the line of the net")}, tracks [{string.Join(" ", m_Shape.Plan.Tracks)}], {m_Shape.Plan.Platforms.Length} platforms, look {m_Shape.Template}, hall {m_Shape.Extra:0.0} m longer at each end{(m_Shape.At == 0f ? "" : $", {m_Shape.At:0} m from halfway")}, middle {m_Shape.Line.Origin}, front {(m_Shape.Front > 0 ? "right" : "left")}{((m_Shape.Dress?.Stop ?? 0f) == 0f ? "" : $", trains stop {m_Shape.Dress.Stop:0.0} m from halfway")}, both sides {m_Shape.Back}, square there {m_Shape.Depth:0.0} m deep{(m_Shape.Tower == 0 ? "" : $", {m_Shape.Tower} stories above")}{(m_Shape.Mall == null ? "" : $", a store of {m_Shape.Mall.Storeys} storeys beside the square, side {m_Shape.Mall.Side}, {m_Shape.Mall.Deep} cells deep")}{(m_Shape.Passages == null ? "" : $", {m_Shape.Passages.Count} covered ways to other stations")}{(m_Shape.Head == null ? "" : $", terminus with the street {m_Shape.Head.Value:0.00} m from the track")}");
-                if (m_Shape.Cross is Cross c) Mod.Log.Info($"{m_Shape.Name}: takes in the track that crosses {m_CrossUp:0.0} m under it, {c.Lower.Line.Length:0.0} m, tracks [{string.Join(" ", c.Lower.Plan.Tracks)}], {c.ToLines()[0]}, bridge {c.Lower.Bridge:0.#}");
+                if (m_Shape.Cross is Cross c) Mod.Log.Info($"{m_Shape.Name}: takes in the track that crosses {m_CrossUp:0.0} m under it, {c.Lower.Line.Length:0.0} m, tracks [{string.Join(" ", c.Lower.Plan.Tracks)}], {c.ToLines()[0]}, bridge {c.Lower.Bridge:0.#}{(m_HallRose == 0f ? "" : $", floor of the hall raised {m_HallRose:0.00} m")}");
                 Order(m_Shape);
                 Forget();
             }
@@ -515,9 +565,18 @@ namespace StationDisplayProto
             bool looking = m_Looking;       // for a place for the hall, a little in every frame
             m_Looking = false;
             m_Rests = now.Equals(m_Judged);
-            if (!afresh && m_Verdict.Count > 0 && now.Equals(m_Judged) && UnityEngine.Time.frameCount - m_JudgedAt < 30 && !looking && !(m_PairDue && UnityEngine.Time.realtimeSinceStartup - m_JudgedTime > RestFor)) { m_Lines.AddRange(m_Verdict); return; }
+            if (!afresh && m_Verdict.Count > 0 && now.Equals(m_Judged) && (UnityEngine.Time.frameCount - m_JudgedAt < 30 || UnityEngine.Time.realtimeSinceStartup - m_JudgedTime < math.min(m_JudgeTook * 25f, 8f)) && !looking && !(m_PairDue && UnityEngine.Time.realtimeSinceStartup - m_JudgedTime > RestFor)) { m_Lines.AddRange(m_Verdict); return; }
+            if (m_Rests && looking && !m_NoWait && StillWaiting()) { m_Looking = true; m_Lines.AddRange(m_Verdict); return; }
+            if (m_Rests) m_Resting = default;
+            // over the station the place at the cursor changes all the time: when that takes long, only where the cursor rests
+            if (!afresh && !looking && m_Fixed && m_JudgeTook > 0.025f && m_Verdict.Count > 0 && (now.Item1, now.Item2, now.Item3, now.Item4, now.Item5) == (m_Judged.Item1, m_Judged.Item2, m_Judged.Item3, m_Judged.Item4, m_Judged.Item5) && !now.Equals(m_Judged))
+            {
+                if (!now.Equals(m_Resting)) { m_Resting = now; m_RestingSince = UnityEngine.Time.realtimeSinceStartup; }
+                if (UnityEngine.Time.realtimeSinceStartup - m_RestingSince < 0.12f) { m_Lines.AddRange(m_Verdict); return; }
+            }
+            double began = UnityEngine.Time.realtimeSinceStartupAsDouble;
             int first = m_Lines.Count;
-            try { JudgeAll(afresh || !now.Equals(m_Judged) || looking); }
+            try { using (Timing.Of("judging")) JudgeAll(afresh || !now.Equals(m_Judged) || looking && !m_Waiting); }
             catch (Exception e)
             {
                 // Both points stay, so that the player sees where it is and can change the settings; into the log only once for the same place.
@@ -546,14 +605,21 @@ namespace StationDisplayProto
             m_Judged = now;
             m_JudgedAt = UnityEngine.Time.frameCount;
             m_JudgedTime = UnityEngine.Time.realtimeSinceStartup;
+            m_JudgeTook = (float)(UnityEngine.Time.realtimeSinceStartupAsDouble - began);
         }
+        private float m_JudgeTook, m_RestingSince;       // seconds
+        private (Entity, float, Entity, float, int, float, string) m_Resting;
 
         /// <summary>Works the station out between two points and lists what is wrong with it. "afresh": not only a look whether the city has changed. "head": with its hall at the end; false when that is not possible.</summary>
         private bool Judge(bool afresh, TrackPath.Point a, TrackPath.Point b, bool head)
         {
+            using var took_ = Timing.Of("one track");
             m_Allowed = false;
             m_Alone = false;
             m_FreeLater = m_Dodged = false;
+            m_NoSize = "";
+            m_NoHouse = false;
+            m_NoRoom.Clear();
             m_Worst.Clear();
             m_Shape = null;
             m_Form = Form.None;
@@ -565,8 +631,9 @@ namespace StationDisplayProto
             }
             float own = m_Path.Half;
             bool deep = !head && m_Role == Role.None && InGround(a, b);
-            if (!head) EndAtNodes(a, b, deep);
-            bool cut = head ? ShortenToHead() : Shorten(deep ? LongestToNode(Settings.Longest) : LongestToJoint(Settings.Longest));
+            bool stops = head || m_Role == Role.Lower && m_LowerEnds || m_Role == Role.Upper && m_UpperEnds;
+            if (!stops) EndAtNodes(a, b, deep);
+            bool cut = stops ? ShortenToHead() : Shorten(deep ? LongestToNode(Settings.Longest) : LongestToJoint(Settings.Longest));
             if (cut && !head && !deep && junction != Entity.Null && !OnWay(junction)) junction = Entity.Null;       // the station ends before it
             float length = 0f;
             foreach (Bezier4x3 c in m_Way) length += MathUtils.Length(c.xz);
@@ -574,7 +641,7 @@ namespace StationDisplayProto
 
             List<V3> points = Points();
             // which tracks are there, and where platforms fit between and beside them
-            float extra = m_Site.Extra = Settings.Extra;
+            float extra = m_Site.Extra = HallExtra;
             Survey survey = m_Site.Look(new Alignment(points), out List<Entity> nets, Settings.Neighbours ? Survey.Widest + 20f : 62f, true);
             survey.Extra = extra;
             Building building = Settings.Building;
@@ -619,21 +686,24 @@ namespace StationDisplayProto
                 if (worst != TrackPath.Kind.Fine) TellKind(worst);
                 else if (junction != Entity.Null) TellSwitch();
                 else if (tracks.Count == 0) TellUnread(survey, own);
-                else Tell("ホームを置く場所がありません（線路の間隔が狭すぎるか広すぎる、または本数が多すぎます）", En("There is no room for a platform (the tracks are too close together or too far apart, or there are too many)"), TooltipColor.Error);
+                else Tell($"ホームを置く場所がありません。線路は {m_MostTracks} 本まで、間隔は {Layout.GapMax:0.0} m 以下です。線路の間にホームを置くには、{Layout.GapMin:0.0} m 以上の間隔が必要です",
+                    En($"There is no room for a platform. A station can have up to {m_MostTracks} tracks, at most {Layout.GapMax:0.0} m apart. To fit a platform between two tracks, space them at least {Layout.GapMin:0.0} m apart"), TooltipColor.Error);
                 return false;
             }
             m_Site.Floor = null;
-            m_Shape = new StationShape(Settings.LookMark, points, plan: plan);
+            m_Classic = Settings.Building != Building.Classic ? null : head || m_Role == Role.Lower ? Settings.Classic.Straight : Settings.Classic;
+            m_Shape = new StationShape(Settings.LookMark, points, plan: plan, dress: m_Classic == null ? null : new Dress { Classic = m_Classic });
             Alignment line = m_Shape.Line;
             Alignment bent = m_Shape.Bent;      // for places of the station; line for looking at what is there
             if (planned || points != clicked || tracks.Count > 2 || plan.Spread != null) survey = m_Site.Look(line, out nets, Site.Reach(plan), planned, plan);     // from the middle of the station now, where the places of the plan are counted from
             float street = 0f, end = 0f;
             bool[] subway = Rail.Kinds(EntityManager, survey, plan, nets);
+            bool[] unwired = Rail.Unwired(EntityManager, survey, plan, nets, line);
             bool metro = subway != null && Array.IndexOf(subway, false) < 0;
-            m_PlatformTop = metro ? StationSpec.SubwayTop : 0.45f;
+            m_PlatformTop = StationShape.TopOf(m_Classic == null ? null : new Dress { Classic = m_Classic }, metro);      // the shape has no dress yet
             LookDug(line, plan);
             ChooseEntry(line, plan, head);
-            if (m_Entry != 0) extra = m_Site.Extra = 0f;
+            if (m_Entry != 0 || m_Dug && m_Classic != null) extra = m_Site.Extra = 0f;
             if (head && m_Dug) { m_NoHead = ("線路が掘割の中にあります", En("the tracks are in a trench")); return false; }
             if (head && (worst != TrackPath.Kind.Fine || line.Length < TrackRules.MinLength || !HeadFits(points, line, plan, out end, out street))) return false;
             m_Head = head;
@@ -641,7 +711,7 @@ namespace StationDisplayProto
             // the hall goes where the player wants it; else into the middle, or where the ground falls away under the tracks to where they are high enough
             FindSpots(line, plan, points);
             FindDoors(line, plan, points);
-            DoorPlace door = head || m_Role != Role.None ? null : WantedDoor(line, survey);
+            DoorPlace door = head || m_Role != Role.None || m_Classic != null ? null : WantedDoor(line, survey);
             m_ByHand = false;
             bool aside = false;     // from the place the player chose
             float moved = 0f;
@@ -653,19 +723,19 @@ namespace StationDisplayProto
                 float free = FreeByHand(line, plan, points, moved);
                 if (free != moved) { moved = free; aside = true; }
             }
-            if (!m_ByHand && !head) moved = WhereHall(line, plan, points);
+            if (!m_ByHand && !head && m_Role != Role.Lower) moved = WhereHall(line, plan, points);
             if (!m_ByHand && m_Slope && WhereGround(line, plan, points, moved, out float low)) moved = low;
             if (m_Role == Role.Lower) { moved = 0f; m_ByHand = false; }
             if (m_Role == Role.Upper && !BesideCross(line, plan, points, out moved)) return false;
             bool under = moved != 0f && !head && Beneath(line, moved);
-            if (moved != 0f && !head && (under ? UnderTracks(plan, moved) : plan.Moved(moved, extra)) == null) { moved = 0f; m_ByHand = false; door = null; }       // the tracks have changed since
+            if (moved != 0f && !head && (under ? UnderTracks(plan, moved) : plan.Moved(moved, OverExtra)) == null) { moved = 0f; m_ByHand = false; door = null; }       // the tracks have changed since
             m_OnGround = OnGround(line, moved);
             if (m_OnGround && (m_Entry = m_SlopeEntry) != 0) extra = m_Site.Extra = 0f;
             if (moved != 0f)
             {
-                plan = head ? plan.ToHead(moved) : under ? UnderTracks(plan, moved) : plan.Moved(moved, extra);
+                plan = head ? plan.ToHead(moved) : under ? UnderTracks(plan, moved) : plan.Moved(moved, OverExtra);
                 line = new Alignment(points, line.Length / 2f + moved);
-                m_Shape = new StationShape(Settings.LookMark, points, plan: plan, at: moved);
+                m_Shape = new StationShape(Settings.LookMark, points, plan: plan, at: moved, dress: m_Classic == null ? null : new Dress { Classic = m_Classic });
                 bent = m_Shape.Bent;
                 survey = m_Site.Look(line, out nets, Site.Reach(plan), planned, plan);
             }
@@ -673,6 +743,7 @@ namespace StationDisplayProto
             bool back = false;
             float depth = Walkways.FullDepth;
             m_Prefer = head ? 0 : Towards(line, m_AimNow);
+            m_Guessed = false;
             if (m_Prefer != 0 && plan.Tracks.Length == 1 && plan.LeftSide != plan.RightSide) m_Prefer = plan.LeftSide ? -1 : 1;
             m_Allowed = true;
             m_TooLong = false;
@@ -682,11 +753,16 @@ namespace StationDisplayProto
             bool overBack = false;
             int overFront = 0;
             m_OverLack = 0f;
-            m_OverSides = m_OverAlone = false;
+            m_OverHigh = 0f;
+            m_OverSides = m_OverAlone = m_OverShort = m_OverOff = m_OverSaid = false;
+            m_OverNeeds = default;
             if (m_Allowed && floor != null && !head && m_Role == Role.None && door == null)
             {
+                if (m_Classic != null && m_Classic.Turn != 0) m_Site.Extra = Settings.Extra;       // over a street none is turned, so the length counts
                 over = FindOver(bent, plan, out float hung, out overFront, out overBack);
-                if (over != null) { floor = hung; m_Form = Form.Road; }
+                if (over == null) m_OverNeeds = OverNeeds();
+                if (over != null) extra = m_Site.Extra; else m_Site.Extra = extra;
+                if (over != null) { floor = hung; m_Form = Form.Road; m_Classic = m_Classic?.Straight; }
                 if (UnityEngine.Time.frameCount - m_AlongAt < 60) m_Seen += $", {m_Along * 100f:0}% of it over a road along the tracks";
             }
             m_Posts = over != null ? null : Settings.Posts;
@@ -696,41 +772,70 @@ namespace StationDisplayProto
             m_Flanks = 0;
             m_NoFlanks = default;
             m_Small = m_Alone = false;
-            StationShape.Hall gates = m_Role == Role.Lower ? NoGates(plan, ground && floor == null) : m_Entry != 0 && ground && m_Allowed ? FirstGates(line, bent, plan) : null;
+            float? raised = m_Role == Role.Lower && m_Allowed && !head && !m_Dug && !m_OnGround ? floor : null;       // the ground under the lower one of two crossing tracks when that is elevated, too
+            StationShape.Hall gates = m_Role == Role.Lower ? NoGates(plan, raised != null || ground && floor == null) : m_Entry != 0 && ground && m_Allowed ? FirstGates(line, bent, plan) : null;
             // the place was chosen for something smaller
+            if (raised != null) { floor = null; ground = true; }
             bool noRoom = m_Entry != 0 && gates == null && moved != 0f && math.min(-line.Z0, line.Z1) < LeastSide(points, half, false);
             if (noRoom) Refuse("ホームの端に近すぎて、線路の上の駅舎は建てられません。場所を中央へ寄せてください", En("Too close to the end of the platforms for a hall over the tracks; choose a place nearer the middle"));
+            if (m_Classic != null && gates != null && gates.House) m_Ahead = m_Ahead ?? m_Classic.Ahead;
+            else if (m_Classic != null) m_Ahead = m_Classic.Ahead;      // for further ones beside the tracks
+            // the classic hall over the tracks: as large as there is room for
+            bool grand = m_Classic != null && !head && m_Role == Role.None && !m_Dug && ground && floor == null && raised == null && gates == null && !m_NoHouse;
+            if (m_Classic != null && !head && gates == null && floor == null && !m_NoHouse) m_Classic = FormOver(plan);
+            if (grand) extra = m_Site.Extra = 0f;        // its size does not come from "Hall length"
+            bool dug = m_Dug && m_Classic != null && !head && ground && gates == null && !m_NoHouse;
+            if ((grand || dug) && Settings.ClassicSize == 4 && m_Classic.Along && GrandHall.CanLie(plan, m_Classic))
+            {
+                (string ja, string en) = ("「壮大」の駅舎は、線路の上には建てられません。「駅舎の大きさ」を「特大」以下にするか、駅舎が線路の横に建つようにしてください", En("A \"Grand\" hall cannot be built over the tracks. Set \"Building size\" to \"Huge\" or smaller, or have the hall built beside the tracks"));
+                m_NoSize = Mod.Japanese ? ja : en;
+                Refuse(ja, en);
+            }
+            Layout wide = plan;
+            if (grand && !noRoom && line.Length >= TrackRules.MinLength) wide = WideOver(line, bent, plan);
+            else if (dug && !noRoom && line.Length >= TrackRules.MinLength) wide = WideDug(line, bent, plan);
             m_First = new Place(moved, head ? Kind.Head : floor != null ? Kind.Under : gates == null ? Kind.Over : gates.House ? Kind.House : Kind.Gate, (int)math.sign(m_Bridge));
-            FindMore(points, half, Raised);
+            if (raised == null) FindMore(points, half, Raised);
             if (noRoom) { }
-            else if (line.Length >= TrackRules.MinLength && (ground || floor != null)) front = head ? 1 : m_Toward != 0 ? Flanks(bent, plan, out depth) : over != null ? overFront : gates != null ? gates.Front : Sides(bent, plan, out back, out depth);
+            else if (line.Length >= TrackRules.MinLength && (ground || floor != null) && !m_NoHouse) front = head ? 1 : m_Toward != 0 ? Flanks(bent, plan, out depth) : over != null ? overFront : gates != null ? gates.Front : grand || dug ? SidesOver(bent, wide, out back, out depth) : HighClassic ? SidesHigh(line, bent, plan, floor.Value, out back, out depth) : Sides(bent, plan, out back, out depth);
             if (gates != null) { back = gates.Back; depth = back ? gates.Depth : Walkways.FullDepth; m_Uneven = false; }
             if (over != null) { back = overBack; m_Uneven = false; }
             if (m_Toward != 0) m_Uneven = false;
-            if (m_Dug && front != 0) PrepareCut(bent, plan, front, back);
-            if (floor != null) TellOver(over, overFront, back);
-            m_Alone |= over != null;
+            if (dug && front != 0) { if (GrandHall.CanLie(plan, m_Classic)) PrepareDug(survey, line, bent, plan, front, ref back, ref depth); else front = 0; }
+            else if (m_Dug && front != 0) PrepareCut(survey, bent, plan, front, back);
+            if (floor != null) TellOver(over, overFront, back, front);
+            m_Alone |= over != null || HighClassic || dug || m_OnGround && m_Classic != null;
             (string, string) noExit = m_NoExit;
             bool uneven = m_Uneven;
-            bool more = front != 0 && m_Allowed && Further(points, half, Raised, out _);
-            if (!more) { m_Bare.Clear(); m_Others.Clear(); m_CutsAt.Clear(); }
+            bool more = front != 0 && m_Allowed && raised == null && Further(points, half, Raised, out _);
+            if (!more) { m_Bare.Clear(); m_Others.Clear(); m_CutsAt.Clear(); m_FirstWall = 0f; }
             m_NoExit = noExit;
             m_Uneven = uneven;
             float first = line.Z0, last = line.Z1;      // of the first hall's part of the station
             foreach (float c in m_CutsAt) { float z = c - moved; if (z < 0f) first = math.max(first, z); else last = math.min(last, z); }
             // from the start, as the ground is looked at under these columns
-            Dress dress = m_Posts != null && (floor != null || more && (m_Bare.Count > 0 || m_Others.Exists(o => o.Kind == Kind.Under))) ? new Dress { Posts = m_Posts } : null;
+            Dress dress = m_Posts != null && (floor != null || raised != null || more && (m_Bare.Count > 0 || m_Others.Exists(o => o.Kind == Kind.Under))) ? new Dress { Posts = m_Posts } : null;
+            if (m_Classic != null) (dress ??= new Dress()).Classic = m_Classic;
             // a long hall under the tracks has more stairs than those in the middle
-            bool high = Settings.Inside && over == null && m_Role == Role.None && (floor != null || more && m_Others.Exists(o => o.Kind == Kind.Under));
+            bool high = StairsIn && over == null && m_Role == Role.None && (floor != null || more && m_Others.Exists(o => o.Kind == Kind.Under));
             float[] wells = null;
             float? rising = null;
             bool shut = m_Role == Role.Lower && gates != null;
-            StationShape Make(Mall mall, V3[][] passages = null, Cross.Record cross = null) => new StationShape(Settings.LookMark, points, front, back, plan: plan, depth: depth, floor: m_Banks != null ? m_CutFloor : floor == null ? StationSpec.UsualFloor : floor.Value - line.Origin.Y, ground: floor == null ? null : Feet(bent, plan, floor.Value, first, last, m_Posts), inside: Settings.Inside || over != null || m_Role == Role.Upper, extra: extra, at: moved,
-                more: more ? MoreParts() : null, cuts: more ? m_CutsAt.ToArray() : null, head: head ? street : (float?)null, shut: shut, cross: cross, wall: m_FirstWall, tower: over != null || gates != null || m_Role != Role.None ? 0 : Settings.Tower, towerApart: Shops.Possible, mall: mall, passages: passages, subway: subway, over: over, halt: gates == null || !m_Small ? ((float, float)?)null : (gates.Street, gates.StreetBack), gates: gates == null || m_Small ? ((float, float)?)null : (gates.Street, gates.StreetBack), house: gates != null && gates.House, ahead: m_Ahead, dress: dress, bridge: gates == null ? 0f : m_Bridge, cut: m_Banks, wells: cross == null ? wells : null, rising: cross == null ? rising : null, toward: m_Toward, flanks: m_Flanks);
+            bool ends = m_Role == Role.Upper && m_UpperEnds && floor != null && front != 0 && !more && HighEndFree(bent, plan);
+            StationShape Make(Mall mall, V3[][] passages = null, Cross.Record cross = null)
+            {
+                using var took_ = Timing.Of("shape");
+                var made = new StationShape(Settings.LookMark, points, front, back, plan: plan, depth: depth, floor: m_Banks != null ? m_CutFloor : floor == null ? StationSpec.UsualFloor : floor.Value - line.Origin.Y, ground: floor == null ? null : Feet(bent, plan, floor.Value, first, last, m_Posts, ends: ends, over: over, front: front, back: back), inside: StairsIn || over != null || m_Role == Role.Upper, extra: extra, at: moved,
+                more: more ? MoreParts() : null, cuts: more ? m_CutsAt.ToArray() : null, head: head ? street : (float?)null, shut: shut, cross: cross, wall: m_FirstWall, tower: over != null || HighClassic || gates != null || m_Role != Role.None ? 0 : Settings.Tower, towerApart: Shops.Possible, mall: mall, passages: passages, subway: subway, over: over, halt: gates == null || !m_Small ? ((float, float)?)null : (gates.Street, gates.StreetBack), gates: gates == null || m_Small ? ((float, float)?)null : (gates.Street, gates.StreetBack), house: gates != null && gates.House, ahead: m_Ahead, dress: dress, bridge: gates == null ? 0f : m_Bridge, cut: m_Banks, wells: cross == null ? wells : null, rising: cross == null ? rising : null, toward: m_Toward, flanks: m_Flanks, highEnd: ends, raised: raised == null ? null : Feet(bent, plan, raised.Value, first, last, m_Posts, raised: true), unwired: unwired);
+                if (cross == null && RearSkew is float skew) made.Spec.Skew = skew;       // else it is in the record
+                return made;
+            }
             m_Rises = false;
             if (front != 0) m_Shape = high ? Rising.Best((w, r) => { wells = w; rising = r; return Make(null); }, extra, Settings.Escalators, out m_Rises) : Make(null);
-            if (front != 0 && over == null && gates == null && m_Toward == 0 && Settings.Mall > 0 && m_Role == Role.None) { Mall mall = FindStore(m_Shape); if (mall != null) m_Shape = Make(mall); }
+            if (front != 0 && over == null && gates == null && m_Toward == 0 && Settings.Mall > 0 && m_Role == Role.None && m_Classic == null) { Mall mall = FindStore(m_Shape); if (mall != null) m_Shape = Make(mall); }
             if (front != 0 && (dress = Extras(m_Shape, survey)) != null) m_Shape = Make(m_Shape.Mall);
+            int wings = 0;
+            if (front != 0 && WingDoors(m_Shape) is ClassicForm doors) { (dress ??= new Dress()).Classic = doors; m_Shape = Make(m_Shape.Mall); wings = (doors.Right != null ? 1 : 0) + (doors.Left != null ? 1 : 0); }
             if (floor != null && front != 0) Hall(bent, plan);
             if (floor != null && front != 0 && m_Shape.Tower > 0) Legs(bent, plan, floor.Value);
             if (m_Dug && front != 0 && m_Shape.Works) m_Shape = WithFrontDoors(m_Shape);
@@ -745,13 +850,13 @@ namespace StationDisplayProto
             string curve = line.Straight || math.abs(line.Radius) > 5000f || line.Radius == 0f ? (Mod.Japanese ? "直線" : En("straight")) : (Mod.Japanese ? $"最小半径 {math.abs(line.Radius):0} m" : En($"tightest radius {math.abs(line.Radius):0} m"));
             string most = cut ? (Mod.Japanese ? "（最大）" : En(" (longest)")) : "";
             Tell($"長さ {line.Length:0} m{most}　{curve}　勾配 {math.abs(line.Slope) * 1000f:0.0} ‰", En($"Length {line.Length:0} m{most}, {curve}, slope {math.abs(line.Slope) * 100f:0.0}%"));
+            string height = floor != null ? (Mod.Japanese ? $"{(over != null ? "高架・道路の上" : m_ToGround ? "高架・片側は地上" : "高架駅")}（高さ {m_Above:0.0} m）" : En($"Elevated station{(over != null ? En(" over a road") : m_ToGround ? En(" with one side at ground level") : "")}, {m_Above:0.0} m high")) : m_Dug ? (Mod.Japanese ? $"掘割の駅（最大 {m_Deepest:0.0} m 下）" : En($"In a trench, up to {m_Deepest:0.0} m deep")) : m_OnGround ? (Mod.Japanese ? $"斜面の駅（地上側に駅舎、最大 {m_Above:0.0} m）" : En($"On a slope, hall on the ground-level side, up to {m_Above:0.0} m high")) : ground ? (Mod.Japanese ? "地上駅" : En("On the ground")) : "－";
             string cars = TrainLengths.Guide(line.Length, metro);
             Tell(cars, cars);
+            string sides = wings == 0 ? "" : Mod.Japanese ? (wings == 1 ? " ＋ 側面" : " ＋ 両側面") : wings == 1 ? En(", plus one side") : En(", plus both sides");
             string exits = front == 0 ? "－" : head ? (Mod.Japanese ? "正面" : En("Front")) : m_Toward != 0 ? (Mod.Japanese ? "交差する道路の側" + (m_Flanks == 0 ? "" : m_Flanks == 1 ? " ＋ 側面" : " ＋ 両側面") : En("Facing the crossing road") + (m_Flanks == 0 ? "" : m_Flanks == 1 ? En(", plus one side") : En(", plus both sides"))) : back ? (Mod.Japanese ? "両側" : En("Both sides")) : Mod.Japanese ? "片側" : En("One side");
-            string height = floor != null ? (Mod.Japanese ? $"{(over != null ? "高架・道路の上" : m_ToGround ? "高架・片側は地上" : "高架駅")}（高さ {m_Above:0.0} m）" : En($"Elevated station{(over != null ? En(" over a road") : m_ToGround ? En(" with one side at ground level") : "")}, {m_Above:0.0} m high")) : m_Dug ? (Mod.Japanese ? $"掘割の駅（最大 {m_Deepest:0.0} m 下）" : En($"In a trench, up to {m_Deepest:0.0} m deep")) : m_OnGround ? (Mod.Japanese ? $"斜面の駅（地上側に駅舎、最大 {m_Above:0.0} m）" : En($"On a slope, hall on the ground-level side, up to {m_Above:0.0} m high")) : ground ? (Mod.Japanese ? "地上駅" : En("On the ground")) : "－";
-            string rail = subway == null ? "" : metro ? (Mod.Japanese ? "（地下鉄）" : En(" (subway)")) : Mod.Japanese ? "（鉄道と地下鉄）" : En(" (railway and subway)");
-            m_Plan = $"PlanKind\t{height}{rail}\nPlanLength\t{line.Length:0} m\nPlanCurve\t{curve}{(Mod.Japanese ? $" ／ {math.abs(line.Slope) * 1000f:0.0} ‰" : $" / {math.abs(line.Slope) * 100f:0.0}%")}\nPlanPlatforms\t"
-                + (Mod.Japanese ? $"{plan.Platforms.Length} 面 {plan.Served} 線" : En($"{plan.Platforms.Length} for {plan.Served} track(s)")) + $"\nPlanTrains\t{TrainLengths.Short(line.Length, metro)}\nPlanHall\t{(gates != null ? FirstName(gates.House) : "")}{(!head ? Beside(moved) : Mod.Japanese ? "線路の先（行き止まり）" : En("Beyond the track ends (terminus)"))}{OtherPlaces()}{(m_Shape.Tower == 0 ? "" : Mod.Japanese ? $" ＋ 上に {m_Shape.Tower} 階のビル{(m_Shape.TowerApart ? "（" + Sold(m_Shape.Tower) + "）" : "")}" : En($", {m_Shape.Tower}-story building above{(m_Shape.TowerApart ? En($" ({Sold(m_Shape.Tower)})") : "")}"))}{(m_Shape.Mall == null ? "" : Mod.Japanese ? $" ＋ {BesideName(m_Shape.Mall)}" : En($", {BesideName(m_Shape.Mall)}"))}\nPlanExits\t{exits}{OtherExits()}";
+            m_Plan = $"PlanKind\t{height}\nPlanLength\t{line.Length:0} m\nPlanCurve\t{curve}{(Mod.Japanese ? $" ／ {math.abs(line.Slope) * 1000f:0.0} ‰" : $" / {math.abs(line.Slope) * 100f:0.0}%")}\nPlanPlatforms\t"
+                + (Mod.Japanese ? $"{plan.Platforms.Length} 面 {plan.Served} 線" : En($"{plan.Platforms.Length} (tracks: {plan.Served})")) + $"\nPlanTrains\t{TrainLengths.Short(line.Length, metro)}\nPlanHall\t{(gates != null ? FirstName(gates.House) : "")}{(!head ? Beside(moved) : Mod.Japanese ? "線路の先（行き止まり）" : En("Beyond the track ends (terminus)"))}{OtherPlaces()}{(m_Shape.Tower == 0 ? "" : Mod.Japanese ? $" ＋ 上に {m_Shape.Tower} 階のビル{(m_Shape.TowerApart ? "（" + Sold(m_Shape.Tower) + "）" : "")}" : En($", {m_Shape.Tower}-story building above{(m_Shape.TowerApart ? En($" ({Sold(m_Shape.Tower)})") : "")}"))}{(m_Shape.Mall == null ? "" : Mod.Japanese ? $" ＋ {BesideName(m_Shape.Mall)}" : En($", {BesideName(m_Shape.Mall)}"))}\nPlanExits\t{exits}{sides}{OtherExits()}";
             if (head) Tell("行き止まりの駅：線路の先に駅舎を建てます（階段なしで乗れます）", En("Terminus: the hall is built beyond the track ends, so passengers board without stairs"), TooltipColor.Success);
             else if (aside) Tell($"選んだ場所には道路や建物があるので、駅舎は一番近い空いた所（{Beside(moved)}）に置きます", En($"A road or building is in the way at the place you chose, so the hall goes to the nearest free place ({Beside(moved)})"), TooltipColor.Success);
             else if (moved != 0f && !m_ByHand && m_OnGround) Tell($"駅舎は、線路が地面に近い所（{Beside(moved)}）に置きます", En($"The hall goes where the track is close to the ground ({Beside(moved)})"), TooltipColor.Success);
@@ -781,7 +886,7 @@ namespace StationDisplayProto
                     En($"Note: {en}, a track that is not part of the station overlaps a platform (its trains would pass through it). ") + (inside ? En("Move the station or turn off \"Add outer platforms\"") : En("Move the station, or move that track away")), TooltipColor.Warning);
             }
             foreach (Survey.Miss m in missed) TellMissed(m);
-            if (extra > 0f && (m_TooLong || front == 0 && line.Length >= TrackRules.MinLength)) Tell("「駅舎の長さ」を短くすると、建てられることがあります", En("Reducing \"Hall length\" may let you build here"), TooltipColor.Warning);
+            if (extra > 0f && !grand && !dug && (m_TooLong || front == 0 && line.Length >= TrackRules.MinLength)) Tell("「駅舎の長さ」を短くすると、建てられることがあります", En("Reducing \"Hall length\" may let you build here"), TooltipColor.Warning);
             if (head) Tell("出入口：線路の先の正面（広場の小道を歩道や道路につなぐと乗客が来ます）", En("Entrance: at the front, beyond the track ends (connect the plaza path to a sidewalk or road so passengers can reach the station)"));
             else if (gates != null) Tell("出入口の前の小道の先を、歩道や道路につなぐと乗客が来ます", En("Connect the end of the path in front of the entrance to a sidewalk or road so passengers can reach the station"));
             else if (front != 0 && m_Toward != 0 && m_Flanks != 0) Tell($"出入口：交差する道路の側（駅舎の端）と、駅舎の側面 {m_Flanks} か所", En("Entrances at the end of the hall facing the crossing road, and on ") + (m_Flanks == 1 ? En("one side") : En("both sides")));
@@ -790,10 +895,10 @@ namespace StationDisplayProto
             else if (front != 0 && depth < Walkways.FullDepth) Tell($"出入口：両側（反対側は道路が近いので、広場の奥行きを {depth:0.0} m に狭めます）", En($"Entrances on both sides (a road is close on the other side, so the plaza there is only {depth:0.0} m deep)"));
             else if (front != 0) Tell("出入口：両側（小道の先を歩道や道路につなぐと乗客が来ます）", En("Entrances on both sides (connect the end of each path to a sidewalk or road so passengers can reach the station)"));
             else m_Allowed = false;
-            if (m_Fixed && Settings.ToStreet && m_AimNow.Look == 0 && m_Toward == 0 && floor != null && over == null && front != 0 && m_Role == Role.None) Tell("交差する道路に向けた出入口は付けられないので、線路の脇に付けます" + (NoDoors.Ja == null ? "" : "：" + NoDoors.Ja), En("The entrance cannot face the crossing road, so it goes beside the tracks") + (NoDoors.En == null ? "" : En(": ") + NoDoors.En), TooltipColor.Warning);
-            if (front != 0 && m_Toward == 0 && (m_Shape.Mall != null ? m_Site.ToRoad(m_LotFront, m_LotAway, true) : over != null ? OverToRoad(m_Shape) : gates != null ? m_Site.GateToRoad(bent, plan, front, gates.House ? ModernStation.OutOf(m_Shape.Spec) : 0f) : head ? m_Site.ToRoad(m_HeadFront, m_HeadAway, true) : m_Site.ToRoad(bent, plan, front, true)) > StreetReach) Tell("注意：駅前広場のすぐそば（8 m 以内）に道路がありません。電気と水道は道路から来るので、後で道路を寄せてください", En("Note: no road within 8 m of the station plaza; electricity and water come from roads, so build a road nearby later"), TooltipColor.Warning);
+            if (m_Fixed && Settings.ToStreet && m_Classic == null && m_AimNow.Look == 0 && m_Toward == 0 && floor != null && over == null && front != 0 && m_Role == Role.None) Tell("交差する道路に向けた出入口は付けられないので、線路の脇に付けます" + (NoDoors.Ja == null ? "" : "：" + NoDoors.Ja), En("The entrance cannot face the crossing road, so it goes beside the tracks") + (NoDoors.En == null ? "" : En(": ") + NoDoors.En), TooltipColor.Warning);
+            if (front != 0 && m_Toward == 0 && (m_Shape.Mall != null ? m_Site.ToRoad(m_LotFront, m_LotAway, true) : over != null ? OverToRoad(m_Shape) : ModernStation.IsTurned(m_Shape.Spec, front) ? QuarterToRoad(m_Shape.Spec, bent, front) : gates != null ? m_Site.GateToRoad(bent, plan, front, gates.House ? ModernStation.OutOf(m_Shape.Spec) : 0f) : head ? m_Site.ToRoad(m_HeadFront, m_HeadAway, true) : grand || dug ? RoadOver(bent, dug ? m_Shape.Plan : wide, front) : m_Shape.Spec.Flank is Flank flank ? RoadHigh(bent, plan, front, flank, floor ?? 0f) : m_Site.ToRoad(bent, plan, front, true)) > StreetReach) Tell("注意：駅前広場のすぐそば（8 m 以内）に道路がありません。電気と水道は道路から来るので、後で道路を寄せてください", En("Note: no road within 8 m of the station plaza; electricity and water come from roads, so build a road nearby later"), TooltipColor.Warning);
             if (back && m_Uneven) Tell("注意：反対側の出入口は地面との段差が大きめです。作った後に地面をならしてください", En("Note: there is a large step between the ground and the entrance on the other side; level the ground after building"), TooltipColor.Warning);
-            if (line.Length >= TrackRules.MinLength && m_Site.UnderStation(bent, plan, !head && gates == null)) Tell("注意：建物と重なっています", En("Note: it overlaps a building"), TooltipColor.Warning);
+            if (line.Length >= TrackRules.MinLength && m_Site.UnderStation(bent, plan, !head && gates == null && !grand && !dug)) Tell("注意：建物と重なっています", En("Note: it overlaps a building"), TooltipColor.Warning);
             if (!m_Fixed && m_Allowed && m_Shape.Works && !m_Looking)
             {
                 // the same before the end is chosen, so that a click does not find something new; when that takes long, only once the cursor rests
@@ -811,7 +916,7 @@ namespace StationDisplayProto
                     if (Settings.Escalators && cross.Stairs.Count > 0) (dress ??= new Dress()).Moving = KeepTo();        // on the stairs between the platforms
                     m_Shape = Make(null, null, cross);
                 }
-                else if (m_Allowed && Settings.Links && over == null && gates == null && !m_Dug && m_Toward == 0)
+                else if (m_Allowed && Settings.Links && m_Classic == null && over == null && gates == null && !m_Dug && m_Toward == 0)
                 {
                     List<V3[]> links = FindLinks(m_Shape, m_Now);
                     TellLinks();
@@ -859,12 +964,13 @@ namespace StationDisplayProto
             {
                 if (m_FreeLater) { depth = Walkways.FullDepth; return Nearer(line, plan); }      // as in Clear
                 bool road = right == Site.Thing.Road || left == Site.Thing.Road;
+                if (road && RefuseOver()) return 0;
                 Tell(road ? "駅前広場（16 m × 8 m）の場所に道路や線路があります。位置をずらすか、道路を離してください" : "駅前広場（16 m × 8 m）の場所に建物があります。位置をずらしてください",
                     road ? En("A road or track is in the way of the station plaza (16 m × 8 m); move the station or move the road away") : En("A building is in the way of the station plaza (16 m × 8 m); move the station"), TooltipColor.Error);
                 return 0;
             }
             int front = right != Site.Thing.Nothing ? -1 : left != Site.Thing.Nothing ? 1 : m_Prefer != 0 ? m_Prefer : Nearer(line, plan);
-            if (m_Prefer != 0 && front != m_Prefer)
+            if (m_Prefer != 0 && front != m_Prefer && !m_Guessed)
             {
                 bool street = (m_Prefer > 0 ? right : left) == Site.Thing.Road;
                 TellNotThere(street ? "駅前広場（16 m × 8 m）の場所に道路や線路があります" : "駅前広場（16 m × 8 m）の場所に建物があります", street ? En("a road or track is in the way of the station plaza (16 m × 8 m)") : En("a building is in the way of the station plaza (16 m × 8 m)"));
@@ -906,7 +1012,7 @@ namespace StationDisplayProto
             if (!heights.isCreated) return 0f;
             float worst = 0f;
             foreach (float x in new[] { plan.SquareX0, plan.SquareX0 + depth })
-                foreach (float z in m_Site.Floor == null ? new[] { StairEnd + m_Site.Extra, Walkways.SquareZ1(false, m_Site.Extra) } : new[] { Walkways.SquareZ0(true, m_Site.Extra), Walkways.SquareZ1(true, m_Site.Extra) })
+                foreach (float z in m_Site.Gate ? new[] { -Walkways.LotWidth * 4f, Walkways.LotWidth * 4f } : m_Site.Floor == null ? new[] { StairEnd + m_Site.Extra, Walkways.SquareZ1(false, m_Site.Extra) } : new[] { Walkways.SquareZ0(true, m_Site.Extra), Walkways.SquareZ1(true, m_Site.Extra) })
                 {
                     float3 p = F(StationShape.ToMap(line, line.Map(new V3(side * x, 0f, z))));
                     if (m_Site.Floor != null) p.y = m_Site.Floor.Value;
@@ -978,31 +1084,41 @@ namespace StationDisplayProto
                 bool moved = line.Mid != 0f;
                 if (off > MaxOffGround || high > MaxOffGround)
                     Refuse($"線路の周りに、線路より {math.max(off, high):0.0} m 高い地面があります。高架と掘割にまたがる駅は作れないので、地面をならすか、場所をずらしてください", En($"In some places, the ground beside the track is {math.max(off, high):0.0} m higher than the track. A station cannot be both elevated and in a trench, so level the ground or choose another location"));
-                else if (above < Viaduct.Least && m_Highest >= Viaduct.Least)
+                else if (above < Viaduct.Least && m_Highest >= Viaduct.Least && m_Role != Role.Lower)
                     Refuse($"線路が中央で低く、十分に高い所（{Viaduct.Least:0.0} m 以上）には駅舎を置けません。その場所の地面をならすか、駅を高い側へ延ばしてください",
                         En($"The track is low in the middle, and there is no room for the hall where the track is high enough ({Viaduct.Least:0.0} m or more). Level the ground there or extend the station toward the higher side"));
-                else if (above < Viaduct.Least && m_Highest > above + 0.1f)
+                else if (above < Viaduct.Least && m_Highest > above + 0.1f && m_Role != Role.Lower)
                     Refuse($"線路が一番高い所でも地面から {m_Highest:0.0} m しかありません（高架駅は {Viaduct.Least:0.0} m 以上の所が必要。地上駅は全体が {MaxOffGround:0.0} m 以内）", En($"Even at its highest, the track is only {m_Highest:0.0} m above the ground (an elevated station needs at least {Viaduct.Least:0.0} m somewhere; a ground station must stay within {MaxOffGround:0.0} m everywhere)"));
                 else if (above < Viaduct.Least)
                     Refuse($"線路が中央で地面から {math.max(above, 0f):0.0} m しかありません（高架駅は {Viaduct.Least:0.0} m 以上、地上駅は全体が {MaxOffGround:0.0} m 以内）", En($"In the middle the track is only {math.max(above, 0f):0.0} m above the ground (at least {Viaduct.Least:0.0} m for an elevated station; within {MaxOffGround:0.0} m everywhere for a ground station)"));
                 else if (above > Viaduct.Most)
                     Refuse($"線路が高すぎます（中央で地面から {above:0.0} m、{Viaduct.Most:0} m まで）", En($"The track is too high ({above:0.0} m above the ground in the middle, at most {Viaduct.Most:0} m)"));
-                else if (top - bottom > UnevenHall && (m_TooLong = true))
+                else if (m_Role != Role.Lower && top - bottom > UnevenHall && (m_TooLong = true))
                     Refuse($"中央の駅舎が建つ場所の地面に {top - bottom:0.0} m の高低差があります（{UnevenHall:0.0} m まで）。ならしてください", En($"The ground where the hall stands in the middle varies in height by {top - bottom:0.0} m (at most {UnevenHall:0.0} m); level it"));
                 else if (Narrow(plan, out float gap))
                     Refuse($"高架駅では、間にホームを置く線路どうしは {IslandGap:0.0} m 以上離れている必要があります（今は {gap:0.0} m）", En($"At an elevated station, tracks with a platform between them must be at least {IslandGap:0.0} m apart (now {gap:0.0} m)"));
+                else if (m_Role == Role.Lower)
+                {
+                    // nothing of it is on the ground but its columns
+                    if (m_ToGround) Refuse("駅の範囲が、地上と高架にまたがっています（全体が地上か、全体が高架の所だけ対応しています）", En("the track within the station is partly at ground level and partly elevated (it must be entirely one or the other)"));
+                    m_Above = above;
+                    floor = top;
+                }
                 else
                 {
                     // a low viaduct leaves little room for the hall: its floor goes down for that, and the game levels the ground to it.
                     // Not with the stairs outside, whose first steps would be in the earth
                     float room = above + ModernStation.Deck(line, m_Site.Extra), lack = ModernStation.GoodRoom - room;
-                    float dig = Settings.Inside ? math.clamp(lack, 0f, MostDig) : 0f;
+                    float dig = StairsIn ? math.clamp(lack, 0f, MostDig) : 0f;
+                    // both what is above it and its walls, which go down to 1.6 m, have to be enough for that
+                    m_HallMayRise = m_Role == Role.Upper && StairsIn ? math.min(math.min(1.5f - (top - bottom), -lack), above - Viaduct.Least) : 0f;
+                    float rise = m_Role == Role.Upper ? math.clamp(m_HallRise, 0f, math.max(0f, m_HallMayRise)) : 0f;
                     m_Above = above;
-                    floor = top - dig;
-                    m_Seen += $", elevated, {room:0.00} m under the viaduct, floor {dig:0.00} m down";
+                    floor = top - dig + rise;
+                    m_Seen += $", elevated, {room:0.00} m under the viaduct, floor {rise - dig:+0.00;-0.00} m";
                     if (dig >= 0.05f) Tell($"線路が低めなので、1 階の床を地面より {dig:0.0} m 下げて天井の高さを確保します", En($"The track is fairly low, so the ground floor of the hall is set {dig:0.0} m below the ground to give enough headroom"));
                     else if (lack > 0.2f) Tell($"注意：1 階の天井が低くなります（約 {room:0.0} m）。「階段を建物の中に入れる」をオンにすると、床を下げて高くできます", En($"Note: the ground floor will have a low ceiling (about {room:0.0} m); turn on \"Stairs inside the station hall\" to lower the floor for more headroom"), TooltipColor.Warning);
-                    if (moved && !m_ByHand && m_Dodged) Tell($"道路や建物を避けて、駅舎は一番近い空いた所（{Beside(-line.Mid)}）に置きます", En($"To avoid a road or building, the hall goes to the nearest free place ({Beside(-line.Mid)})"), TooltipColor.Success);
+                    if (moved && !m_ByHand && m_Dodged && RearSkew == null) Tell($"道路や建物を避けて、駅舎は一番近い空いた所（{Beside(-line.Mid)}）に置きます", En($"To avoid a road or building, the hall goes to the nearest free place ({Beside(-line.Mid)})"), TooltipColor.Success);
                     else if (moved && !m_ByHand)
                     {
                         bool toEnd = line.Mid < 0f;
@@ -1087,7 +1203,7 @@ namespace StationDisplayProto
                     if (above < Viaduct.Least || above > Viaduct.Most || top - bottom > UnevenHall || Bends(line, z)) continue;
                     if (z != 0f && plan.Spread != null) { Layout there = UnderTracks(plan, z); if (there == null || Narrow(there, out _)) continue; }
                     // stairs outside the building go on along the track, some two metres for every metre up
-                    if (Settings.Inside || d <= limit - 2f * above - 4f)
+                    if (StairsIn || d <= limit - 2f * above - 4f)
                     {
                         float least = LeastSide(points, plan, true);
                         return FreeHall(ref heights, line, plan, points, z, limit, at => { TerrainHeightData h = m_Terrain.GetHeightData(); return Look(ref h, line, plan, true, least, at) == Spot.Fine; });
@@ -1118,6 +1234,26 @@ namespace StationDisplayProto
             return false;
         }
 
+        private string m_NoSize = "";       // said below "Building size", too: the panel has room for three lines only
+        private bool m_NoHouse;             // the classic hall beside the tracks does not fit; nothing is built in its place
+        private readonly List<(float3 A, float3 B, float Wide)> m_NoRoom = new List<(float3, float3, float)>();     // where it would be, to be drawn in red
+
+        /// <summary>The classic hall always has the size the player chose: where that does not fit there is no station. "wide": along its front.</summary>
+        private void RefuseSize(float wide, (string Ja, string En) why)
+        {
+            string ja = $"幅 {wide:0} m の駅舎は、ここに入りません：{why.Ja}。「駅舎の大きさ」を小さくするか、場所を変えてください", en = En($"A hall {wide:0} m wide does not fit here: ") + why.En + En(". Reduce \"Building size\" or choose another place");
+            m_NoSize = Mod.Japanese ? ja : en;
+            Refuse(ja, en);
+        }
+
+        /// <summary>"on": from the plan of the hall, x along its front, z from the columns inwards.</summary>
+        private void ShowNoRoom(ClassicForm c, Func<float, float, float3> on)
+        {
+            float middle = (c.Back - c.Porch) / 2f, wing = (c.WingFront + c.WingBack) / 2f;
+            m_NoRoom.Add((on(-c.Ends, middle), on(c.Ends, middle), c.Back + c.Porch));
+            if (c.Wing > 0f) foreach (int g in new[] { -1, 1 }) m_NoRoom.Add((on(g * c.Ends, wing), on(g * c.Half, wing), c.WingBack - c.WingFront));
+        }
+
         private void Refuse(string ja, string en)
         {
             m_Allowed = false;
@@ -1127,10 +1263,13 @@ namespace StationDisplayProto
         private Posts m_Posts;      // of the station looked at; null = over a road, where it has its own
 
         /// <summary>The ground under every row of columns, from the track's height in the middle; not a number where a road is in the way.</summary>
-        private float[] Feet(Alignment line, Layout plan, float floor, float from, float to, Posts posts, bool bare = false)
+        private float[] Feet(Alignment line, Layout plan, float floor, float from, float to, Posts posts, bool bare = false, bool ends = false, bool raised = false, Over over = null, int front = 1, bool back = false)
         {
+            using var took_ = Timing.Of("feet");
             TerrainHeightData heights = m_Terrain.GetHeightData();
-            float[] rows = Viaduct.Rows(new StationSpec { From = from, To = to, Extra = m_Site.Extra, Bare = bare, Dress = new Dress { Posts = posts } });
+            if (m_Classic != null && heights.isCreated && over != null) return StrideFeet(line, plan, floor, from, to, over, back, front, ends, ref heights);
+            if (m_Classic != null && heights.isCreated && posts?.None != true) return StoneFeet(line, plan, from, to, posts, bare, ends, raised, ref heights);
+            float[] rows = Viaduct.Rows(new StationSpec { From = from, To = to, Extra = m_Site.Extra, Bare = bare, HighEnd = ends, Raised = raised, Dress = new Dress { Posts = posts } });
             var at = new List<float3>();
             foreach (float z in rows)
                 foreach (Layout.Platform p in plan.Platforms)
@@ -1143,6 +1282,16 @@ namespace StationDisplayProto
             bool[] street = m_Site.OnStreet(at, more);
             KeepOff(at, street, line, more);
             int n = plan.Platforms.Length;
+            // raised roads and tracks between the ground there and the platforms: no column goes through one
+            float across = math.max(math.abs(plan.Platforms[0].X0), math.abs(plan.Platforms[n - 1].X1)) + 2f;
+            List<(Colossal.Mathematics.Bezier4x3 Line, float Half, bool Track)> ways = m_Site.Streets(line, across, math.max(math.abs(from), math.abs(to)) + 2f);
+            bool Raised(float3 foot, float z, float around, float least)
+            {
+                float under = line.Origin.Y + line.Rise(z) + Viaduct.Under;
+                foreach (var w in ways) if (Site.Under(w.Line, w.Half + around, foot, out float y) && y > foot.y + least && y < under - 0.3f) return true;
+                return false;
+            }
+            for (int i = 0; i < street.Length; i++) if (!street[i]) street[i] = Raised(at[i], rows[i / n], 0.6f + more, Site.UnderTrack);
             var r = new float[rows.Length];
             for (int i = 0; i < r.Length; i++)
             {
@@ -1195,6 +1344,7 @@ namespace StationDisplayProto
             Site.Thing there = m_Site.InHall(line, plan, reach);
             if (m_FreeLater && which == "") return;      // it goes to a free place as soon as the end is chosen
             m_TooLong |= there != Site.Thing.Nothing;
+            if (there == Site.Thing.Road && which == "" && RefuseOver()) return;
             if (there == Site.Thing.Road) Refuse(which + "駅舎や階段の下の部分に、道路や線路が通っています。位置をずらす" + (m_Site.Extra > 0f ? "か、「駅舎の長さ」を短く" : "ように") + "してください（ホームの下を道路が通るのは問題ありません）", En("A road or track runs where the hall or the foot of its stairs would be; choose another place (roads under the platforms are fine)") + (m_Site.Extra > 0f ? En(", or reduce \"Hall length\"") : ""));
             else if (there == Site.Thing.Building) Refuse(which + "駅舎や階段の場所に建物があります。位置をずらしてください", En("A building stands where the hall or its stairs would be; choose another place"));
         }
@@ -1203,12 +1353,12 @@ namespace StationDisplayProto
 
         private void Mark(float3 at, bool good)
         {
-            OverlayRenderSystem.Buffer buffer = m_Overlay.GetBuffer(out JobHandle dependencies);
+            var buffer = new Paint(m_Overlay.GetBuffer(out JobHandle dependencies), null);
             dependencies.Complete();
             Circle(buffer, good ? s_Good : Bad, at, 9f);
         }
 
-        private void Circle(OverlayRenderSystem.Buffer buffer, Color color, float3 at, float size)
+        private void Circle(Paint buffer, Color color, float3 at, float size)
         {
             bool high = High(at);
             if (high) at.y += OverRail;
@@ -1227,13 +1377,16 @@ namespace StationDisplayProto
         /// <summary>"spots": also where the hall can stand; "none": a place where it cannot, at the cursor.</summary>
         private void Draw(bool spots, float none)
         {
-            OverlayRenderSystem.Buffer buffer = m_Overlay.GetBuffer(out JobHandle dependencies);
+            bool seen = !m_Waiting || m_Painted.Count == 0;       // while it is being worked out the last one counts
+            if (seen) m_Painted.Clear();
+            var buffer = new Paint(m_Overlay.GetBuffer(out JobHandle dependencies), seen ? m_Painted : null);
             dependencies.Complete();
             Circle(buffer, m_Allowed ? s_Good : Bad, m_Start.Position, 5f);
             DrawAcross(buffer);
             DrawWorst(buffer);
+            foreach ((float3 p, float3 q, float wide) in m_NoRoom) buffer.DrawCurve(BadHall, BadHall, 0f, OverlayRenderSystem.StyleFlags.Projected, new Bezier4x3(p, math.lerp(p, q, 1f / 3f), math.lerp(p, q, 2f / 3f), q), wide, default);
             if (spots) { DrawSpots(buffer); DrawDoors(buffer); }
-            if (!float.IsNaN(none) && m_Shape != null) DrawNoHall(buffer, none);
+            if (!float.IsNaN(none) && m_Shape != null) DrawNoHall(buffer.Unseen, none);
             if (m_Shape == null)
             {
                 foreach (Bezier4x3 way in m_Way)
@@ -1258,12 +1411,13 @@ namespace StationDisplayProto
             if (line.Length < TrackRules.MinLength) return;
             if (!m_Shape.Works && m_Site.Floor != null) { Band(buffer, line, 0f, math.max(line.Z0, -Viaduct.End(m_Site.Extra)), math.min(line.Z1, Viaduct.End(m_Site.Extra)), Viaduct.HallX(plan) * 2f, BadHall); return; }       // elevated, but there is no room for a square
             foreach (StationShape.Section o in m_Shape.Sections) if (!o.Bare) DrawHall(buffer, o);
+            DrawWings(buffer);
             if (m_Shape.Mall != null) DrawStore(buffer);
             if (m_Shape.Passages != null) DrawLinks(buffer);
             if (m_Shape.Cross != null) DrawCross(buffer, m_Shape);
         }
 
-        private void DrawHall(OverlayRenderSystem.Buffer buffer, StationShape.Section o)
+        private void DrawHall(Paint buffer, StationShape.Section o)
         {
             Alignment line = o.Bent;
             Layout plan = o.Plan;
@@ -1272,6 +1426,7 @@ namespace StationDisplayProto
             float down = o.Elevated ? o.Floor : 0f;
             if (spec.Head) { DrawHead(buffer, o); return; }
             if (spec.Over != null) { DrawOver(buffer, o); return; }
+            if (spec.HighEnd) { float wide = ModernStation.HighEndHalf(plan, out float centre) * 2f; Band(buffer, line, centre, spec.Z1, spec.Last, wide, way); }
             if (o.Gate)
             {
                 foreach (int side in new[] { o.Front, -o.Front })
@@ -1280,6 +1435,11 @@ namespace StationDisplayProto
                     Layout.Platform p = side > 0 ? plan.Platforms[plan.Platforms.Length - 1] : plan.Platforms[0];
                     bool house = ModernStation.HouseOn(spec, side);
                     float back = side > 0 ? p.X1 : -p.X0, foot = back + ModernStation.GateFoot(spec, side == o.Front ? o.Street : o.StreetBack, house), last = plan.SquareX0 + (house ? ModernStation.OutOf(spec) : 0f) + (m_Shape.GateLot && o == m_Shape.Sections[0] && side == o.Front ? Walkways.FullDepth : o.Depth), z = ModernStation.GateAt(spec), wide = house ? ModernStation.HouseHalf : ModernStation.GateHalf;
+                    if (house && ModernStation.IsTurned(spec, side))
+                    {
+                        DrawQuarter(buffer, spec.Dress.Classic, OnQuarter(spec, line, side), hall, ModernStation.AheadAt(spec, 0f), ClassicForm.GateFace);
+                        continue;
+                    }
                     float from = house && spec.Ahead != null ? spec.Ahead.Reach(side, -1) : wide, to = house && spec.Ahead != null ? spec.Ahead.Reach(side, 1) : wide;
                     if (house && spec.Ahead != null) DrawAhead(buffer, line, side, back, spec, side == o.Front ? o.Street : o.StreetBack, z, from, to, hall);
                     else Band(buffer, line, side * (back + foot) / 2f, z - from, z + to, foot - back, house ? hall : entry);
@@ -1292,7 +1452,8 @@ namespace StationDisplayProto
                 }
                 return;
             }
-            if (o.Elevated) Band(buffer, line, 0f, -Viaduct.End(spec.Extra), Viaduct.End(spec.Extra), Viaduct.HallX(plan) * 2f, hall, down);
+            if (spec.Grand != null) { DrawOverTracks(buffer, o, hall, entry); return; }
+            if (o.Elevated) { Band(buffer, line, 0f, -Viaduct.End(spec.Extra), Viaduct.End(spec.Extra), Viaduct.HallX(plan) * 2f, hall, down); if (spec.Flank != null) DrawFlank(buffer, o, hall, line.Origin.Y + spec.Floor); }
             else
             {
                 float end = spec.HallEnd, foot = StairEnd + spec.Extra;
@@ -1308,13 +1469,14 @@ namespace StationDisplayProto
             foreach (int side in new[] { o.Front, -o.Front })
             {
                 if (side != o.Front && !o.Back) break;
+                if (ModernStation.IsTurned(spec, side)) continue;       // with the hall
                 float deep = side == o.Front ? Walkways.FullDepth : o.Depth;
-                Band(buffer, line, side * (plan.SquareX0 + deep / 2f), Walkways.SquareZ0(o.Elevated, spec.Extra), Walkways.SquareZ1(o.Elevated, spec.Extra), deep, m_Allowed ? s_Square : Bad, down);
+                Band(buffer, line, side * (plan.SquareX0 + spec.Aside(side) + deep / 2f), Walkways.SquareZ0(o.Elevated, spec.Extra), Walkways.SquareZ1(o.Elevated, spec.Extra), deep, m_Allowed ? s_Square : Bad, down);
             }
         }
 
         /// <summary>The building of a plugin, straight as it is, and the way to it.</summary>
-        private static void DrawAhead(OverlayRenderSystem.Buffer buffer, Alignment line, int side, float back, StationSpec spec, float street, float z, float from, float to, Color color)
+        private static void DrawAhead(Paint buffer, Alignment line, int side, float back, StationSpec spec, float street, float z, float from, float to, Color color)
         {
             float near = back + ModernStation.AheadAt(spec, street), deep = spec.Ahead.Deep;
             float3 On(float x) => F(StationShape.ToMap(line, line.Map(new V3(side * x, 0f, z))));
@@ -1328,14 +1490,13 @@ namespace StationDisplayProto
         }
 
         /// <summary>On the ground, or at the height of the track when that is a viaduct; "down": what lies on the ground under one.</summary>
-        private void Band(OverlayRenderSystem.Buffer buffer, Alignment line, float x, float from, float to, float width, Color color, float down = 0f)
+        private void Band(Paint buffer, Alignment line, float x, float from, float to, float width, Color color, float down = 0f)
         {
-            List<V3> p = StationShape.Beside(line, x, from, to);
             bool high = Raised && down == 0f;
             float lift = high ? 0.5f /* on the platforms */ : down;
-            for (int i = 0; i < p.Count; i += 4)
+            foreach (Bezier4x3 way in CurvesOf(line, x, from, to))
             {
-                var c = new Bezier4x3(F(p[i]), F(p[i + 1]), F(p[i + 2]), F(p[i + 3]));
+                Bezier4x3 c = way;
                 c.a.y += lift; c.b.y += lift; c.c.y += lift; c.d.y += lift;
                 buffer.DrawCurve(color, color, 0f, high ? 0 : OverlayRenderSystem.StyleFlags.Projected, c, width, default);
             }
@@ -1389,13 +1550,51 @@ namespace StationDisplayProto
         protected override void OnUpdate()
         {
             List<StationToolSystem.Line> lines = m_Tools.activeTool == m_Tool ? m_Tool.Lines : m_Tools.activeTool == m_Switches ? m_Switches.Lines : DisplaySystem.Current?.MovingLines;
+            int n = 0;
             for (int i = 0; i < (lines?.Count ?? 0); i++)
+                foreach (string part in PartsOf(lines[i].Text))
+                {
+                    if (n == m_Tips.Count) m_Tips.Add(new StringTooltip { path = "stationDisplayTool" + n });
+                    m_Tips[n].value = Game.UI.Localization.LocalizedString.Value(part);
+                    m_Tips[n].color = lines[i].Color;
+                    AddMouseTooltip(m_Tips[n++]);
+                }
+        }
+
+        private const int Widest = 84;      // letters; those of Japanese and Chinese count twice
+        private readonly Dictionary<string, List<string>> m_Parts = new Dictionary<string, List<string>>();
+
+        /// <summary>The game writes a tip on one line however long it is, and beyond the edge of the screen: one that is too long goes on in the next one.</summary>
+        private List<string> PartsOf(string text)
+        {
+            if (m_Parts.TryGetValue(text, out List<string> r)) return r;
+            if (m_Parts.Count > 60) m_Parts.Clear();
+            return m_Parts[text] = Wrap(text);
+        }
+
+        internal static List<string> Wrap(string text)
+        {
+            var r = new List<string>();
+            int Wide(char c) => c >= '\u2E80' ? 2 : 1;
+            int whole = 0;
+            foreach (char c in text) whole += Wide(c);
+            int from = 0;
+            while (whole > Widest)
             {
-                if (i == m_Tips.Count) m_Tips.Add(new StringTooltip { path = "stationDisplayTool" + i });
-                m_Tips[i].value = Game.UI.Localization.LocalizedString.Value(lines[i].Text);
-                m_Tips[i].color = lines[i].Color;
-                AddMouseTooltip(m_Tips[i]);
+                // the last end of a sentence that fits, else of a part of one, else between two words
+                int best = -1, rank = 0, wide = 0;
+                for (int i = from; i < text.Length - 1 && (wide += Wide(text[i])) <= Widest; i++)
+                {
+                    char c = text[i], next = text[i + 1];
+                    int now = c == '。' || c == '.' && next == ' ' ? 3 : c == '：' || c == '、' || c == '，' || c == '；' || (c == ',' || c == ';' || c == ':') && next == ' ' ? 2 : c == ' ' ? 1 : 0;
+                    if (now > 0 && wide > Widest / 3 && now >= rank) { best = i; rank = now; }
+                }
+                if (best < 0) break;
+                r.Add(text.Substring(from, best + 1 - from).Trim());
+                for (; from <= best; from++) whole -= Wide(text[from]);
             }
+            r.Add(text.Substring(from).Trim());
+            return r;
         }
     }
 }

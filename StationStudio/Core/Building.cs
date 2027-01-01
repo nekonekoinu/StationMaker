@@ -97,14 +97,16 @@ namespace StationStudio
         static Form Named(string s) { foreach (Form k in Kinds) if (Word(k) == s) return k; throw new InvalidDataException($"there is no form \"{s}\"; possible are {string.Join(", ", Kinds.Select(Word))}"); }
 
         public static readonly Building Modern = new Building("modern", new Names("Modern station", "モダン駅舎", "现代站房", "現代站房"), Form.All);
-        static volatile IReadOnlyList<Building> s_All = new[] { Modern };
+        /// <summary>A great hall of stone behind giant columns, see ClassicHall. Its size is one of the choices of a station (Dress.Classic).</summary>
+        public static readonly Building Classic = new Building("classic", new Names("Classic station", "クラシック駅舎", "古典站房", "古典站房"), Form.Head | Form.Ground | Form.Elevated | Form.Slope | Form.Cut | Form.Cross | Form.Road);
+        static volatile IReadOnlyList<Building> s_All = new[] { Modern, Classic };
         /// <summary>In the order of the list.</summary>
         public static IReadOnlyList<Building> All => s_All;
 
         /// <summary>Takes those of these plugins in that have a look, in place of those of an earlier call.</summary>
         internal static void Take(IEnumerable<Recipe> looks)
         {
-            var all = new List<Building> { Modern }; foreach (Recipe r in looks) if (!all.Contains(r.Building)) all.Add(r.Building); s_All = all;
+            var all = new List<Building> { Modern, Classic }; foreach (Recipe r in looks) if (!all.Contains(r.Building)) all.Add(r.Building); s_All = all;
         }
 
         public static bool Has(string id) => s_All.Any(b => b.Id == id);

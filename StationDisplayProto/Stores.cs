@@ -139,7 +139,7 @@ namespace StationDisplayProto
             return null;
         }
 
-        private void DrawStore(Game.Rendering.OverlayRenderSystem.Buffer buffer)
+        private void DrawStore(Paint buffer)
         {
             foreach (var (a, b, wide, store) in m_StoreBands)
             {

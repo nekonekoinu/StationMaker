@@ -17,9 +17,10 @@ namespace StationStudio
             {
                 // At a terminus the street faces the end wall, across the tracks.
                 StationSpec s = shape.Spec;
-                ModernStation.HeadHalf(s.Plan, out float centre);
-                float half = ModernStation.HeadWidth(s.Plan) * 4f - .3f;
-                float start = ModernStation.HeadDeep - .15f, end = ModernStation.HeadLot * 8f - .3f;
+                ModernStation.HeadHalf(s.Plan, out float centre, s.Dress.Classic);
+                float half = ModernStation.HeadWidth(s.Plan, s.Dress.Classic) * 4f - .3f;
+                // the wings of a grand hall stand far back beside its porch
+                float start = s.Dress.Classic is ClassicForm c && c.Grand && c.Wings ? ModernStation.HeadEdge(c) - c.Porch - c.WingFront - .5f : ModernStation.HeadEdge(s.Dress.Classic) - ModernStation.HeadLanding - .15f, end = ModernStation.HeadCells(s.Dress.Classic) * 8f - .3f;
                 Vector3 Point(float x, float z) => ToBuilding(InHead(s, centre + x, s.Street - s.PlatformTop, z));
                 result.Add(new[] { Point(-half, start), Point(-half, end), Point(half, end), Point(half, start) });
                 facing.Add(Facing.End);
@@ -104,6 +105,33 @@ namespace StationStudio
                     if (side < 0) Array.Reverse(strip);
                     result.Add(strip);
                     facing.Add(s.Over != null ? side > 0 ? Facing.RightOver : Facing.LeftOver : side > 0 ? Facing.Right : Facing.Left);
+                    if (ModernStation.IsTurned(s, side))
+                    {
+                        // round a hall that is turned: from the strip beside the platforms, which bends with the track, to its far side, which does not
+                        ClassicForm c = s.Dress.Classic; TurnedPlace t = ModernStation.Turned(s, side, line); int faces = c.Faces(side); float mid = s.Flank != null ? 0f : ModernStation.GateAt(s), a = -c.Porch, d = c.Back + (shape.Cross?.AtBack != null ? -0.6f : 2f), down = s.Flank != null ? .02f : s.PlatformTop - s.Street; int parts = (int)MathF.Ceiling((d - a) / 4f); var round = new Vector3[2 * parts + 2];
+                        Vector3 Far(float x, float z) { Vector3 p = t.At(x, z); p.Y -= down; return section == shape.Sections[0] ? ToBuilding(p) : FromMap(StationShape.ToMap(line, p)); }
+                        // where the line across the building at "z" meets that strip
+                        Vector3 origin = Far(0f, 0f), deep = Vector3.Normalize(Far(0f, 1f) - origin); Vector3 Beside(float z) { float at = mid + faces * (c.GateMid - z); for (int n = 0; n < 6; n++) at -= faces * (z - Vector3.Dot(Point(outer - .1f, at) - origin, deep)); Vector3 p = Point(outer - .1f, at); p.Y = origin.Y /* on the ground, not at the platforms */; return p; }
+                        float edge = c.Turn * (c.Half + 2f);
+                        for (int i = 0; i <= parts; i++) { float z = faces > 0 ? d + (a - d) * i / parts : a + (d - a) * i / parts; round[i] = Beside(z); round[round.Length - 1 - i] = Far(edge, z); }
+                        if (side < 0) Array.Reverse(round); result.Add(round); facing.Add(side > 0 ? Facing.Right : Facing.Left);
+                        // and before its front, all the way to the street there
+                        float end = c.LotZ - LotDepth * 4f + .3f; result.Add(edge > 0f ? new[] { Far(edge, a), Far(edge, end), Beside(end), Beside(a) } : new[] { Beside(a), Beside(end), Far(edge, end), Far(edge, a) }); facing.Add(Facing.End); continue;
+                    }
+                    if (s.Flank is Flank flank && flank.Side == side)
+                    {
+                        // round the classic hall in front of the tracks
+                        float half = flank.Form.Half + (shape.Cross != null ? 0.5f : 2f) /* the lower platforms may be near */, end = plan.SquareX0 + flank.Aside + FullDepth - .3f, from = MathF.Max(z0, -half), to = MathF.Min(z1, half);
+                        if (shape.Cross != null)
+                        {
+                            // never on the platforms or the tracks of the station below
+                            StationShape low = shape.Cross.Lower; var its = new Survey(low.Line); Layout under = low.Plan; float a0 = MathF.Min(under.Tracks[0] - 2f, under.LeftSide ? under.Platforms[0].X0 : float.MaxValue) - .3f, a1 = MathF.Max(under.Tracks[under.Tracks.Length - 1] + 2f, under.RightSide ? under.Platforms[under.Platforms.Length - 1].X1 : float.MinValue) + .3f;
+                            bool Hits(float z) { for (float x = outer; ; x += 1f) { float q = MathF.Min(x, end); if (its.Locate(ToMap(Point(q, z)), out float u, out _, out float v, 60f) && v > low.Line.Z0 - 1f && v < low.Line.Z1 + 1f && u > under.At(a0, v) && u < under.At(a1, v)) return true; if (q >= end) return false; } }
+                            while (from < -Flank.Half && Hits(from)) from += .5f; while (to > Flank.Half && Hits(to)) to -= .5f;
+                        }
+                        int parts = Math.Max(1, (int)MathF.Ceiling((to - from) / 4f)); var round = new Vector3[2 * parts + 2]; for (int i = 0; i <= parts; i++) { float z = from + (to - from) * i / parts; round[i] = Point(outer - .1f, z); round[round.Length - 1 - i] = Point(end, z); }
+                        if (side < 0) Array.Reverse(round); result.Add(round); facing.Add(side > 0 ? Facing.Right : Facing.Left);
+                    }
                     if (s.Ahead != null && ModernStation.HouseOn(s, side))
                     {
                         // around a building of a plugin, which may reach far beyond that
@@ -114,13 +142,14 @@ namespace StationStudio
                 }
             }
             if (shape.Cross != null) BesideLower(shape, result, facing);
+            if (shape.Dress != null && shape.Dress.Unpaved) OnlyEntrances(result, facing);
             return result;
         }
 
         /// <summary>Beside the platforms of the track that crosses under the station, from end to end but not in the hall.</summary>
         void BesideLower(StationShape shape, List<Vector3[]> result, List<Facing> facing)
         {
-            StationShape low = shape.Cross.Lower;
+            StationShape low = shape.Cross.Lower; if (low.Raised != null) return;       // it stands on columns
             Alignment line = low.Bent;
             Layout plan = low.Plan;
             var above = new Survey(shape.Line);
@@ -135,6 +164,7 @@ namespace StationStudio
                 Vector3 Map(float x, float z) => StationShape.ToMap(line, line.Map(new Vector3(side * x, 0f, z)));
                 bool Hall(float z)
                 {
+                    if (shape.Cross.AtBack is Cross.Rear r && r.Side == side && z > r.Z0 - 0.5f && z < r.Z1 + 0.5f) return true;
                     foreach (float x in new[] { inner, inner + 1.7f, inner + 3.4f, outer })
                         if (above.Locate(Map(x, z), out float across, out _, out float along, 60f) && MathF.Abs(across) < hall && MathF.Abs(along) < end) return true;
                     return false;

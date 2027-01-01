@@ -33,6 +33,7 @@ namespace StationDisplayProto
             m_Entry = m_SlopeEntry = 0;
             m_Bridge = 0f;
             m_Banks = null;
+            m_Classic = null;
             m_Spots = m_MoreSpots = Array.Empty<Spot>();
             m_More.Clear();
             m_Trying = float.NaN;
@@ -189,7 +190,7 @@ namespace StationDisplayProto
             Tell($"長さ {line.Length:0} m{(cut ? "（このデザインの駅の長さ）" : "")}　{curve}　勾配 {math.abs(line.Slope) * 1000f:0.0} ‰", En($"Length {line.Length:0} m{(cut ? En(" (the length of this station design)") : "")}, {curve}, slope {math.abs(line.Slope) * 100f:0.0}%"));
             string cars = TrainLengths.Guide(line.Length, metro);
             Tell(cars, cars);
-            m_Plan = $"PlanKind\t{(Mod.Japanese ? $"{(under ? "高架・道路の上" : "高架駅")}（高さ {up:0.0} m）{(subway == null ? "" : "（地下鉄）")}" : En($"Elevated station{(under ? En(" over a road") : "")} (height {up:0.0} m){(subway == null ? "" : En(" (subway)"))}"))}\nPlanLength\t{line.Length:0} m\nPlanCurve\t{curve} ／ {math.abs(line.Slope) * 1000f:0.0} ‰\nPlanPlatforms\t"
+            m_Plan = $"PlanKind\t{(Mod.Japanese ? $"{(under ? "高架・道路の上" : "高架駅")}（高さ {up:0.0} m）" : En($"Elevated station{(under ? En(" over a road") : "")} (height {up:0.0} m)"))}\nPlanLength\t{line.Length:0} m\nPlanCurve\t{curve} ／ {math.abs(line.Slope) * 1000f:0.0} ‰\nPlanPlatforms\t"
                 + (Mod.Japanese ? $"{g.Waiting.Count} 面 2 線" : En($"Platforms: {g.Waiting.Count}, tracks: 2")) + $"\nPlanTrains\t{TrainLengths.Short(line.Length, metro)}\nPlanHall\t{(Mod.Japanese ? "駅舎の形のまま" : En("Original hall shape"))}\nPlanExits\t{(Mod.Japanese ? $"{g.Exits.Count} か所" : "" + g.Exits.Count)}";
 
             float tightest = 0f, steepest = 0f;
@@ -205,7 +206,7 @@ namespace StationDisplayProto
         }
 
         /// <summary>The model's outline, its platforms, and the squares before its exits.</summary>
-        private void DrawGuest(OverlayRenderSystem.Buffer buffer)
+        private void DrawGuest(Paint buffer)
         {
             Guest g = m_Shape.Guest;
             Alignment line = m_Shape.Bent;

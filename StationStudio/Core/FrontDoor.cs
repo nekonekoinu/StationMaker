@@ -26,7 +26,7 @@ namespace StationStudio
         /// <summary>depth: of the square on this side.</summary>
         public static bool Fits(StationSpec s, int side, float depth)
         {
-            if (s.Cut == null || s.Gate || s.Bare || s.Elevated || s.Tower > 0 || side != s.Front && !s.Back) return false;
+            if (s.Cut == null || s.Grand != null || s.Gate || s.Bare || s.Elevated || s.Tower > 0 || side != s.Front && !s.Back) return false;
             float rise = Rise(s, side); if (!(rise > 0.02f && rise < Walkways.ShortExit) || WalkX(s, side) > s.Plan.SquareX0 + depth - 0.8f || s.Z0 > Z0 - 1f || s.Z1 < WalkEnd(s) - 1f) return false;
             float before = s.Cut.Beside(s, side, Z0 - 0.5f); if (s.Floor - before < 0.02f) return false;
             for (float z = Z0 + 1.5f; z <= WalkEnd(s); z += 2f) { float y = s.Cut.Beside(s, side, z); if (MathF.Abs(y - before) > 0.35f) return false; before = y; }

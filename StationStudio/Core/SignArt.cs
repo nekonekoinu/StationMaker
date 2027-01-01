@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Numerics;
 
 namespace StationStudio
@@ -99,10 +100,33 @@ namespace StationStudio
         /// <summary>A station's own picture: above the long sign (1024 x 128), below the board on the platforms (1024 x 384).</summary>
         public const int PlateW = 1024, PlateH = 512, LongH = 128;
 
-        /// <summary>name = null: the word for station.</summary>
-        public static Canvas Plate(string name, string language, Fonts f)
+        /// <summary>Letters with serifs, for the classic building.</summary>
+        public static Fonts SerifsFor(string language, string folder)
         {
-            var c = new Canvas(PlateW, PlateH); Words w = s_Words[Known(language)], e = s_Words["en-US"]; bool own = !string.IsNullOrWhiteSpace(name); name = own ? name.Trim() : w.Station;
+            string first; switch (language) { case "ja-JP": first = "yumindb.ttf"; break; case "ko-KR": first = "batang.ttc"; break; case "zh-HANS": first = "msyhbd.ttc"; break; case "zh-HANT": first = "msjhbd.ttc"; break; /* their serifs are too thin for a sign */ default: first = "georgiab.ttf"; break; }
+            var files = new List<string> { first, "georgiab.ttf", "timesbd.ttf" }; if (language == "ja-JP") files.Insert(1, "msmincho.ttc"); foreach (string f in s_Files) files.Add(f);
+            return new Fonts(files.Distinct().Select(f => Path.Combine(folder, f)));
+        }
+
+        const int Lime = 0xD3C9B4, Bronze = 0x4A3826;
+
+        /// <summary>That of the classic building: letters of bronze on a tablet of stone, and boards the colour of cream.</summary>
+        static Canvas Tablet(string name, string second, string below, Fonts f, string language, Fonts plain)
+        {
+            var c = new Canvas(PlateW, TabletH); TabletSigns(c, language, plain); c.Rect(0, 0, PlateW, LongH, Lime); foreach (int y in new[] { 7, LongH - 11 }) c.Rect(8, y, PlateW - 8, y + 4, Bronze); foreach (int x in new[] { 8, PlateW - 12 }) c.Rect(x, 7, x + 4, LongH - 7, Bronze);
+            const float size = 76f, gap = 30f; float room = PlateW - 90, a = MathF.Min(f.Width(name, size), second != null ? room * .55f : room), b = second != null ? gap + MathF.Min(f.Width(second, size * .74f), room - a - gap) : 0f, x0 = (PlateW - a - b) / 2; f.Text(c, name, x0, LongH / 2, size, Bronze, 0f, a + .5f); if (second != null) f.Text(c, second, x0 + a + gap, LongH / 2 + 3, size * .74f, Bronze, 0f, b - gap + .5f);
+            c.Rect(0, LongH, PlateW, PlateH, 0xE9E1CF); c.Rect(0, 384, PlateW, 390, Bronze); c.Rect(0, 414, PlateW, 420, Bronze); c.Rect(476, 378, 548, 426, Bronze);
+            f.Text(c, Short(name), PlateW / 2, 252, 146, Bronze, .5f, PlateW - 90); f.Text(c, below, PlateW / 2, 470, 46, Bronze, .5f, PlateW - 90); return c;
+
+            string Short(string n) => n.Length > 1 && n.EndsWith("駅", StringComparison.Ordinal) ? n.Substring(0, n.Length - 1) : n;
+        }
+
+        /// <summary>name = null: the word for station.</summary>
+        public static Canvas Plate(string name, string language, Fonts f, bool classic = false, Fonts plain = null)
+        {
+            Words w = s_Words[Known(language)], e = s_Words["en-US"]; bool own = !string.IsNullOrWhiteSpace(name); name = own ? name.Trim() : w.Station;
+            if (classic) return Tablet(name, !own && w != e ? e.Station : null, own ? (w == e ? w.Station : w.Station + "  " + e.Station) : w != e ? e.Station : "", f, language, plain ?? f);
+            var c = new Canvas(PlateW, PlateH);
             c.Rect(0, 0, PlateW, LongH, Navy); const float size = 78f, icon = 88f, gap = 26f; bool two = !own && w != e; string second = e.Station;
             float room = PlateW - 60 - icon * .72f - gap, a = MathF.Min(f.Width(name, size), two ? room * .5f : room), b = two ? gap + f.Width(second, size * .74f) : 0f, x = (PlateW - (icon * .72f + gap + a + b)) / 2;
             Train(c, x, (LongH - icon) / 2, icon, White, Navy); x += icon * .72f + gap; f.Text(c, name, x, LongH / 2, size, White, 0f, a + .5f); if (two) f.Text(c, second, x + a + gap, LongH / 2 + 3, size * .74f, White);

@@ -194,6 +194,7 @@ namespace StationDisplayProto
         /// <summary>Several changes in a row are looked at once, shortly after the last, but not later than a few seconds after the first.</summary>
         public void TracksChanged()
         {
+            m_Once = false;
             if (m_CheckTracks == 0) m_TracksHeld = 0;
             if (m_TracksHeld < 200) { m_TracksHeld += 10 - m_CheckTracks; m_CheckTracks = 10; }
             m_CheckAnnexes = 90; m_CheckTowers = 3;
@@ -358,6 +359,22 @@ namespace StationDisplayProto
             }
             catch (Exception e) { if (m_EndsTold != "failed") Mod.Log.Error(e, "Could not look at the ends of the stations"); m_EndsTold = "failed"; }
         }
+        /// <summary>Does the game know the surface of every platform? Else nobody gets there.</summary>
+        private void LookAtFloors()
+        {
+            try
+            {
+                Dictionary<Entity, StationShape> ours = WorkingStations();
+                using NativeArray<Entity> stations = m_Buildings.ToEntityArray(Allocator.Temp);
+                int mended = 0;
+                foreach (Entity e in stations) if (ours.TryGetValue(EntityManager.GetComponentData<PrefabRef>(e).m_Prefab, out StationShape s)) mended += (m_Floors ??= new FloorCheck(EntityManager)).Mend(e, $"{s.Name} {e.Index}", With(e));
+                if (mended > 0) m_CheckEnds = 120;        // and once more, whether the game sees it the same way
+            }
+            catch (Exception e) { if (!m_FloorsFailed) Mod.Log.Error(e, "Could not look at the surfaces of the platforms"); m_FloorsFailed = true; }
+        }
+        private FloorCheck m_Floors;
+        private bool m_FloorsFailed;
+
         /// <summary>Stations of earlier versions whose trains stop halfway although a joint reaches in under the platforms, see Dress.Stop.</summary>
         private void LookAtStops()
         {
@@ -385,6 +402,8 @@ namespace StationDisplayProto
         private JointShapeSystem m_Joints;
         private StationToolSystem m_StationTool;
 
+        private bool m_Again, m_Once;       // to be looked at once more, and: that is why it is looked at, nothing else has changed since
+
         private void CheckTracks()
         {
             KeepOwn();
@@ -396,6 +415,7 @@ namespace StationDisplayProto
             var wide = new Dictionary<Entity, WideTrack>();
             m_BothWays.Update(shapes, tracks, wide, out int added, out int removed);
             if (added + removed > 0) m_Turns.Clear();
+            m_Again = m_BothWays.Again;
             Narrow();
             List<Entity> changed = m_OnPillars.Update(shapes, out int up, out int back);
             foreach (Entity e in changed) m_BothWays.Refresh(e);
@@ -417,7 +437,7 @@ namespace StationDisplayProto
                 return;
             }
             if (!m_Parapet) MakeParapet(false);
-            if (m_InCity) { KeepInPlace(); WatchOwn(); }
+            if (m_InCity) { KeepInPlace(); WatchOwn(); KeepBare(); }
             Kinds.Update();
             (m_Joints ??= World.GetOrCreateSystemManaged<JointShapeSystem>()).Settle();
             (m_StationTool ??= World.GetOrCreateSystemManaged<StationToolSystem>()).Watch();
@@ -442,19 +462,26 @@ namespace StationDisplayProto
                 try { AfterMoves(); }
                 catch (Exception e) { Mod.Log.Error(e, "Could not look at the stations that were moved"); }
             }
-            if (m_CheckEnds > 0 && --m_CheckEnds == 0) { LookAtEnds(); LookAtStops(); }
+            if (m_CheckEnds > 0 && --m_CheckEnds == 0) { LookAtFloors(); LookAtEnds(); LookAtStops(); }
             if (m_CheckTracks > 0 && --m_CheckTracks == 0)
             {
+                bool once = m_Once; m_Once = m_Again = false;
                 try { CheckTracks(); }
                 catch (Exception e) { Mod.Log.Error(e, "Could not look at the tracks under the stations"); }
                 m_CheckRest = true;
+                if (m_Again && !once) { TracksChanged(); m_Once = true; }
+            }
+            if (m_InCity && !Busy)
+            {
+                try { Kinds.PutUpBeams(); }
+                catch (Exception e) { Mod.Log.Error(e, "Could not put up beams over the tracks laid as one"); }
             }
             if (m_CheckRest && !Busy)
             {
                 m_CheckRest = false;
                 try { Complete(); }
                 catch (Exception e) { Mod.Log.Error(e, "Could not complete the stations of older versions"); }
-                try { Register(); RenewPosts(); }
+                try { Register(); RenewPosts(); RenewGrounds(); }
                 catch (Exception e) { Mod.Log.Error(e, "Could not look at what goes with the stations"); }
                 try { ReturnStops(); }
                 catch (Exception e) { Mod.Log.Error(e, "Could not look for the stops of the stations"); }
@@ -562,7 +589,7 @@ namespace StationDisplayProto
                     return false;
 
                 case Stage.Registered:
-                    if (!Settle(o.Prefab) || Library.Of(o.Prefab)?.Shop is BuildingPrefab shop && !ShopReady(shop) || Library.Of(o.Prefab) is Library.Info lodging && (lodging.Lodgers().Any(l => !ShopReady(l.Prefab)) || !SettlePosts(o.Prefab, lodging) || !SettleWays(lodging)))
+                    if (!Settle(o.Prefab) || Library.Of(o.Prefab)?.Shop is BuildingPrefab shop && !ShopReady(shop) || Library.Of(o.Prefab) is Library.Info lodging && (lodging.Lodgers().Any(l => !ShopReady(l.Prefab)) || !SettlePosts(o.Prefab, lodging) || !SettleGrounds(o.Prefab, lodging) || !SettleWays(lodging)))
                     {
                         if (++o.Frames < 60) return false;
                         throw new Exception("the game did not set the prefab up");
@@ -575,7 +602,7 @@ namespace StationDisplayProto
                 case Stage.Placed:
                     if (++o.Frames < 3) return false;
                     bool made = Look(o);
-                    try { if (made) SeePosts(o); }
+                    try { if (made) { SeePosts(o); SeeGrounds(o); } }
                     catch (Exception e) { Mod.Log.Error(e, "Could not look at the columns of " + o.Shape.Name); }
                     if (made) Hold(o);
                     try { if (made) PlaceWays(o); }
@@ -613,7 +640,7 @@ namespace StationDisplayProto
             EntityManager.SetComponentData(e, g);
             if (info != null && info.Shape.Works) m_Upgrades.Join((BuildingPrefab)prefab, info);
             if (info != null) foreach (var (own, bounds, below) in info.Lodgers()) SettleTower(own, bounds, below);
-            if (info != null) { SettlePosts(prefab, info); SettleWays(info); }
+            if (info != null) { SettlePosts(prefab, info); SettleGrounds(prefab, info); SettleWays(info); }
             return true;
         }
 
@@ -624,7 +651,7 @@ namespace StationDisplayProto
         /// </summary>
         private void SettleBuilding(Entity e, Library.Info info, ref ObjectGeometryData g)
         {
-            var half = (info.Shape.Head == null ? new float2(Walkways.LotWidth, Walkways.LotDepth) : new float2(ModernStation.HeadWidth(info.Shape.Plan), ModernStation.HeadLot)) * 4f;
+            var half = (info.Shape.Head == null ? new float2(Walkways.LotWidth, Walkways.LotDepth) : new float2(ModernStation.HeadWidth(info.Shape.Plan, info.Shape.Dress?.Classic), ModernStation.HeadCells(info.Shape.Dress?.Classic))) * 4f;
             Mall mall = info.Shape.Mall;
             if (mall != null) half = new float2(half.x + mall.Cells * 4f, mall.Deep * 4f);
             g.m_Bounds = info.Bounds;
@@ -649,9 +676,11 @@ namespace StationDisplayProto
                 t.m_FlatZ0 = far;
                 t.m_Smooth = new float4(-side - 0.2f, far - 0.2f, side + 0.2f, half.y);
                 if (mall != null || shape.Toward != 0 /* the hall lies lengthwise behind the square */) SettleStore(shape, half, ref t);
+                else if (shape.Spec.Flank != null) SettleFlank(shape, half, ref t);
                 else if (shape.Extra > 0f) SettleLong(shape, half, ref t);
             }
-            if (shape.Cut != null) SettleCut(shape, half, ref t);
+            if (shape.Spec.Grand is GrandHall grand) SettleGrand(shape, grand, half, ref t);
+            else if (shape.Cut != null) SettleCut(shape, half, ref t);
             if (shape.Over != null && shape.Over.OnWalk(shape.Front))
             {
                 // The lot lies on the road: nothing is levelled there, and nothing below 7 m over the tracks collides, so that the road can still be changed.
@@ -661,6 +690,22 @@ namespace StationDisplayProto
                 t.m_DontRaise = t.m_DontLower = true;
             }
             EntityManager.SetComponentData(e, t);
+        }
+
+        /// <summary>A classic hall over the tracks has rooms at the street on both sides: the ground is levelled under all of it.</summary>
+        private static void SettleGrand(StationShape shape, GrandHall hall, float2 half, ref BuildingTerraformData t)
+        {
+            var ways = new Walkways(shape);
+            System.Numerics.Matrix4x4 frame = GrandHall.Frame(shape.Bent);
+            float2 low = float.MaxValue, high = float.MinValue;
+            foreach (int x in new[] { -1, 1 })
+                foreach (int z in new[] { -1, 1 })
+                {
+                    float reach = !hall.Dug ? hall.FaceX : x == shape.Front ? hall.FaceX + GrandHall.Run(hall.Rise(x)) + 0.6f /* with the steps before its front */ : hall.Face(x) + 0.3f;      // those at the back go down to the ground that is there
+                    System.Numerics.Vector3 p = ways.ToBuilding(System.Numerics.Vector3.Transform(new System.Numerics.Vector3(x * reach, 0f, z * hall.FaceZ), frame));
+                    low = math.min(low, new float2(p.X, p.Z)); high = math.max(high, new float2(p.X, p.Z));
+                }
+            Level(low, high, half, ref t);
         }
 
         /// <summary>
@@ -725,6 +770,50 @@ namespace StationDisplayProto
                     low = math.min(low, new float2(p.X, p.Z)); high = math.max(high, new float2(p.X, p.Z));
                 }
             Level(low - 0.4f, high + 0.4f, half, ref t);
+        }
+
+        /// <summary>A classic hall stands between the lot and the hall under the tracks, and is far longer than both: its corners towards them are cut off.</summary>
+        private static void SettleFlank(StationShape shape, float2 half, ref BuildingTerraformData t)
+        {
+            var ways = new Walkways(shape);
+            Alignment line = shape.Bent;
+            Flank q = shape.Spec.Flank;
+            if (q.Form.Turn != 0) { SettleQuarter(shape, q, half, ref t); return; }
+            float x = Viaduct.HallX(shape.Plan), z = Viaduct.End(shape.Extra);
+            float2 low = float.MaxValue, high = float.MinValue;
+            void Add(System.Numerics.Vector3 p) { low = math.min(low, new float2(p.X, p.Z)); high = math.max(high, new float2(p.X, p.Z)); }
+            for (int i = 0; i <= 12; i++) foreach (int side in new[] { -1, 1 }) Add(ways.ToBuilding(line.Map(new System.Numerics.Vector3(side * x, 0f, z * (i / 6f - 1f)))));
+            float left = low.x - 0.4f, right = high.x + 0.4f;
+            low = float.MaxValue; high = float.MinValue;
+            System.Numerics.Vector3 o = ways.ToBuilding(line.Map(new System.Numerics.Vector3(q.Side * q.Wall, 0f, 0f))), d = ways.ToBuilding(line.Map(new System.Numerics.Vector3(q.Side * (q.Wall + 1f), 0f, 0f))) - o;
+            d.Y = 0f;
+            d = System.Numerics.Vector3.Normalize(d);
+            var along = new System.Numerics.Vector3(-d.Z, 0f, d.X);
+            foreach (int g in new[] { -1, 1 }) foreach (float y in new[] { 0f, q.Form.Deep }) Add(o + d * y + along * (g * (q.Form.Half + 0.4f)));
+            float2 lot = half - 0.2f, wide = new float2(math.min(low.x, left), math.max(high.x, right));
+            float hall = low.y, front = math.min(high.y, lot.y), back = float.MaxValue;
+            for (int i = 0; i <= 12; i++) back = math.min(back, ways.ToBuilding(line.Map(new System.Numerics.Vector3(-q.Side * x, 0f, z * (i / 6f - 1f)))).Z);
+            back = math.min(back - 0.4f, hall);
+            t.m_FlatX0 = new float3(left, wide.x, -lot.x);
+            t.m_FlatX1 = new float3(right, wide.y, lot.x);
+            t.m_FlatZ0 = new float3(hall, back, hall);
+            t.m_FlatZ1 = new float3(front, lot.y, front);
+            t.m_Smooth = new float4(wide.x - 0.2f, back - 0.2f, wide.y + 0.2f, half.y);
+        }
+
+        /// <summary>
+        /// One that is turned: behind the lot is the hall, and the one under the tracks beside it, at the end with the gates. The outline has no corner that goes in, so the
+        /// ground under the tracks is levelled from about the hall's front on, but no farther out than the lot (QuarterGround; the tool looks at all of it before).
+        /// </summary>
+        private static void SettleQuarter(StationShape shape, Flank q, float2 half, ref BuildingTerraformData t)
+        {
+            var ways = new Walkways(shape);
+            Alignment line = shape.Bent;
+            TurnedPlace place = ModernStation.Turned(shape.Spec, q.Side, line);
+            float2 In(System.Numerics.Vector3 v) { System.Numerics.Vector3 p = ways.ToBuilding(v); return new float2(p.X, p.Z); }
+            QuarterGround ground = QuarterGround.Of(q.Form, half, (x, z) => In(place.At(x, z)), (x, z) => In(line.Map(new System.Numerics.Vector3(x, 0f, z))), Viaduct.HallX(shape.Plan), Viaduct.End(shape.Extra));
+            t.m_FlatX0 = ground.X0; t.m_FlatX1 = ground.X1; t.m_FlatZ0 = ground.Z0; t.m_FlatZ1 = ground.Z1;
+            t.m_Smooth = new float4(math.cmin(ground.X0) - 0.2f, math.cmin(ground.Z0) - 0.2f, math.cmax(ground.X1) + 0.2f, half.y);
         }
 
         /// <summary>The lot and, behind it, what lies between two corners.</summary>
@@ -1012,11 +1101,12 @@ namespace StationDisplayProto
             m_Drives.Forget();
             m_Roads.Forget();
             m_CheckDrives = m_DrivesHeld = m_CheckTracks = m_CheckTowers = m_CheckAnnexes = m_CheckExits = 0;
+            m_Floors?.Forget(); m_FloorsFailed = m_Again = m_Once = false;
             World.GetOrCreateSystemManaged<PoleSystem>().Forget();
             World.GetOrCreateSystemManaged<RailLaneSystem>().SetTracks(null, null);
             m_Straightened = false;
             if (m_Failed) return;
-            if (m_Stations != null) { MakeParapet(true); return; }
+            if (m_Stations != null) { MakeParapet(true); StopLooks.Keep(EntityManager, m_Prefabs, m_Sections); return; }
             Mod.Log.Info("A game is about to load and the stations are not there yet; making them now");
             try { Library.WaitReady(); }
             catch (Exception e) { Fail(e); return; }
@@ -1027,6 +1117,7 @@ namespace StationDisplayProto
             {
                 NewPrefabs.SetUp(EntityManager, m_Prefabs);
                 MakeParapet(true);
+                StopLooks.Keep(EntityManager, m_Prefabs, m_Sections);
             }
             if (m_Stations == null && !m_Failed) Mod.Log.Warn("The game's own prefabs are not there yet; stations in this save will be missing");
         }
@@ -1055,7 +1146,7 @@ namespace StationDisplayProto
         private bool Registered(StaticObjectPrefab p)
         {
             Library.Info i = Library.Of(p);
-            return m_Prefabs.TryGetEntity(p, out _) && (i == null || i.Lodgers().All(l => m_Prefabs.TryGetEntity(l.Prefab, out _)) && (i.Shop == null || m_Prefabs.TryGetEntity(i.Shop, out _)) && i.Posts.All(c => m_Prefabs.TryGetEntity(c.Prefab, out _)) && i.Passages.All(w => m_Prefabs.TryGetEntity(w.Prefab, out _)));
+            return m_Prefabs.TryGetEntity(p, out _) && (i == null || i.Lodgers().All(l => m_Prefabs.TryGetEntity(l.Prefab, out _)) && (i.Shop == null || m_Prefabs.TryGetEntity(i.Shop, out _)) && i.Posts.All(c => m_Prefabs.TryGetEntity(c.Prefab, out _)) && i.Grounds.All(g => m_Prefabs.TryGetEntity(g.Prefab, out _)) && i.Passages.All(w => m_Prefabs.TryGetEntity(w.Prefab, out _)));
         }
 
         private bool SettleSafely(StaticObjectPrefab p)

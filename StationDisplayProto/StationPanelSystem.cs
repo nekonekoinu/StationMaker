@@ -1,4 +1,5 @@
 using Colossal.UI.Binding;
+using Game.SceneFlow;
 using Game.UI;
 using StationStudio;
 
@@ -13,6 +14,7 @@ namespace StationDisplayProto
         private const string Group = "StationDisplayProto";
         private StationToolSystem m_Tool;
         private RailMenu m_Menu;
+        internal bool KeepsLevel => m_Menu != null && m_Menu.KeepsLevel;
 
         protected override void OnCreate()
         {
@@ -38,6 +40,8 @@ namespace StationDisplayProto
             AddUpdateBinding(new GetterValueBinding<float>(Group, "gap", () => m_Menu.Gap));
             AddUpdateBinding(new GetterValueBinding<string>(Group, "one", () => m_Menu.One));
             AddBinding(new TriggerBinding<bool>(Group, "setOne", m_Menu.SetAsOne));
+            AddUpdateBinding(new GetterValueBinding<bool>(Group, "level", () => Settings.Level));
+            AddBinding(new TriggerBinding<bool>(Group, "setLevel", Settings.SetLevel));
             AddUpdateBinding(new GetterValueBinding<string>(Group, "crossing", () => m_Menu.Crossover));
             AddBinding(new TriggerBinding(Group, "startCrossing", m_Menu.Cross));
             AddBinding(new TriggerBinding<string>(Group, "changeCrossing", m_Menu.ChangeCrossover));
@@ -79,6 +83,8 @@ namespace StationDisplayProto
             AddUpdateBinding(new GetterValueBinding<int>(Group, "mall", () => Settings.Mall));
             AddUpdateBinding(new GetterValueBinding<bool>(Group, "footBridge", () => Settings.FootBridge));
             AddBinding(new TriggerBinding(Group, "toggleFootBridge", Settings.ToggleFootBridge));
+            AddUpdateBinding(new GetterValueBinding<bool>(Group, "wrap", () => Settings.Wrap));
+            AddBinding(new TriggerBinding<bool>(Group, "setWrap", Settings.SetWrap));
             AddUpdateBinding(new GetterValueBinding<bool>(Group, "greatRoof", () => Settings.GreatRoof));
             AddUpdateBinding(new GetterValueBinding<bool>(Group, "doors", () => Settings.Doors));
             AddUpdateBinding(new GetterValueBinding<bool>(Group, "turning", () => Settings.Turning));
@@ -86,16 +92,30 @@ namespace StationDisplayProto
             AddBinding(new TriggerBinding(Group, "toggleJoined", Settings.ToggleJoined));
             World.GetOrCreateSystemManaged<StationTracksSection>();
             AddUpdateBinding(new GetterValueBinding<bool>(Group, "shops", () => Settings.Shops));
+            AddUpdateBinding(new GetterValueBinding<bool>(Group, "paving", () => Settings.Paving));
             AddBinding(new TriggerBinding(Group, "toggleGreatRoof", Settings.ToggleGreatRoof));
             AddBinding(new TriggerBinding(Group, "toggleDoors", Settings.ToggleDoors));
             AddBinding(new TriggerBinding(Group, "toggleTurning", Settings.ToggleTurning));
             AddUpdateBinding(new GetterValueBinding<bool>(Group, "escalators", () => Settings.Escalators));
             AddBinding(new TriggerBinding(Group, "toggleEscalators", Settings.ToggleEscalators));
             AddBinding(new TriggerBinding(Group, "toggleShops", Settings.ToggleShops));
+            AddBinding(new TriggerBinding(Group, "togglePaving", Settings.TogglePaving));
             AddBinding(new TriggerBinding<int>(Group, "setHall", Settings.SetHall));
             AddUpdateBinding(new GetterValueBinding<int>(Group, "posts", () => Settings.PostStep));
             AddUpdateBinding(new GetterValueBinding<int>(Group, "postSize", () => Settings.PostSize));
             AddUpdateBinding(new GetterValueBinding<int>(Group, "postShape", () => Settings.PostShape));
+            AddUpdateBinding(new GetterValueBinding<int>(Group, "classicSize", () => Settings.ClassicSize));
+            AddUpdateBinding(new GetterValueBinding<bool>(Group, "classicWings", () => Settings.ClassicWings));
+            AddUpdateBinding(new GetterValueBinding<int>(Group, "classicTurn", () => Settings.ClassicTurn));
+            AddUpdateBinding(new GetterValueBinding<int>(Group, "classicQuarter", () => Settings.ClassicQuarter));
+            AddBinding(new TriggerBinding<int>(Group, "setClassicQuarter", Settings.SetClassicQuarter));
+            AddUpdateBinding(new GetterValueBinding<int>(Group, "classicRear", () => Settings.ClassicRear));
+            AddBinding(new TriggerBinding<int>(Group, "setClassicTurn", Settings.SetClassicTurn));
+            AddBinding(new TriggerBinding<int>(Group, "setClassicRear", Settings.SetClassicRear));
+            AddUpdateBinding(new GetterValueBinding<int>(Group, "platformHeight", () => Settings.PlatformHeight));
+            AddBinding(new TriggerBinding<int>(Group, "setClassicSize", Settings.SetClassicSize));
+            AddBinding(new TriggerBinding(Group, "toggleClassicWings", Settings.ToggleClassicWings));
+            AddBinding(new TriggerBinding<int>(Group, "setPlatformHeight", Settings.SetPlatformHeight));
             AddBinding(new TriggerBinding<int>(Group, "setPosts", Settings.SetPosts));
             AddBinding(new TriggerBinding<int>(Group, "setPostSize", Settings.SetPostSize));
             AddBinding(new TriggerBinding<int>(Group, "setPostShape", Settings.SetPostShape));
@@ -105,6 +125,8 @@ namespace StationDisplayProto
             AddUpdateBinding(new GetterValueBinding<int>(Group, "moreHalls", () => m_Tool.InUse ? m_Tool.MoreHalls : 0));
             AddUpdateBinding(new GetterValueBinding<string>(Group, "plan", () => m_Tool.InUse ? m_Tool.Plan : ""));
             AddUpdateBinding(new GetterValueBinding<string>(Group, "notes", () => m_Tool.InUse ? m_Tool.Notes : ""));
+            AddUpdateBinding(new GetterValueBinding<string>(Group, "tagAt", () => m_Tool.TagAt is string at && at.Length > 0 ? at + " " + m_Tool.TagClear : ""));
+            AddBinding(new TriggerBinding<string>(Group, "tagSeen", m_Tool.TagSeen));
             AddBinding(new TriggerBinding(Group, "toggle", m_Menu.Toggle));
             AddUpdateBinding(new GetterValueBinding<string>(Group, "keys", () => Shortcut.Text));
             AddBinding(new TriggerBinding(Group, "askKeys", () => Shortcut.Ask(World)));
@@ -113,6 +135,10 @@ namespace StationDisplayProto
             AddUpdateBinding(new GetterValueBinding<bool>(Group, "guide", () => Settings.ShowGuide));
             AddUpdateBinding(new GetterValueBinding<bool>(Group, "guideAgain", () => Settings.GuideAgain));
             AddBinding(new TriggerBinding(Group, "guideDone", Settings.GuideDone));
+            AddUpdateBinding(new GetterValueBinding<bool>(Group, "news", () => Calm() && Settings.ShowNews));
+            AddUpdateBinding(new GetterValueBinding<string>(Group, "version", () => Mod.Version));
+            AddBinding(new TriggerBinding(Group, "askNews", Settings.AskNews));
+            AddBinding(new TriggerBinding(Group, "newsDone", Settings.NewsDone));
             AddBinding(new TriggerBinding(Group, "toggleGuide", Settings.ToggleGuide));
             AddBinding(new TriggerBinding(Group, "report", BugReport.Make));
             AddBinding(new TriggerBinding(Group, "idea", BugReport.Suggest));
@@ -152,9 +178,24 @@ namespace StationDisplayProto
             Mod.Log.Info("Menu: " + now.Replace("\n", " | ").Replace('\t', ' '));
         }
 
+        private float m_Calm = -1f;
+        /// <summary>
+        /// The game has been up for a moment. While it starts, other mods still tell it where their pictures are, and if it looks for one of ours just then it can stop with an error
+        /// ("Collection was modified", DefaultResourceHandler.RequestResourceAsync); so nothing with pictures opens by itself before that is over.
+        /// </summary>
+        private bool Calm()
+        {
+            GameManager game = GameManager.instance;
+            if (game == null || game.state != GameManager.State.WorldReady || game.isGameLoading) { m_Calm = -1f; return false; }
+            float now = UnityEngine.Time.realtimeSinceStartup;
+            if (m_Calm < 0f) m_Calm = now;
+            return now - m_Calm > 3f;
+        }
+
         protected override void OnGamePreload(Colossal.Serialization.Entities.Purpose purpose, Game.GameMode mode)
         {
             base.OnGamePreload(purpose, mode);
+            Settings.ForgetNews();
             m_Menu.Forget();
         }
 
@@ -169,6 +210,7 @@ namespace StationDisplayProto
                 case StationMakerKeys.Crossover: m_Menu.ShowCross(); break;
                 case StationMakerKeys.Build: m_Tool.Build(); break;
             }
+            using var took = Timing.Of("panel");
             Plugins.Watch(m_Menu.Open);
             m_Menu.Watch();
             m_Menu.Refresh();

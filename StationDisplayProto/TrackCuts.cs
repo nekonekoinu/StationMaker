@@ -26,7 +26,7 @@ namespace StationDisplayProto
         private const float Beyond = 0.5f;      // the node lies this far behind the platform's end
         private const float Least = 20f;        // shorter pieces are not cut off: the game needs 8 m on both sides of a node for its rails
 
-        private const float LeastDeep = 12f;    // in a cutting a gap in the wall is worse than a short piece, and so is a short piece under the platforms than a track that cannot be a part of its station
+        private const float LeastDeep = TrackPath.LeastPiece;    // in a cutting a gap in the wall is worse than a short piece, and so is a short piece under the platforms than a track that cannot be a part of its station
         private const float LeastToJoint = 22.5f; // behind the platforms, up to where other tracks begin: the rails need the room, and as far as that a track is a part of the station with all of it
 
         private readonly EntityManager m_Entities;
@@ -129,6 +129,37 @@ namespace StationDisplayProto
                             }
                             if (fine)
                                 r.Add(new Cut { Track = track, T = t, At = MathUtils.Position(c, t) });
+                            break;
+                        }
+                        had = has;
+                        before = z;
+                    }
+                }
+            }
+            return r;
+        }
+
+        /// <summary>In a cutting: 0 when all tracks of this station have a node behind its ends, or get one; else how far from a node an end has to be for that.</summary>
+        public float NoRoom(StationShape shape)
+        {
+            float r = 0f;
+            var survey = new Survey(shape.Line);
+            foreach (Entity track in m_Site.TracksUnder(shape, true))
+            {
+                Bezier4x3 c = m_Entities.GetComponentData<Curve>(track).m_Bezier;
+                float near = TrackPath.Near(m_Entities, track), needs = TrackPath.Needs(near);
+                foreach (float place in new[] { shape.Line.Z0 - Beyond, shape.Line.Z1 + Beyond })
+                {
+                    const int n = 32;
+                    bool Along(float t, out float z) => survey.Locate(N(MathUtils.Position(c, t)), out _, out _, out z, 60f);
+                    bool had = Along(0f, out float before);
+                    for (int i = 1; i <= n; i++)
+                    {
+                        bool has = Along(i / (float)n, out float z);
+                        if (had && has && before != z && (before - place) * (z - place) <= 0f)
+                        {
+                            float t = (i - 1f + (place - before) / (z - before)) / n, first = MathUtils.Length(c, new Bounds1(0f, t)), rest = MathUtils.Length(c, new Bounds1(t, 1f));
+                            if (math.min(first, rest) > 0.6f && math.min(first, rest) < needs - 0.05f) r = math.max(r, near);
                             break;
                         }
                         had = has;

@@ -4,11 +4,13 @@
     <TargetFramework>netstandard2.1</TargetFramework>
     <AssemblyName>StationDisplayProto</AssemblyName>
     <RootNamespace>StationDisplayProto</RootNamespace>
-    <Version>0.86.6</Version>
+    <Version>0.99.19</Version>
     <Nullable>disable</Nullable>
     <ImplicitUsings>disable</ImplicitUsings>
     <LangVersion>latest</LangVersion>
     <DebugType>none</DebugType>
+    <!-- only for trying out stations under the ground, never for a version that is given out -->
+    <DefineConstants Condition="'$(Underground)' == 'true'">$(DefineConstants);UNDERGROUND</DefineConstants>
     <ManagedPath>C:\Program Files (x86)\Steam\steamapps\common\Cities Skylines II\Cities2_Data\Managed</ManagedPath>
   </PropertyGroup>
 
@@ -20,6 +22,8 @@
     <EmbeddedResource Include="..\StationStudio\Core\recipes\*.json" LogicalName="recipe.%(Filename)%(Extension)" />
     <!-- Made by: StationStudio.Preview bake <signs.raw> textures.bin -->
     <EmbeddedResource Include="textures.bin" LogicalName="textures.bin" />
+    <!-- Made by: StationStudio.Preview classicbake <StationStudio/Preview/classic> classic.bin -->
+    <EmbeddedResource Include="classic.bin" LogicalName="classic.bin" />
     <!-- Kept as .ui.js: the game loads every .mjs under its LocalLow folder, this project folder included. -->
     <None Include="StationDisplayProto.ui.js" Link="StationDisplayProto.mjs" CopyToOutputDirectory="PreserveNewest" />
     <None Include="station-display-ui\*.svg;station-display-ui\*.png" CopyToOutputDirectory="PreserveNewest" />
@@ -40,7 +44,7 @@
     <ItemGroup>
       <_OwnFile Include="$(MSBuildProjectDirectory)\*.cs" />
       <_ModelFile Include="@(_OwnFile)" Condition="$([System.IO.File]::ReadAllText('%(_OwnFile.FullPath)').Contains('partial class Library'))" />
-      <_ModelFile Include="$(MSBuildProjectDirectory)\..\StationStudio\Core\*.cs;$(MSBuildProjectDirectory)\..\StationStudio\Core\recipes\*.json;$(MSBuildProjectDirectory)\textures.bin" />
+      <_ModelFile Include="$(MSBuildProjectDirectory)\..\StationStudio\Core\*.cs;$(MSBuildProjectDirectory)\..\StationStudio\Core\recipes\*.json;$(MSBuildProjectDirectory)\textures.bin;$(MSBuildProjectDirectory)\classic.bin" />
     </ItemGroup>
     <GetFileHash Files="@(_ModelFile)" Algorithm="SHA256"><Output TaskParameter="Items" ItemName="_ModelSum" /></GetFileHash>
     <Hash ItemsToHash="@(_ModelSum->'%(Filename)%(Extension)=%(FileHash)')"><Output TaskParameter="HashResult" PropertyName="_ModelStamp" /></Hash>

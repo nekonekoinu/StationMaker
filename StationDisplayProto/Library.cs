@@ -33,10 +33,10 @@ namespace StationDisplayProto
         private static SurfaceAsset[] s_Surfaces;
         private static SurfaceAsset s_RoofDark;
         private static SurfaceAsset[] s_Glass;      // one per Variant.Glasses
-        private static Picture s_Plate;             // the station sign without a name
+        private static Picture s_Plate, s_Tablet;   // the station sign without a name; that of the classic building
         private static Dictionary<string, TextureAsset> s_Textures;
         private static string s_FirstLanguage;      // of the signs as they are written to disk
-        private static EffectPrefab s_PlatformLight, s_RoomLight;
+        private static EffectPrefab s_PlatformLight, s_RoomLight, s_HallLight;
 
         /// <summary>A generated station, before the game knows about it.</summary>
         public sealed class Built { public GameModel[] Models; public List<Lamp> Lamps; public List<Belt> Belts; public List<Stand> Things; public int[] Widths /* of the lanes for people, see Elbow */; public Built Shop /* a building of its own beside it */, Tower /* and one on it */; public Built[] Rows /* and the shops under the tracks */, Passages /* and the covered ways to other stations */; public Dictionary<string, Built> Posts /* the columns that are things of their own, by Post.Kind */; public long Milliseconds; /* brings colours or pictures of its own; null = the usual ones */ public Recipe Look; /* the files of its models */ public List<(string Name, long Size)> Files = new List<(string, long)>(); /* they are there from the last time, see Kept */ public bool Kept; /* where they are in the building */ public Bounds3? Around; }
@@ -70,6 +70,8 @@ namespace StationDisplayProto
             /// <summary>The columns that are things of their own, see PostThings.cs, and where they stand in the station's coordinates.</summary>
             public (StaticObjectPrefab Prefab, Post Post)[] Posts = Array.Empty<(StaticObjectPrefab, Post)>();
             public Game.Objects.Transform[] PostPlaces = Array.Empty<Game.Objects.Transform>();
+            /// <summary>What levels the ground under its halls, see Grounds.cs.</summary>
+            public (StaticObjectPrefab Prefab, LevelGround At)[] Grounds = Array.Empty<(StaticObjectPrefab, LevelGround)>();
             /// <summary>Where the station was built. It may stand somewhere else by now, see MovedStations.cs.</summary>
             public Game.Objects.Transform Built;
         }
@@ -128,7 +130,7 @@ namespace StationDisplayProto
                     StationStudio.Mesh mesh = make(l);
                     room.Close();
                     if (l == 0) { b.Lamps = mesh.Lamps; b.Belts = mesh.Belts; b.Things = mesh.Things; b.Widths = widths?.Invoke(mesh); }
-                    b.Models[l] = GameModel.From(mesh, look?.Tiles, look?.Own ?? 0, room);
+                    b.Models[l] = GameModel.From(mesh, look, l, room);
                 }
                 b.Milliseconds = clock.ElapsedMilliseconds;
                 return b;
@@ -166,7 +168,7 @@ namespace StationDisplayProto
             signs.H = SignArt.AtlasH;
             signs.Format = 1;
             s_Plate = new Picture { Name = "Name.c", Format = 1, Srgb = true, W = SignArt.PlateW, H = SignArt.PlateH };
-            s_Plate.Data = Signs.DrawPlate(null, s_FirstLanguage, out s_Plate.Mips);
+            s_Plate.Data = Signs.DrawPlate(null, s_FirstLanguage, false, out s_Plate.Mips);
             list.Add(s_Plate);
             return list;
         }
@@ -286,7 +288,12 @@ namespace StationDisplayProto
         /// <summary>The pictures of a look, made once, off the main thread. Null: it has none, or they cannot be made, and stations get the usual ones.</summary>
         private static Dictionary<string, Picture> ArtOf(Recipe look) => look.Colors.Count + look.Skins.Count == 0 ? null : s_Art.GetOrAdd(look, l => new Lazy<Dictionary<string, Picture>>(() =>
         {
-            try { return Skins.Make(l, n => s_Own.Value[n]); }
+            try
+            {
+                Dictionary<string, Picture> made = Skins.Make(l, n => s_Own.Value[n]);
+                if (l.Classic) { using Stream s = typeof(Library).Assembly.GetManifestResourceStream("classic.bin"); foreach (Picture p in Picture.ReadAll(s)) made[p.Name] = p; }
+                return made;
+            }
             catch (Exception e) { Mod.Log.Warn($"The pictures of the look {l.Id} cannot be used, it gets the usual ones: {e.Message}"); return null; }
         })).Value;
 
@@ -319,11 +326,17 @@ namespace StationDisplayProto
         }
 
         /// <summary>A station's own sign: at first the word for station, later whatever the station is called.</summary>
-        private static SurfaceAsset MakePlate(string station)
+        private static SurfaceAsset MakePlate(string station, bool classic)
         {
+            if (classic && s_Tablet == null)
+            {
+                var made = new Picture { Name = "Name.c", Format = 1, Srgb = true, W = SignArt.PlateW, H = SignArt.High(true) };
+                made.Data = Signs.DrawPlate(null, s_FirstLanguage, true, out made.Mips);
+                s_Tablet = made;
+            }
             string id = "Name_" + station.Substring(station.Length - 16);
-            TextureAsset picture = MakeTexture(s_Plate, id);
-            Signs.AddPlate(station, picture, s_FirstLanguage);
+            TextureAsset picture = MakeTexture(classic ? s_Tablet : s_Plate, id);
+            Signs.AddPlate(station, picture, s_FirstLanguage, classic);
             return MakeSurface(GameMaterials.Name, id, default, new Dictionary<string, TextureAsset> { [id + ".c"] = picture, [id + ".m"] = s_Textures["Name.m"], ["Flat.n"] = s_Textures["Flat.n"] });
         }
 
@@ -340,6 +353,11 @@ namespace StationDisplayProto
             geometry.Unload(false);
             return geometry;
         }
+
+#if UNDERGROUND
+        /// <summary>For trying out stations under the ground (StationMakerTester): models that are seen only when one looks at the tunnels.</summary>
+        internal static bool AllBelow;
+#endif
 
         /// <summary>One model of the station (some of its materials) in one LOD, with the same materials in every LOD.</summary>
         private static RenderPrefab MakeMesh(string name, Built built, int lod, int[] groups, int glass, float light, SurfaceAsset plate, Dressed look)
@@ -379,6 +397,9 @@ namespace StationDisplayProto
             prefab.meshCount = parts.Length;
             prefab.isImpostor = false;
             prefab.manualVTRequired = false;
+#if UNDERGROUND
+            if (AllBelow) prefab.AddComponent<UndergroundMesh>().m_IsTunnel = true;
+#endif
             if (groups[0] != GameMaterials.Led && groups[0] != GameMaterials.Soft && groups[0] != GameMaterials.Print) return prefab;
             bool soft = groups[0] != GameMaterials.Led;
             Lamps.Add(prefab, soft, new Color(1f, .90f, .76f), light * (soft ? GameMaterials.SoftLight : LineLight));
@@ -415,7 +436,7 @@ namespace StationDisplayProto
             quaternion turn = ways == null ? quaternion.identity : quaternion.RotateY(ways.ModelTurn);
             var add = new List<PrefabBase>();
             var parts = new List<ObjectMeshInfo>();
-            SurfaceAsset plate = shape == null ? s_Surfaces[GameMaterials.Name] : MakePlate(name);
+            SurfaceAsset plate = shape == null ? s_Surfaces[GameMaterials.Name] : MakePlate(name, shape.Dress?.Classic != null);
             BuildingPrefab shop = null;
             if (b.Shop != null)
             {
@@ -478,9 +499,11 @@ namespace StationDisplayProto
                 // last, as other stations use the same columns: nothing can go wrong with this one any more
                 var own = new List<PrefabBase>();
                 var posts = s_Infos[station].Posts = MakePosts(shape, b, glass, plate, own);
+                var grounds = s_Infos[station].Grounds = MakeGrounds(shape, own);
                 add.InsertRange(add.Count - 1, own);
                 if (posts.Length > 0) PutPosts(station, s_Infos[station]);
-                if (posts.Length > 0) Mod.Log.Info($"{name}: {posts.Length} columns of {posts.Select(p => p.Prefab).Distinct().Count()} kinds, {own.OfType<StaticObjectPrefab>().Count()} of them new");
+                if (grounds.Length > 0) PutGrounds(station, s_Infos[station]);
+                if (posts.Length > 0) Mod.Log.Info($"{name}: {posts.Length} columns of {posts.Select(p => p.Prefab).Distinct().Count()} kinds, {own.OfType<StaticObjectPrefab>().Count(p => p.m_Meshes.Length > 0)} of them new");
             }
             return add;
         }
@@ -509,10 +532,10 @@ namespace StationDisplayProto
 
         private static List<EffectSource.EffectSettings> Lights(Built b, float3 at, quaternion turn) => b.Lamps.Select(p => new EffectSource.EffectSettings
             {
-                m_Effect = p.Room ? s_RoomLight : s_PlatformLight,
+                m_Effect = p.Room && math.abs(p.Power) >= MeshBuilder.FarLamp ? s_HallLight : p.Room ? s_RoomLight : s_PlatformLight,
                 m_PositionOffset = at + math.rotate(turn, new float3(p.P.X, p.P.Y, p.P.Z)),
-                m_Rotation = quaternion.RotateX(math.PI / 2f),     // straight down
-                m_Intensity = p.Power * Variant.Lux,
+                m_Rotation = quaternion.RotateX(p.Power < 0f ? -math.PI / 2f : math.PI / 2f),     // straight down, or up
+                m_Intensity = math.abs(p.Power) * Variant.Lux,
             }).ToList();
 
         /// <summary>The buildings of other mods, or of the game, that a station is made of.</summary>
@@ -593,7 +616,8 @@ namespace StationDisplayProto
             s_Surfaces = MakeSurfaces();
             s_PlatformLight = MakeLight("StationDisplay Platform Light", 11f, new Color(1f, .95f, .88f));
             s_RoomLight = MakeLight("StationDisplay Room Light", 8f, new Color(1f, .90f, .76f));
-            var add = new List<PrefabBase> { s_PlatformLight, s_RoomLight };
+            s_HallLight = MakeLight("StationDisplay Hall Light", 30f, new Color(1f, .90f, .76f));
+            var add = new List<PrefabBase> { s_PlatformLight, s_RoomLight, s_HallLight };
             if (Working.Apron != null) add.Add(Working.Apron);
             if (Working.Frontage != null) add.Add(Working.Frontage);
             var stations = new List<StaticObjectPrefab>();

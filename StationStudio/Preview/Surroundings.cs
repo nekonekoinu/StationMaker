@@ -94,7 +94,7 @@ static class Surroundings
 
     static Mesh BuildHead(StationSpec s, float street)
     {
-        var b = new MeshBuilder(s.Line); float far = 230, end = s.Z1 + ModernStation.HeadTrack, hall = s.PlatformEnd, half = ModernStation.HeadHalf(s.Plan, out float mid), lot = hall + 24, bed = s.Plan.Tracks[^1] + 2; var rnd = new Random(5);
+        var b = new MeshBuilder(s.Line); float far = 230, end = s.Z1 + ModernStation.HeadTrack, hall = s.PlatformEnd, half = ModernStation.HeadHalf(s.Plan, out float mid, s.Dress.Classic), lot = hall + 8 * ModernStation.HeadCells(s.Dress.Classic), bed = s.Plan.Tracks[^1] + 2; var rnd = new Random(5);
         void Flat(float x0, float x1, float z0, float z1, float y, Mat m) => b.Quad(P(x0, y, z0), P(x1, y, z0), P(x1, y, z1), P(x0, y, z1), Vector3.UnitY, m);
         Flat(s.Plan.Tracks[0] - 2, bed, -far, end, -.07f, Mat.Ballast);
         foreach (float c in s.Plan.Tracks)
@@ -102,7 +102,7 @@ static class Surroundings
             for (float z = -far; z < end; z += .62f) b.Box(c - 1.15f, c + 1.15f, -.16f, -.045f, z - .12f, z + .12f, Mat.Sleeper, .015f, MeshBuilder.Skip.NegY);
             foreach (float r in new[] { -.55f, .55f }) { float x = c + r; b.Extrude(new[] { new Vector2(x - .07f, -.05f), new Vector2(x + .07f, -.05f), new Vector2(x + .07f, -.035f), new Vector2(x + .012f, -.02f), new Vector2(x + .012f, .06f), new Vector2(x + .034f, .07f), new Vector2(x + .034f, .095f), new Vector2(x + .02f, .10f), new Vector2(x - .02f, .10f), new Vector2(x - .034f, .095f), new Vector2(x - .034f, .07f), new Vector2(x - .012f, .06f), new Vector2(x - .012f, -.02f), new Vector2(x - .07f, -.035f) }, -far, end, false, Mat.Rail); }
         }
-        Flat(-90, 90, -far, hall, -.12f, Mat.Grass); Flat(-90, mid - half - 1, hall, lot, street - .02f, Mat.Grass); Flat(mid + half + 1, 90, hall, lot, street - .02f, Mat.Grass); Flat(mid - half - 1, mid + half + 1, hall + 15, lot, street, Mat.Plaza);
+        Flat(-90, 90, -far, hall, -.12f, Mat.Grass); Flat(-90, mid - half - 1, hall, lot, street - .02f, Mat.Grass); Flat(mid + half + 1, 90, hall, lot, street - .02f, Mat.Grass); Flat(mid - half - 1, mid + half + 1, hall + (s.Dress.Classic == null ? 15 : ModernStation.HeadEdge(s.Dress.Classic) - 2), lot, street, Mat.Plaza);
         Flat(-120, 120, lot, lot + 4, street, Mat.Plaza); b.Box(-120, 120, street - .3f, street + .02f, lot + 4, lot + 4.3f, Mat.Concrete, .02f); Flat(-120, 120, lot + 4.3f, lot + 14, street - .12f, Mat.Asphalt); for (float x = -120; x < 120; x += 8) Flat(x, x + 4, lot + 9, lot + 9.15f, street - .11f, Mat.WhiteLine); Flat(-120, 120, lot + 14, 230, street - .02f, Mat.Grass);
         for (int i = 0; i < 18; i++) { float z = -110 + 13 * i; if (z > hall - 6) break; Tree(b, P(mid - half - 6 - 9 * (float)rnd.NextDouble(), -.1f, z), 7f + 3 * (float)rnd.NextDouble(), rnd); Tree(b, P(mid + half + 6 + 9 * (float)rnd.NextDouble(), -.1f, z + 5), 7f + 3 * (float)rnd.NextDouble(), rnd); }
         Mat[] cl = { Mat.ClothA, Mat.ClothB, Mat.ClothC, Mat.SteelDark, Mat.SeatShell }; Mat C() => cl[rnd.Next(5)];
@@ -135,17 +135,17 @@ static class Surroundings
         // ground: lawn, plaza on the right, street behind it
         void Flat(float x0, float x1, float z0, float z1, float y, Mat m) { int n = Slope == null ? 1 : (int)MathF.Ceiling((z1 - z0) / 4); for (int i = 0; i < n; i++) { float a = z0 + (z1 - z0) * i / n, c = z0 + (z1 - z0) * (i + 1) / n; b.Quad(P(x0, y, a), P(x1, y, a), P(x1, y, c), P(x0, y, c), Vector3.UnitY, m); } }
         float low = s.Elevated ? s.Floor : 0f; if (s.Elevated) Deck(b, s, far); int lawn = b.Mesh.V.Count; if (s.Elevated) { b.Level = true; b.X = Matrix4x4.CreateTranslation(0, low, 0); Flat(-g, g, -far, far, 0, Mat.Grass); }
-        float st = s.Mall != null ? 38f + wide : 36f;     // the street
+        float st = s.Flank != null ? s.Plan.SquareX0 + s.Flank.Aside + 24f : s.Mall != null ? 38f + wide : s.Dress.Classic != null ? 49f + wide : 36f;     // the street
         bool wheels = s.Mall != null && (s.Mall.Storeys == Mall.Rotary || s.Mall.IsForecourt), court = s.Mall?.IsForecourt == true;
         if (wheels) { var w = new Walkways(s, s.Front, s.Back); st = w.ToModel(new Vector3(0, 0, w.LotD * 4f)).X + s.Mall.ReachLow; }
         Flat(-70, -g, -far, far, 0, Mat.Grass); Flat(g, 11 + wide, -far, far, 0, Mat.Grass); Flat(11, st, -far, -34, 0, Mat.Grass); Flat(11, st, 44, far, 0, Mat.Grass);
-        if (court) Flat(9.4f + wide, st, -34, 44, 0, Mat.Grass); else Flat(9.4f + wide, st, -34, 44, .012f, Mat.Plaza); b.Box(st - .2f, st + .1f, 0, wheels ? .03f : .14f, -far, far, Mat.Concrete, .01f); Flat(st + .1f, st + 9, -far, far, -.10f, Mat.Asphalt); b.Box(st + 9, st + 9.3f, 0, .14f, -far, far, Mat.Concrete, .02f); Flat(st + 9.3f, st + 13, -far, far, .02f, Mat.Plaza); Flat(st + 13, 90, -far, far, 0, Mat.Grass);
-        for (float z = -far; z < far; z += 8) Flat(st + 4.45f, st + 4.6f, z, z + 4, -.095f, Mat.WhiteLine);
+        bool turned = ModernStation.IsTurned(s, s.Front); if (turned) Flat(g, 230, -far, far, 0, Mat.Grass); else { if (court) Flat(9.4f + wide, st, -34, 44, 0, Mat.Grass); else Flat(9.4f + wide, st, -34, 44, .012f, Mat.Plaza); b.Box(st - .2f, st + .1f, 0, wheels ? .03f : .14f, -far, far, Mat.Concrete, .01f); Flat(st + .1f, st + 9, -far, far, -.10f, Mat.Asphalt); b.Box(st + 9, st + 9.3f, 0, .14f, -far, far, Mat.Concrete, .02f); Flat(st + 9.3f, st + 13, -far, far, .02f, Mat.Plaza); Flat(st + 13, 90, -far, far, 0, Mat.Grass);
+        for (float z = -far; z < far; z += 8) Flat(st + 4.45f, st + 4.6f, z, z + 4, -.095f, Mat.WhiteLine); }
         // plaza: planters with trees, benches
-        var rnd = new Random(5);
-        if (s.Mall == null) foreach (float z in new[] { -26f, -14f, 30f, 40f }) { b.Box(25, 29, 0, .48f, z - 2, z + 2, Mat.Concrete, .03f); Flat(25.2f, 28.8f, z - 1.8f, z + 1.8f, .49f, Mat.Grass); Tree(b, P(27, .45f, z), 6.4f + 1.5f * (float)rnd.NextDouble(), rnd); }
+        var rnd = new Random(5); if (turned) { var c = s.Dress.Classic; int faces = c.Faces(s.Front); float mid = s.Flank != null ? 0 : ModernStation.GateAt(s), z0 = mid + faces * (c.GateMid - c.LotZ + 4), z1 = z0 + 9 * faces, near = 12 + wide; Flat(near, 230, MathF.Min(z0, z1), MathF.Max(z0, z1), .01f, Mat.Asphalt); for (float x = near; x < 230; x += 8) Flat(x, x + 4, (z0 + z1) / 2 - .07f, (z0 + z1) / 2 + .07f, .015f, Mat.WhiteLine); float back = mid + faces * (c.GateMid - c.Back - 2); Flat(g, near + 2 * c.Half + 6, MathF.Min(z0, back), MathF.Max(z0, back), .012f, Mat.Plaza); }
+        if (s.Mall == null && !turned) foreach (float z in new[] { -26f, -14f, 30f, 40f }) { b.Box(25, 29, 0, .48f, z - 2, z + 2, Mat.Concrete, .03f); Flat(25.2f, 28.8f, z - 1.8f, z + 1.8f, .49f, Mat.Grass); Tree(b, P(27, .45f, z), 6.4f + 1.5f * (float)rnd.NextDouble(), rnd); }
         for (int i = 0; i < 15; i++) Tree(b, P(-19 - 9 * (float)rnd.NextDouble(), 0, -100 + i * 14 + 5 * (float)rnd.NextDouble()), 7f + 4 * (float)rnd.NextDouble(), rnd);
-        for (int i = 0; i < 12; i++) Tree(b, P(st + 16 + 7 * (float)rnd.NextDouble(), 0, -110 + i * 19 + 5 * (float)rnd.NextDouble()), 7f + 3 * (float)rnd.NextDouble(), rnd);
+        if (!turned) for (int i = 0; i < 12; i++) Tree(b, P(st + 16 + 7 * (float)rnd.NextDouble(), 0, -110 + i * 19 + 5 * (float)rnd.NextDouble()), 7f + 3 * (float)rnd.NextDouble(), rnd);
         b.Level = false; b.X = Matrix4x4.Identity;
         if (Slope != null) for (int i = lawn; i < b.Mesh.V.Count; i++) { var v = b.Mesh.V[i]; v.P.Y += Slope(v.P.Z); b.Mesh.V[i] = v; }
         Train(b, s.Plan.Tracks[0], -52, 5); if (s.Plan.Tracks.Length > 3) Train(b, s.Plan.Tracks[2], -80, 5);
@@ -154,7 +154,7 @@ static class Surroundings
             float x = s.Edge, h = s.PlatformTop; Mat[] cl = { Mat.ClothA, Mat.ClothB, Mat.ClothC, Mat.SteelDark, Mat.SeatShell };
             if (!s.Plan.Classic) foreach (var pl in s.Plan.Platforms) for (int i = 0; i < 14; i++) Person(b, P(i % 2 == 0 ? pl.X0 + 1.6f : pl.X1 - 1.6f, h, -60 + 120 * (float)rnd.NextDouble()), (float)rnd.NextDouble() * 6.28f, cl[rnd.Next(5)], cl[rnd.Next(5)], i % 5 == 0);
             if (s.Plan.Classic) for (int i = 0; i < 26; i++) Person(b, P((i % 2 == 0 ? 1 : -1) * (x + 1.7f + 1.9f * (float)rnd.NextDouble()), h, -44 + 88 * (float)rnd.NextDouble()), (float)rnd.NextDouble() * 6.28f, cl[rnd.Next(5)], cl[rnd.Next(5)], i % 3 == 0);
-            b.Level = s.Elevated; if (!wheels) for (int i = 0; i < 14; i++) Person(b, P(16 + 17 * (float)rnd.NextDouble(), low, -22 + 56 * (float)rnd.NextDouble()), (float)rnd.NextDouble() * 6.28f, cl[rnd.Next(5)], cl[rnd.Next(5)], true);
+            b.Level = s.Elevated; if (!wheels && !turned) for (int i = 0; i < 14; i++) Person(b, P(16 + 17 * (float)rnd.NextDouble(), low, -22 + 56 * (float)rnd.NextDouble()), (float)rnd.NextDouble() * 6.28f, cl[rnd.Next(5)], cl[rnd.Next(5)], true);
             if (!s.Gate) for (int i = 0; i < 9; i++) Person(b, P(-8 + 16 * (float)rnd.NextDouble(), s.Floor, -5 + 9 * (float)rnd.NextDouble()), (float)rnd.NextDouble() * 6.28f, cl[rnd.Next(5)], cl[rnd.Next(5)], true);
         }
         b.X = Matrix4x4.Identity; b.Level = false;
@@ -245,7 +245,7 @@ static class Surroundings
             float x0 = t[i] - 3.5f, x1 = t[i] + 3.5f; if (i + 1 < t.Length && t[i + 1] - t[i] < 4.5f) x1 = t[++i] + 3.5f;
             b.Extrude(new[] { new Vector2(x0 + 1.5f, -2.5f), new Vector2(x1 - 1.5f, -2.5f), new Vector2(x1 - .5f, -.7f), new Vector2(x1, -.6f), new Vector2(x1, .3f), new Vector2(x1 - .3f, .3f), new Vector2(x1 - .4f, -.2f), new Vector2(x0 + .4f, -.2f), new Vector2(x0 + .3f, .3f), new Vector2(x0, .3f), new Vector2(x0, -.6f), new Vector2(x0 + .5f, -.7f) }, -far, far, false, Mat.Panel);
             foreach (float x in new[] { x0 + .15f, x1 - .15f }) foreach (int g in new[] { -1, 1 }) for (float z = half; z < far; z += 2) { b.Beam(P(x, .3f, g * z), P(x, 1.16f, g * z), .05f, .05f, Mat.SteelDark); b.Beam(P(x, 1.13f, g * z), P(x, 1.13f, g * (z + 2)), .05f, .05f, Mat.SteelDark); }
-            b.Level = true; for (float z = -far + 5; z < far; z += 30) if (MathF.Abs(z) > 9.6f && (Slope == null || s.Floor + Slope(z) < -8f)) { float m = (x0 + x1) / 2, top = s.Line.Rise(z); b.Box(m - 1f, m + 1f, s.Floor - 1, top - 2.4f, z - .8f, z + .8f, Mat.Panel, .1f); } b.Level = false;
+            b.Level = true; var ours = ModernStation.Carried(s); for (float z = -far + 5; z < far; z += 30) if (MathF.Abs(z) > 9.6f && !ours.Exists(o => z > o.From && z < o.To) && !(s.Cross?.InLobby(StationShape.ToMap(s.Line, P((x0 + x1) / 2, 0, z)), 1.9f) ?? false) && !(s.Cross?.Around != null && s.Cross.Lower.Raised != null && s.Cross.Kept.Clear && s.Cross.Towards * z > 0f && (s.Cross.BeforeLower(0f, z) || s.Cross.InBase(StationShape.ToMap(s.Line, P((x0 + x1) / 2, 0, z)), 1.2f))) && (Slope == null || s.Floor + Slope(z) < -8f)) { float m = (x0 + x1) / 2, top = s.Line.Rise(z); b.Box(m - 1f, m + 1f, s.Floor - 1, top - 2.4f, z - .8f, z + .8f, Mat.Panel, .1f); } b.Level = false;
             if (Slope != null) for (float z = -far; z < far; z += 4) if (MathF.Abs(z + 2) > 10 && s.Floor + Slope(z) >= -8f) foreach (float x in new[] { x0 + .2f, x1 - .2f }) b.Box(x - .2f, x + .2f, -9f, -.6f, z, z + 4, Mat.Concrete);
         }
     }

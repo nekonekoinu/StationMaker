@@ -64,15 +64,30 @@ namespace StationStudio
         {
             switch (group)
             {
+                case 2: return new Vector2(8f, 8f);
+                case 3: return new Vector2(2f, 8f);
+                case 4: return new Vector2(4.8f, 4.8f);
+                case 5: return new Vector2(1.2f, 4.8f);
+                case 6: return new Vector2(1.2f, 4.8f);
+                case 7: return new Vector2(7.2f, 7.2f);
+                case 8: return new Vector2(2.4f, 2.4f);
+                case 9: return new Vector2(2.4f, 2.4f);
+                default: return Vector2.One;
+            }
+        }
+
+        /// <summary>The same for a picture out of a plugin that does not say how large it is. That is what the program's own were up to 0.99.0; a plugin must not change with them.</summary>
+        public static Vector2 PluginTile(int group)
+        {
+            switch (group)
+            {
                 case 2: return new Vector2(4f, 4f);
                 case 3: return new Vector2(2f, 2f);
                 case 4: return new Vector2(2.4f, 2.4f);
                 case 5: return new Vector2(1.2f, 1.2f);
-                case 6: return new Vector2(1.2f, 4.8f);
                 case 7: return new Vector2(1.8f, 3.6f);
                 case 8: return new Vector2(1.2f, 1.2f);
-                case 9: return new Vector2(2.4f, 2.4f);
-                default: return Vector2.One;
+                default: return Tile(group);
             }
         }
 
@@ -142,9 +157,10 @@ namespace StationStudio
             return new GamePart { Group = group, P = new[] { new Vector3(0f, y, 0f), new Vector3(0f, y, d), new Vector3(d, y, 0f) }, N = new[] { Vector3.UnitY, Vector3.UnitY, Vector3.UnitY }, T = new[] { t, t, t }, UV = new[] { Vector2.Zero, Vector2.UnitY, Vector2.UnitX }, Index = new[] { 0, 1, 2 } };
         }
 
-        /// <summary>tiles: see Recipe.Tiles.</summary>
-        public static GameModel From(Mesh m, Vector2?[] tiles = null, int own = 0, Workroom room = null)
+        /// <summary>Changes the mesh too, see Scatter.</summary>
+        public static GameModel From(Mesh m, Recipe look = null, int lod = 0, Workroom room = null)
         {
+            Scatter.Apply(m, look, lod); Vector2?[] tiles = look?.Tiles; int own = look?.Own ?? 0;
             var g = new GameModel { Min = new Vector3(float.MaxValue), Max = new Vector3(float.MinValue) };
             int n = GameMaterials.Usual + own;
             Scratch s = room?.Parts ?? new Scratch(); List<int>[] tris = s.Tris; foreach (List<int> t in tris) t?.Clear();

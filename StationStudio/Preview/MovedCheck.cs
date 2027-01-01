@@ -49,7 +49,7 @@ static class MovedCheck
                 }
                 if (k == 2)
                 {
-                    StationStudio.Mesh g = ModernStation.Build(s, 2), h = ModernStation.Build(o, 2); if (g.V.Count != h.V.Count) Fail($"model: {g.V.Count} and {h.V.Count} corners"); else for (int i = 0; i < g.V.Count; i++) Far(ref mesh, g.V[i].P, h.V[i].P, 0.02f, "model");
+                    StationStudio.Mesh g = ModernStation.Build(s, 2), h = ModernStation.Build(o, 2); if (g.V.Count != h.V.Count) Fail($"model: {g.V.Count} and {h.V.Count} corners"); else for (int i = 0; i < g.V.Count; i++) Far(ref mesh, g.V[i].P, h.V[i].P, 0.02f, Environment.GetEnvironmentVariable("SHOW") != null ? $"model {g.M[i / 3]} at {g.V[i].P:0.00}, lower {(s.Cross == null ? default : s.Cross.Lower.FromMap(StationShape.ToMap(s.Line, g.V[i].P))):0.00}" : "model");
                     Vector2[] p = Outline.Of(s), q = Outline.Of(o); if ((p == null) != (q == null)) Fail("outline");
                 }
             }

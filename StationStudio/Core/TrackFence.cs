@@ -20,7 +20,7 @@ namespace StationStudio
         /// <summary>Another track this near to the fence would run through it.</summary>
         public const float TrackFenceClear = 2.1f;
 
-        public static bool HasTrackFence(StationSpec s, int side) => !s.Elevated && s.Cut == null && s.Over == null && !(side > 0 ? s.Plan.RightSide : s.Plan.LeftSide);
+        public static bool HasTrackFence(StationSpec s, int side) => !s.Elevated && !s.Raised && s.Cut == null && s.Over == null && !(side > 0 ? s.Plan.RightSide : s.Plan.LeftSide);
 
         static void TrackFence(MeshBuilder b, StationSpec s)
         {

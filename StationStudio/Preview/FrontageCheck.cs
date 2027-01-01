@@ -17,7 +17,7 @@ static class FrontageCheck
         bool fence = Environment.GetEnvironmentVariable("FENCE") != null; Vector3? Env(string n) => Environment.GetEnvironmentVariable(n) is string t && t.Split(',') is var q ? new Vector3(float.Parse(q[0]), float.Parse(q[1]), float.Parse(q[2])) : null;
         var plan = fence ? new Layout(new float[] { -6, 6 }, false, false, null, Layout.UsualRoom) : new Layout(new float[] { -10, -6, 6, 10 }, true, true);
         var shape = new StationShape("modern", track, 1, true, plan: plan);
-        var w = new Walkways(shape);
+        var w = new Walkways(shape); var facing = new List<Walkways.Facing>();
         var mesh = ModernStation.Build(shape);
         var ground = new MeshBuilder(shape.Spec.Line);
         const float far = 180;
@@ -34,7 +34,7 @@ static class FrontageCheck
         Flat(walk + 16f, 140, 0, Mat.Grass);
         var paving = new MeshBuilder(new Alignment());
         void Paint(Vector3[] poly, float y) => paving.Plate(Array.ConvertAll(poly, w.ToModel), y, y, Mat.Plaza, Mat.Plaza);
-        if (!before) foreach (var p in w.Frontage(shape)) Paint(p, .01f);
+        if (!before) { var strips = w.Frontage(shape, facing); if (Environment.GetEnvironmentVariable("BARE") != null) w.OnlyEntrances(strips, facing); foreach (var p in strips) Paint(p, .01f); }
         foreach (var p in w.Squares) Paint(p, .012f);
         foreach (var part in new[] { ground.Mesh, paving.Mesh }) { mesh.V.AddRange(part.V); mesh.M.AddRange(part.M); }
         var view = new View { Eye = Env("EYE") ?? new(108, 145, 0), At = Env("AT") ?? new(6, 0, 0), Fov = float.Parse(Environment.GetEnvironmentVariable("FOV") ?? "30"), Exposure = 1.15f };
@@ -98,6 +98,7 @@ static class FrontageCheck
                     if (!Paved(At(edge + .15f, z))) { errors.Add($"gap beside platform at {side}, {z:0.0}"); break; }
                 }
                 if (s.Head || o.Bare || (s.Toward != 0 ? !s.Exit(side) : o.Front != side && !o.Back)) continue;
+                if (ModernStation.IsTurned(s, side)) { var mine = new Walkways(s, o.Front, o.Back, o.Depth); foreach (var q in mine.Squares[0]) if (!Paved(w.OnLot(mine.ToMap(Vector3.Lerp(q, Vector3.Zero, .02f))))) { errors.Add("the square before a turned hall is not paved"); break; } continue; }
                 // Compare against the actual small walking area, independent
                 // of the calculations used to generate the new strip.
                 if (s.Mall != null && o.Front == side || s.Ahead != null && ModernStation.HouseOn(s, side)) continue;      // the square before a building of a plugin is farther out
@@ -119,6 +120,8 @@ static class FrontageCheck
             }
         }
         foreach (var o in shape.Sections) if (o.Spec.Ahead != null) expected += (ModernStation.HouseOn(o.Spec, 1) ? 1 : 0) + (ModernStation.HouseOn(o.Spec, -1) ? 1 : 0);
+        foreach (var o in shape.Sections) if (o.Spec.Flank != null) expected++;
+        foreach (var o in shape.Sections) if (ModernStation.IsTurned(o.Spec, o.Front)) expected++;       // and before its front
         if (strips.Count != expected) errors.Add("unexpected number of paved sides");
     }
 
@@ -150,7 +153,7 @@ static class FrontageCheck
             var grown = Walkways.ToStreets(strip, f, Away, _ => 0f, _ => true);
             if (FreeCheck.Crosses(grown)) errors.Add("the paving up to a street crosses itself");
             if (Area(grown) * Area(strip) <= 0f) errors.Add("the paving up to a street is turned over");
-            float length = 0f; for (int i = 0; i + 1 < rows.Count; i++) length += Vector3.Distance((rows[i].Near + rows[i].Far) / 2f, (rows[i + 1].Near + rows[i + 1].Far) / 2f);
+            float length = 0f; for (int i = 0; i + 1 < rows.Count; i++) length += over ? Vector3.Distance((rows[i].Near + rows[i].Far) / 2f, (rows[i + 1].Near + rows[i + 1].Far) / 2f) : Vector3.Distance(rows[i].Far, rows[i + 1].Far);
             float more = (MathF.Abs(Area(grown)) - MathF.Abs(Area(strip))) / length, wanted = 3.3f + (over ? 4.3f : 0f);
             if (MathF.Abs(more - wanted) > 0.5f) errors.Add($"{more:0.00} m of paving up to the streets instead of {wanted:0.0} ({f})");
             // nothing changes without a street, with one too far away, over a step or into a building
@@ -159,20 +162,65 @@ static class FrontageCheck
         }
     }
 
+    // Without the paving along the station: what is left is before the entrances, all of it, and nothing else.
+    static double Spent, Most;
+    static void Bare(Walkways w, StationShape shape, List<string> errors, List<float> lengths)
+    {
+        var facing = new List<Walkways.Facing>(); var all = w.Frontage(shape, facing); var kept = new List<Vector3[]>(all); var sides = new List<Walkways.Facing>(facing); var watch = System.Diagnostics.Stopwatch.StartNew(); w.OnlyEntrances(kept, sides); Spent += watch.Elapsed.TotalMilliseconds; Most = Math.Max(Most, watch.Elapsed.TotalMilliseconds);
+        if (sides.Count != kept.Count) { errors.Add("bare: strips without a facing"); return; }
+        if (kept.Any(q => q.Length < 4 || q.Length % 2 != 0 || q.Any(p => !float.IsFinite(p.LengthSquared())) || FreeCheck.Crosses(q))) errors.Add("bare: invalid polygon");
+        Streets(kept, sides, errors);
+        for (int k = 0; k < kept.Count; k++)
+        {
+            if (sides[k] == Walkways.Facing.End) continue;
+            var q = kept[k]; int rows = q.Length / 2; float along = 0f; for (int i = 0; i + 1 < rows; i++) along += Vector3.Distance(q[i], q[i + 1]); lengths.Add(along);
+            foreach (int row in new[] { 0, rows - 1 })
+            {
+                // each end is at a square: just inside it, unless the strip itself ends there
+                bool near = false; for (int j = 0; j <= 40; j++) { var p = Vector3.Lerp(q[row], q[q.Length - 1 - row], j / 40f); if (w.Squares.Concat(w.Lifts).Any(s => Passage.Inside(s, p, .6f)) || w.Outdoors().Any(o => new Vector2(o.X - p.X, o.Z - p.Z).Length() < 2f)) near = true; } if (!near) errors.Add("bare: paving away from an entrance");
+            }
+        }
+        foreach (var s in w.Lifts) if (all.Any(q => FreeCheck.Inside(q, Vector3.Lerp(s[0], s[2], .5f))) && !kept.Any(q => FreeCheck.Inside(q, Vector3.Lerp(s[0], s[2], .5f)))) errors.Add("bare: a lift without paving");
+        // where people walk on the ground beside the station
+        int walked = 0, grass = 0;
+        foreach (var q in w.Ways) for (int i = 0; i <= 8; i++)
+        {
+            float t = i / 8f, u = 1f - t; var p = u * u * u * q.A + 3f * u * u * t * q.B + 3f * u * t * t * q.C + t * t * t * q.D;
+            if (MathF.Abs(p.Y) > .3f || !all.Any(o => FreeCheck.Inside(o, p))) continue;
+            walked++; if (!kept.Any(o => FreeCheck.Inside(o, p)) && !w.Squares.Any(o => Passage.Inside(o, p, .1f))) grass++;
+        }
+        if (grass > 0) errors.Add($"bare: {grass} of {walked} places of ways on grass");
+        foreach (var s in w.Squares)
+        {
+            // a corner of it may be on the strip of another entrance: that does not count
+            int was = 0, lost = 0;
+            for (int i = 1; i < 8; i++) for (int j = 1; j < 8; j++)
+            {
+                var p = Vector3.Lerp(Vector3.Lerp(s[0], s[1], i / 8f), Vector3.Lerp(s[^1], s[2], i / 8f), j / 8f);
+                if (all.Any(q => FreeCheck.Inside(q, p))) { was++; if (!kept.Any(q => FreeCheck.Inside(q, p))) lost++; }
+            }
+            if (Environment.GetEnvironmentVariable("SHOW") != null) Console.WriteLine($"{shape.Name}: {w.Lifts.Count} lifts, {w.Lifts.Count(l => all.Any(q => FreeCheck.Inside(q, Vector3.Lerp(l[0], l[2], .5f))))} on strips");
+            if (lost > 5) errors.Add($"bare: {lost} of {was} places before an entrance without paving");
+        }
+    }
+
     public static void Records(string folder)
     {
-        int total = 0, failed = 0;
+        int total = 0, failed = 0; var lengths = new List<float>();
         foreach (string file in Directory.GetFiles(folder, "*.txt"))
         {
             var shape = StationShape.Parse(File.ReadAllText(file));
             if (!shape.Works) continue;
             var errors = new List<string>();
             Check(shape, new Walkways(shape), errors);
+            Bare(new Walkways(shape), shape, errors, lengths);
             total++;
             if (errors.Count == 0) continue;
             failed++;
             Console.WriteLine($"FAIL {shape.Name}: {string.Join(", ", errors.Distinct())}");
         }
+        lengths.Sort(); if (lengths.Count > 0) Console.WriteLine($"without the paving beside them {lengths.Count} pieces are left, {lengths[0]:0.0} to {lengths[^1]:0.0} m along the station, half of them up to {lengths[lengths.Count / 2]:0.0}");
+        Console.WriteLine($"{Spent:0} ms for them, {Most:0.0} at most");
         Console.WriteLine($"Frontage: {total - failed}/{total} stations passed");
         if (failed != 0 || total == 0) Environment.ExitCode = 1;
     }

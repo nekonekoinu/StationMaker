@@ -82,7 +82,7 @@ namespace StationStudio
         }
 
         /// <summary>The ordinary double track with a platform on either side: exactly the station of the first versions.</summary>
-        public bool Classic => Spread == null && LeftSide && RightSide && Tracks.Length == 2 && Tracks[0] == -2f && Tracks[1] == 2f;
+        public bool Classic => Spread == null && Broad == 0f && LeftSide && RightSide && Tracks.Length == 2 && Tracks[0] == -2f && Tracks[1] == 2f;
 
         /// <summary>
         /// The same tracks and platforms seen from another hall, so many metres nearer to the end of the station than the one they are given for (or than its middle). Null when
@@ -148,7 +148,7 @@ namespace StationStudio
         {
             get
             {
-                if (Classic) return 0f;
+                if (Classic) return 0f; if (Broad != 0f) return Wide(0f).Shift + Broad;
                 float end = Math.Max(Math.Max(-Tracks[0], Tracks[Tracks.Length - 1]) + TrackToEdge + 0.35f + Room, Math.Max(-Platforms[0].X0, Platforms[Platforms.Length - 1].X1));
                 return Math.Max(0f, end - DoubleOuter);
             }

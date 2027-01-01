@@ -24,7 +24,9 @@ namespace StationStudio
             public int End;                             // the hall ends towards the lower tracks at +1 or -1 of the track
             public float X0, X1;                        // the walls to both sides
             public float Hall, Last;                    // from the end wall of the storeys over the hall to the other end
-            public float Z0 => MathF.Min(-Hall, Last); public float Z1 => MathF.Max(-Hall, Last);
+            /// <summary>So far go this storey and those over it: farther than the other end where the building goes on up to the shops, see Lobby.</summary>
+            public float To;
+            public float Z0 => MathF.Min(-Hall, To); public float Z1 => MathF.Max(-Hall, To);
             /// <summary>Where the building stands on the ground beyond the hall: X, along the track. "Off": the numbers of those that cannot be there.</summary>
             public readonly List<Vector2> Legs = new List<Vector2>();
             /// <summary>The lower platforms and tracks lie between these at both walls, along the upper track.</summary>
@@ -52,7 +54,7 @@ namespace StationStudio
                 float a = z - r.End * 0.25f; for (int k = 0; k < 12; k++) { float m = (a + z) / 2f; if (Before(edge, x, m) > 0f) a = m; else z = m; } return MathF.Round(z, 2);
             }
             r.Near0 = Where(first, r.X0); r.Near1 = Where(first, r.X1); r.Far0 = Where(last, r.X0); r.Far1 = Where(last, r.X1); if (float.IsNaN(r.Near0 + r.Near1 + r.Far0 + r.Far1)) return null;
-            r.Last = MathF.Round(r.End * (MathF.Max(r.End * r.Far0, r.End * r.Far1) + FarEdge), 2); if (r.End * r.Last > (r.End > 0 ? up.Z1 : -up.Z0) - 0.5f || r.End * (r.Last - r.Hall) > Longest) return null;
+            r.Last = MathF.Round(r.End * (MathF.Max(r.End * r.Far0, r.End * r.Far1) + FarEdge), 2); r.To = r.Last; if (r.End * r.Last > (r.End > 0 ? up.PlatformEnd : -up.Z0) - 0.5f || r.End * (r.Last - r.Hall) > Longest) return null;
             // its height: over the wires, at a landing of the stairs, and with room under the viaduct
             r.Wanted = wanted ?? MathF.Ceiling((high + RoomClear) * 100f) / 100f; float down = _low.Origin.Y - _up.Origin.Y; Well w; try { w = new Well(up, r.Wanted + down); } catch (ArgumentException) { return null; } r.Level = w.Stop; r.Asked = r.Wanted + down;
             if (r.Level - down - high < RoomClear - 0.02f || ModernStation.LowestDeck(_up, r.Z0, r.Z1) - r.Level < RoomHigh) return null;
@@ -69,7 +71,7 @@ namespace StationStudio
         /// <summary>Is this leg there? Not where the way from the hall to the near platform is; the hall is right beside it then.</summary>
         public bool Stands(int leg)
         {
-            if (Kept.Without.Contains(leg)) return false; Vector2 q = Middle.Legs[leg]; return Door == null || !(q.X > MathF.Min(Door.In, Door.Out) - 1f && q.X < MathF.Max(Door.In, Door.Out) + 1f && Door.End * q.Y < Door.End * Door.ZX + 1f);
+            if (Kept.Without.Contains(leg) || Kept.Clear && Aloft /* the building carries it */) return false; Vector2 q = Middle.Legs[leg]; return Door == null || !(q.X > MathF.Min(Door.In, Door.Out) - 1f && q.X < MathF.Max(Door.In, Door.Out) + 1f && Door.End * q.Y < Door.End * Door.ZX + 1f);
         }
 
         /// <summary>The places of its legs in the map, at the height of the ground at the hall; the numbers go to Record.Without.</summary>
@@ -91,6 +93,9 @@ namespace StationStudio
         /// <summary>The lowest underside of the viaduct from z0 to z1, from the track in the middle.</summary>
         public static float LowestDeck(Alignment line, float z0, float z1) { float low = line.Rise(z1); for (float z = z0; z < z1; z += 1f) low = MathF.Min(low, line.Rise(z)); return Viaduct.DeckUnder - 0.04f + low; }
 
+        /// <summary>Where the storey over that floor begins, from the track in the middle; null when there is only the viaduct.</summary>
+        internal static float? NextStorey(Alignment line, Cross.Room r) { float y = r.Level - 0.05f, deck = LowestDeck(line, r.Z0, r.Z1); int n = Math.Max(1, (int)MathF.Round((deck - y) / Storey)); return n < 2 ? (float?)null : y + (deck - y) / n; }
+
         /// <summary>The storeys over the hall when one of them goes on over the lower tracks; from = the hall's roof.</summary>
         static void UpstairsOver(MeshBuilder b, StationSpec s, Cross.Room r, float from)
         {
@@ -100,7 +105,7 @@ namespace StationStudio
             float middle = (z0 + z1) / 2f, half = (z1 - z0) / 2f; var moved = shafts.ConvertAll(o => new Hole(o.X0, o.X1, o.Z0 - middle, o.Z1 - middle)); b.X = Matrix4x4.CreateTranslation(0f, 0f, middle);
             Func<float, float, float> over = PlatformsOver(s); if (n > 1) { var ys = new float[n]; for (int i = 1; i <= n; i++) ys[i - 1] = y + i * h; Storeys(b, s, half, moved, lift - middle, x0, x1, ys, 1, n, (p, q) => over(p, q + middle), null, middle); } b.X = Matrix4x4.Identity;
             // what carries the part beyond the hall: a closed girder all round, and its legs
-            float a = e * (end - 0.1f), c = r.Last, under = y - Cross.Girder + 0.05f, za = MathF.Min(a, c), zb = MathF.Max(a, c); const float deep = 0.14f;
+            float a = e * (end - 0.1f), c = s.Cross.Kept.Lobby != null ? s.Cross.LobbyStart : r.Last, under = y - Cross.Girder + 0.05f, za = MathF.Min(a, c), zb = MathF.Max(a, c); const float deep = 0.14f;
             foreach (int g in new[] { -1, 1 })
             {
                 float x = g > 0 ? x1 : x0; b.Box(MathF.Min(x - g * 0.2f, x + g * deep), MathF.Max(x - g * 0.2f, x + g * deep), under - 0.06f, y, za, zb + 0f, Mat.SteelDark, 0.012f);
@@ -108,7 +113,7 @@ namespace StationStudio
             }
             b.Box(x0 - deep, x1 + deep, under - 0.06f, y, MathF.Min(c, c + e * deep), MathF.Max(c, c + e * deep), Mat.SteelDark, 0.012f);
             b.UVOrigin = Q(x0, za); b.Quad(P(x0, under, za), P(x1, under, za), P(x1, under, zb), P(x0, under, zb), -Vector3.UnitY, Mat.Wood); b.UVOrigin = Vector2.Zero;
-            for (int i = 0; i < r.Legs.Count; i++)
+            if (s.Cross.Around == null) for (int i = 0; i < r.Legs.Count; i++)      // else the walls below carry it
             {
                 if (!s.Cross.Stands(i)) continue; Vector2 q = r.Legs[i]; float foot = s.Floor - 1.5f; const float w = 0.36f; b.Hold(P(q.X, 0f, q.Y));
                 b.Box(q.X - w, q.X + w, foot, under - 0.3f, q.Y - w, q.Y + w, Mat.Concrete, 0.05f, MeshBuilder.Skip.NegY); b.Box(q.X - w - 0.1f, q.X + w + 0.1f, foot, s.Floor + 0.35f, q.Y - w - 0.1f, q.Y + w + 0.1f, Mat.SteelDark, 0.03f, MeshBuilder.Skip.NegY);
@@ -129,7 +134,7 @@ namespace StationStudio
                 float x = g > 0 ? x1 : x0; List<(float A, float C)> doors = c.Doors(g); void Edge(float p, float q, float up) => b.Box(MathF.Min(x - g * 0.10f, x + g * 0.12f), MathF.Max(x - g * 0.10f, x + g * 0.12f), y - 0.02f, up, p, q, Mat.SteelWhite, 0.012f);
                 foreach (var (p, q) in Cross.Without(z0 - 0.12f, z1 + 0.12f, doors)) Edge(p, q, y + band); foreach (var (p, q) in doors) Edge(p, q, f + 0.004f);
                 foreach (var (p, q) in Cross.Without(z0 + corner, z1 - corner, doors)) if (q - p > 0.8f) CurtainWall(b, false, x, p, q, y + band, top - 0.05f, g, _ => false); else b.Box(x - 0.09f, x + 0.09f, y + band, top, p, q, Mat.Panel);
-                var wall = new Wall(b, false, x, g); foreach (var (p, q) in new[] { (z0 - TowerOut, z0 + corner), (z1 - corner, z1 + TowerOut) }) foreach (var (m, n) in Cross.Without(p, q, doors)) if (n - m > 0.3f) wall.Clad(clad.Wall, clad.Wall, TowerOut, -0.1f, y - 0.02f, top, m, n);
+                var wall = new Wall(b, false, x, g); foreach (var (p, q) in new[] { (z0 - TowerOut, z0 + corner), (z1 - corner, z1 + TowerOut) }) foreach (var (m, n) in Cross.Without(p, q, doors)) if (n - m > 0.3f) wall.Clad(b.Classic ? ClassicArt.Block : clad.Wall, b.Classic ? ClassicArt.Block : clad.Wall, TowerOut + 0.004f, -0.1f, y - 0.02f, top, m, n);
                 foreach (var (p, q) in doors)
                 {
                     foreach (float z in new[] { p, q }) b.Box(x - 0.13f, x + 0.13f, f, top, z - 0.09f, z + 0.09f, Mat.SteelDark, 0.01f); b.Box(x - 0.13f, x + 0.13f, head - 0.04f, head + 0.16f, p, q, Mat.SteelDark, 0.01f);
@@ -138,7 +143,7 @@ namespace StationStudio
                 float end = g > 0 ? z1 : z0; b.Box(x0 - 0.12f, x1 + 0.12f, y - 0.02f, y + band, end - 0.10f, end + 0.12f, Mat.SteelWhite, 0.012f); CurtainWall(b, true, end, x0 + 0.1f, x1 - 0.1f, y + band, top - 0.05f, g, _ => false);
             }
             // under the tracks: columns up to the viaduct, not in the way to a stair
-            var taken = new List<(float A, float C)>(c.Doors(1)); taken.AddRange(c.Doors(-1)); float from = e * r.Hall + 3.5f, to = e * r.Last - 1.5f; int rows = Math.Max(1, (int)MathF.Round((to - from) / 7f));
+            var taken = new List<(float A, float C)>(c.Doors(1)); taken.AddRange(c.Doors(-1)); float from = e * r.Hall + 3.5f, to = e * r.To - 1.5f; int rows = Math.Max(1, (int)MathF.Round((to - from) / 7f));
             for (int i = 0; i <= rows; i++)
             {
                 float z = e * (from + (to - from) * i / rows); foreach (float d in new[] { 0f, 0.5f, -0.5f, 1f, -1f, 1.5f, -1.5f, 2f, -2f, 2.5f, -2.5f, 3f, -3f }) if (!taken.Exists(q => z + d > q.A - 0.2f && z + d < q.C + 0.2f)) { z += d; break; }
@@ -177,7 +182,11 @@ namespace StationStudio
         /// <summary>From where to where the building lies over the lower station, along a line x of that.</summary>
         public (float A, float C) Roofed(float x)
         {
-            float a = float.MaxValue, c = float.MinValue; for (float z = _low.Z0; z <= _low.Z1; z += 0.25f) { _above.Locate(Low(x, 0f, z), out float at, out _, out float along, 500f); if (at > Middle.X0 && at < Middle.X1 && along > Middle.Z0 && along < Middle.Z1) { a = MathF.Min(a, z); c = MathF.Max(c, z); } } return (a, c);
+            bool Is(float z) { _above.Locate(Low(x, 0f, z), out float at, out _, out float along, 500f); return at > Middle.X0 && at < Middle.X1 && along > Middle.Z0 && along < Middle.Z1; }
+            float a = float.MaxValue, c = float.MinValue; for (float z = _low.Z0; z <= _low.Z1; z += 0.25f) if (Is(z)) { a = MathF.Min(a, z); c = MathF.Max(c, z); }
+            // To the edge itself: a step more or less would show when the station is moved. Stations from before keep the steps they were built with.
+            if (Kept.Wrap && c >= a) { float Edge(float inside, float outside) { for (int k = 0; k < 10; k++) { float m = (inside + outside) / 2f; if (Is(m)) inside = m; else outside = m; } return inside; } if (a > _low.Z0) a = Edge(a, a - 0.25f); if (c + 0.25f < _low.Z1) c = Edge(c, c + 0.25f); }
+            return (a, c);
         }
     }
 

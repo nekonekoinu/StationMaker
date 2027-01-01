@@ -52,7 +52,7 @@ namespace StationDisplayProto
             return now;
         }
 
-        private void ForgetMoves() { m_Stood.Clear(); m_Ties.Clear(); m_Copies.Clear(); m_MovedFrom.Clear(); m_Rejoin.Clear(); m_PostsSeen.Clear(); m_CheckMoved = 0; }
+        private void ForgetMoves() { m_Stood.Clear(); m_Ties.Clear(); m_Copies.Clear(); m_MovedFrom.Clear(); m_Rejoin.Clear(); m_PostsSeen.Clear(); m_GroundsSeen.Clear(); m_Bare.Clear(); m_CheckMoved = 0; }
 
         /// <summary>Notes where the stations stand and which buildings go with them, those that are not known yet.</summary>
         private void Register()
@@ -253,6 +253,13 @@ namespace StationDisplayProto
                     foreach (InstalledUpgrade u in upgrades) if (EntityManager.Exists(u.m_Upgrade)) streets += m_Exits.Loosen(u.m_Upgrade);
             m_Rejoin.Add(station);
             return streets;
+        }
+
+        /// <summary>The buildings that go with a station.</summary>
+        private List<Entity> With(Entity station)
+        {
+            var r = new List<Entity>(); foreach (KeyValuePair<Entity, Tie> t in m_Ties) if (t.Value.Station == station && !t.Value.Away) r.Add(t.Key);
+            return r;
         }
 
         /// <summary>The stations that were moved stay where they are now: all that depends on their places is looked at again.</summary>

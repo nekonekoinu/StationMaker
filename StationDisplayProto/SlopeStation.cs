@@ -133,7 +133,16 @@ namespace StationDisplayProto
                     foreach (Other o in m_Others) if (o.At == at) o.Wall = p.Wall;
                     continue;
                 }
-                Layout plan = p.At == 0f ? half : half.Moved(p.At, m_Site.Extra) ?? half.Moved(p.At, m_Site.Extra, false);
+                Layout plan = p.At == 0f ? half : half.Moved(p.At, OverExtra);
+                if (plan == null)
+                    try { plan = half.Moved(p.At, OverExtra, false); }
+                    catch (System.ArgumentException) { }       // not even the platforms fit between the tracks there
+                if (plan == null)
+                {
+                    Refuse("ホームを柱で支える所で、線路の間隔が狭すぎてホームが入りません。間隔を広げるか、場所をずらしてください", En("Where the platforms stand on columns, the tracks are too close together for a platform to fit. Move them further apart or choose another place"));
+                    m_Others.Clear(); m_CutsAt.Clear(); m_Bare.Clear(); m_FirstWall = 0f;       // to show something
+                    return;
+                }
                 Alignment bent = new Alignment(points, line.Length / 2f + p.At).With(plan);
                 m_Bare.Add(new StationShape.Hall { Bare = true, Floor = -Viaduct.Least, At = p.At, Ground = Feet(bent, plan, bent.Origin.Y - Viaduct.Least, p.From - p.At, p.To - p.At, m_Posts, true) });
             }

@@ -17,6 +17,7 @@ namespace StationDisplayProto
         private sealed class Sheet
         {
             public string Name;
+            public bool Classic;
             public TextureAsset Asset;
             public Texture Live;        // the game's own copy; kept loaded from the first change on
             public string Shown, Drawing;
@@ -37,12 +38,12 @@ namespace StationDisplayProto
             return Dxt1.WithMips(c, out mips);
         }
 
-        public static byte[] DrawPlate(string name, string language, out int mips) => Dxt1.WithMips(SignArt.Plate(name, language, SignArt.FontsFor(language, FontFolder)), out mips);
+        public static byte[] DrawPlate(string name, string language, bool classic, out int mips) => Dxt1.WithMips(SignArt.Plate(name, language, classic ? SignArt.SerifsFor(language, FontFolder) : SignArt.FontsFor(language, FontFolder), classic, classic ? SignArt.PlainFor(language, FontFolder) : null), out mips);
 
         /// <summary>The picture as it was made at the start, in this language.</summary>
         public static void SetAtlas(TextureAsset asset, string language) => s_Atlas = new Sheet { Name = "words", Asset = asset, Shown = language };
 
-        public static void AddPlate(string station, TextureAsset asset, string language) => s_Plates[station] = new Sheet { Name = station, Asset = asset, Shown = Key(language, null) };
+        public static void AddPlate(string station, TextureAsset asset, string language, bool classic) => s_Plates[station] = new Sheet { Name = station, Classic = classic, Asset = asset, Shown = Key(language, null) };
 
         /// <summary>placed: each station in the city with the name the player gave it, or null.</summary>
         public static void Update(List<KeyValuePair<string, string>> placed)
@@ -55,7 +56,7 @@ namespace StationDisplayProto
                 // copies of a station share its picture: the name of the first one is on all of them, instead of one after the other in turn
                 if (!seen.Add(p.Key) || !s_Plates.TryGetValue(p.Key, out Sheet plate)) continue;
                 string name = Settings.Names ? p.Value : null;
-                Advance(plate, Key(language, name), () => DrawPlate(name, language, out _));
+                Advance(plate, Key(language, name), () => DrawPlate(name, language, plate.Classic, out _));
             }
         }
 
@@ -80,7 +81,7 @@ namespace StationDisplayProto
         private static void Replace(Sheet s, byte[] data)
         {
             if (s.Live == null) s.Live = s.Asset.Load();
-            int w = s.Asset == s_Atlas?.Asset ? SignArt.AtlasW : SignArt.PlateW, h = s.Asset == s_Atlas?.Asset ? SignArt.AtlasH : SignArt.PlateH;
+            int w = s.Asset == s_Atlas?.Asset ? SignArt.AtlasW : SignArt.PlateW, h = s.Asset == s_Atlas?.Asset ? SignArt.AtlasH : SignArt.High(s.Classic);
             var fresh = new Texture2D(w, h, TextureFormat.DXT1, true, false);
             try
             {

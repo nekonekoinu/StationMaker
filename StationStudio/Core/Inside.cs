@@ -33,7 +33,7 @@ namespace StationStudio
         }
 
         public readonly Flight[] Flights;
-        public readonly float R, Low, High;
+        public readonly float R, Low, High; internal int Steps { get { int n = 0; foreach (Flight f in Flights) n += f.Risers; return n; } }
         /// <summary>Where it arrives on the platform; from here to End the platform is open.</summary>
         public float Top => Flights[Flights.Length - 1].Far;
         /// <summary>The far end of the shaft.</summary>
@@ -69,40 +69,53 @@ namespace StationStudio
 
         public Well(StationSpec s) : this(s, s.MidFloor) { }
 
-        public Well(StationSpec s, float? mid, float away = 0f)
+        /// <summary>One that begins on another floor and lies as asked, see Cross.Descent.</summary>
+        internal Well(StationSpec s, float floor, float at, int side, int steps) : this(s, null, at, side, floor, steps) { }
+
+        public Well(StationSpec s, float? mid, float away = 0f) : this(s, mid, away, away < 0f ? -1 : 1, s.Floor) { }
+
+        Well(StationSpec s, float? mid, float away, int lies, float floor, int steps = 0)
         {
-            At = away; Side = away < 0f ? -1 : 1;
+            At = away; Side = lies;
             if (mid != null)
             {
                 // two stairs, one on the other; each folds as often as it has to and arrives at the far end
-                Low = s.Floor; float at = -5f; int all = 0; int[] f = null; for (int i = 0; i < 12; i++) { float rise = s.PlatformTop + s.Line.Rise(at) - s.Floor; int m = Math.Max(all, (int)MathF.Ceiling(rise / Riser - 1e-3f)); f = Split(m, rise / m, mid.Value - s.Floor, out Door); float next = Near - (f[f.Length - 1] - 1) * Tread; if (m == all && MathF.Abs(next - at) < 1e-4f) break; all = m; at = next; }
+                Low = s.Floor; float at = -5f; int all = 0; int[] f = null; for (int i = 0; i < 12; i++) { float rise = s.PlatformTop + s.Line.Rise(at) - s.Floor; int m = Math.Max(all, (int)MathF.Ceiling(rise / Riser - 1e-3f)); f = Split(m, rise / m, mid.Value - s.Floor, Pair(s, rise / m), out Door); float next = Near - (f[f.Length - 1] - 1) * Tread; if (m == all && MathF.Abs(next - at) < 1e-4f) break; all = m; at = next; }
                 High = s.PlatformTop + s.Line.Rise(at); R = (High - Low) / all; Flights = new Flight[f.Length]; float h = Low, far0 = 0f; for (int i = 0, up = 0; i < f.Length; i++) { up += f[i]; float to = i == f.Length - 1 ? High : Low + up * R; Flights[i] = new Flight { Risers = f[i], Y0 = h, Y1 = to, Far = Near - (f[i] - 1) * Tread, Dir = i % 2 == 0 ? 1 : -1 }; h = to; far0 = MathF.Min(far0, Flights[i].Far); } Far = far0 - Land; return;
             }
-            Low = s.Floor; float z = -5f; int n = 0, k = 2; Alignment line = s.Line;
+            Low = floor; float z = -5f; int n = 0, k = 2, pair = 0; Alignment line = s.Line;
             for (int i = 0; i < 12; i++)        // how high the platform is depends on where it arrives
             {
-                float rise = s.PlatformTop + line.Rise(Z(z)) - s.Floor; int m = Math.Max(n, (int)MathF.Ceiling(rise / Riser - 1e-3f));
+                float rise = s.PlatformTop + line.Rise(Z(z)) - floor; int m = steps > 0 ? steps : Math.Max(n, (int)MathF.Ceiling(rise / Riser - 1e-3f));
                 k = Math.Max(2, 2 * (int)MathF.Ceiling(m / 34f)); if (k > 2 && m / k < 11) k -= 2;      // short flights would leave no headroom under the platform
-                float next = Near - (Last(m, k) - 1) * Tread; if (m == n && MathF.Abs(next - z) < 1e-4f) break; n = m; z = next;
+                pair = Pair(s, rise / m); int[] f = Folds(m, k, pair); float next = Near - (f[k - 1] - 1) * Tread; if (m == n && MathF.Abs(next - z) < 1e-4f) break; n = m; z = next;
             }
-            High = s.PlatformTop + line.Rise(Z(z)); R = (High - Low) / n; Flights = new Flight[k]; int left = n; float y = Low, far = 0f;
+            High = s.PlatformTop + line.Rise(Z(z)); R = (High - Low) / n; Flights = new Flight[k]; int[] folds = Folds(n, k, pair); float y = Low, far = 0f;
             for (int i = 0; i < k; i++)
             {
-                int f = left / (k - i); left -= f; float to = i == k - 1 ? High : y + f * R;
+                int f = folds[i]; float to = i == k - 1 ? High : y + f * R;
                 Flights[i] = new Flight { Risers = f, Y0 = y, Y1 = to, Far = Near - (f - 1) * Tread, Dir = i % 2 == 0 ? 1 : -1 }; y = to; far = MathF.Min(far, Flights[i].Far);
             }
             Far = k > 2 ? far - Land : far;
         }
 
         /// <summary>Risers of each flight up to the middle floor and on from there. The last two are never short: they pass under the platform's edge.</summary>
-        static int[] Split(int n, float r, float mid, out int door)
+        static int[] Split(int n, float r, float mid, int pair, out int door)
         {
             int low = (int)MathF.Ceiling(mid / r - 1e-3f), high = n - low; if (low < 22 || high < 22) throw new ArgumentException("no room for a floor between"); const int most = 19; var f = new List<int>();
             void Add(int risers, int k) { for (int i = 0; i < k; i++) { int q = risers / (k - i); risers -= q; f.Add(q); } } int Folds(int risers) => Math.Max(2, 2 * (int)Math.Ceiling(risers / (2.0 * most)));
-            Add(low, Folds(low)); door = f.Count - 1; int k1 = Folds(high); if (k1 > 2 && high / k1 < 11) { Add(high - 22, k1 - 2); f.Add(11); f.Add(11); } else Add(high, k1); return f.ToArray();
+            Add(low, Folds(low)); door = f.Count - 1; int k1 = Folds(high); if (pair > 0) f.AddRange(Well.Folds(high, k1, pair)); else if (k1 > 2 && high / k1 < 11) { Add(high - 22, k1 - 2); f.Add(11); f.Add(11); } else Add(high, k1); return f.ToArray();
         }
 
-        static int Last(int n, int k) { int f = 0; for (int i = 0; i < k; i++) { f = n / (k - i); n -= f; } return f; }
+        /// <summary>The risers of k flights, as even as possible; pair: the last two have at least so many between them, so that one can stand on the landing below them.</summary>
+        static int[] Folds(int n, int k, int pair)
+        {
+            var f = new int[k]; int left = n; for (int i = 0; i < k; i++) { f[i] = left / (k - i); left -= f[i]; } if (k == 2 || f[k - 2] + f[k - 1] >= pair) return f;
+            left = n - pair; for (int i = 0; i < k - 2; i++) { f[i] = left / (k - 2 - i); left -= f[i]; } f[k - 2] = pair / 2; f[k - 1] = pair - pair / 2; return f;
+        }
+
+        /// <summary>A higher platform has a thicker edge, under which that landing is; 0 = the usual one, which is not looked at.</summary>
+        static int Pair(StationSpec s, float r) => s.Dress.Classic == null ? 0 /* those of subways are higher than usual, too, and must stay as they were made */ : (int)MathF.Ceiling((s.PlatformTop + 2.98f) / r - 1e-3f);
 
         /// <summary>The landing after flight i: where along the track.</summary>
         public (float Z0, float Z1) Landing(int i)
@@ -228,12 +241,12 @@ namespace StationStudio
             const float room = 2.1f; float low = w.Low - 0.3f; bool open = true;
             for (int i = 0; i < 2 && open; i++)
             {
-                Well.Flight f = w.Flights[i]; float x0 = i == 0 ? w0 + 0.03f : cx + 0.05f, x1 = i == 0 ? cx - 0.05f : w1 - 0.03f, run = f.Run; float Z(float t) => f.From + f.Dir * t; float Y(float t) => f.Y0 + (f.Y1 - f.Y0) * t / run - 0.33f;
+                Well.Flight f = w.Flights[i]; float x0 = i == 0 ? w0 + 0.026f : cx + 0.046f, x1 = i == 0 ? cx - 0.046f : w1 - 0.026f, run = f.Run; float Z(float t) => f.From + f.Dir * t; float Y(float t) => f.Y0 + (f.Y1 - f.Y0) * t / run - 0.33f;
                 float a = i == 0 ? 0.8f : 0f, full = run; if (Y(run) > w.Low + room) { full = a; while (full < run && Y(full) < w.Low + room) full += 0.1f; open = false; }
                 if (full > a + 0.05f)
                 {
                     foreach (float x in new[] { x0, x1 }) b.Quad(P(x, low, Z(a)), P(x, low, Z(full)), P(x, Y(full) + 0.04f, Z(full)), P(x, Y(a) + 0.04f, Z(a)), P(x == x0 ? -1 : 1, 0, 0), Mat.Panel);
-                    b.Quad(P(x0, low, Z(full)), P(x1, low, Z(full)), P(x1, Y(full) + 0.04f, Z(full)), P(x0, Y(full) + 0.04f, Z(full)), P(0, 0, f.Dir), Mat.Panel);
+                    b.Quad(P(x0, low, Z(full + 0.004f)), P(x1, low, Z(full + 0.004f)), P(x1, Y(full) + 0.04f, Z(full + 0.004f)), P(x0, Y(full) + 0.04f, Z(full + 0.004f)), P(0, 0, f.Dir), Mat.Panel);
                 }
                 if (i > 0) break; float y = f.Y1 - 0.18f; if (y > w.Low + room) break;
                 foreach (float x in new[] { w0 + 0.03f, w1 - 0.03f }) b.Quad(P(x, low, Well.Near), P(x, low, Well.End - 0.03f), P(x, y, Well.End - 0.03f), P(x, y, Well.Near), P(x < cx ? -1 : 1, 0, 0), Mat.Panel);

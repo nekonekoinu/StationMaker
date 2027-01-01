@@ -56,7 +56,7 @@ static class LayoutCheck
     static int s_Doors;
     public static bool Cutting; static Cut Dig(int i, Alignment l, out float floor)
     {
-        floor = StationSpec.UsualFloor; if (!Cutting) return null; float s = new[] { 4f, 5.6f, 7.4f, 8.1f, 9f, 11.8f }[i % 6], other = s + new[] { 0f, 0f, -1.6f, 0.7f, 0f }[i % 5], lean = i % 4 == 1 ? 0.012f : 0f; int n = Cut.Count(l.Length); var a = new float[n]; var b = new float[n];
+        floor = StationSpec.UsualFloor; if (!Cutting) return null; float s = new[] { 4f, 5.6f, 7.4f, 8.1f, 9f, 11.8f }[i % 6], other = s + (Classic ? new[] { 0f, 0f, -0.4f, 0.4f, 0f } /* the ground is levelled there */ : new[] { 0f, 0f, -1.6f, 0.7f, 0f })[i % 5], lean = i % 4 == 1 ? 0.012f : 0f; int n = Cut.Count(l.Length); var a = new float[n]; var b = new float[n];
         for (int k = 0; k < n; k++) { float z = Cut.Place(k, l.Length) + l.Mid; a[k] = s + lean * z - l.Rise(z) + (i % 7 == 3 ? MathF.Sin(z / 9f) * 0.4f : 0f); b[k] = other + lean * z - l.Rise(z); if (i % 7 == 5 && z > 40f) a[k] = b[k] = MathF.Max(-0.4f, s - (z - 40f) * 0.2f); }
         float high = 0f; foreach (float z in new[] { -22f, -7.6f, 0f, 7.6f, 22f }) high = MathF.Max(high, MathF.Max(s, other) - l.Rise(z)); floor = Cut.FloorOver(high); return new Cut(s, other, a, b, l.Length);
     }
@@ -71,17 +71,19 @@ static class LayoutCheck
     public static void Run(bool high = false, bool longer = false, bool aside = false, int halls = 1, bool gate = false)
     {
         var lines = new (string Name, Func<Alignment> Make)[] { ("straight", () => new(FreeCheck.Drive(240, _ => 0, _ => 0))), ("R300", () => new(FreeCheck.Drive(240, _ => 1 / 300f, _ => .015f))), ("R-300", () => new(FreeCheck.Drive(90, _ => -1 / 300f, _ => 0))), ("480 m", () => new(FreeCheck.Drive(480, s => MathF.Sin(s / 60) / 400, _ => 0))) };
-        var jobs = (from p in Plans from l in lines from r in Recipe.All where (r.Id == Recipe.Usual || l.Name == "straight") && (!high || Fits(p)) from inside in high ? s_Toward != 0 ? new[] { true } : new[] { false, true } : new[] { false } from extra in longer ? (Environment.GetEnvironmentVariable("LONG") ?? "7.5,15").Split(',').Select(float.Parse).ToArray() : new[] { 0f } select (p, l, r, inside, extra)).ToList();
+        var jobs = (from p in Plans from l in lines from r in Recipe.All where (Classic ? r.Classic : r.Id == Recipe.Usual || l.Name == "straight") && (!high || Fits(p)) from inside in high ? s_Toward != 0 ? new[] { true } : new[] { false, true } : new[] { false } from extra in longer ? (Environment.GetEnvironmentVariable("LONG") ?? "7.5,15").Split(',').Select(float.Parse).ToArray() : new[] { 0f } select (p, l, r, inside, extra)).ToList();
         if (Environment.GetEnvironmentVariable("SHARD")?.Split('/') is { } part) jobs = jobs.Where((_, i) => i % int.Parse(part[1]) == int.Parse(part[0])).ToList();      // "0/4": a quarter of them
         var text = new string[jobs.Count]; int bad = 0;
         Parallel.For(0, jobs.Count, new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, Environment.ProcessorCount / 2) }, i =>
         {
             var (p, l, r, inside, extra) = jobs[i]; if (Only != null && !$"{p} {l.Name} {r.Id}".Contains(Only)) { text[i] = "none"; return; } var bz = Curves(l.Name); float at = aside && (!high || l.Name != "R-300") ? (i % 2 == 0 ? 1f : -1f) * MathF.Floor(MathF.Min(new Alignment(bz).Length / 2f - (!high ? 30f + extra : inside ? 12.5f + extra : 58f + extra), s_Aside > 0f ? s_Aside : i % 5 < 3 ? 95f : 21f)) : 0f; if (aside && at == 0f) { text[i] = "none"; return; } var line = new Alignment(bz, new Alignment(bz).Length / 2f + at); var plan = Parse(p, new Alignment(bz).Length / 2)?.Moved(at, extra, true, inside && !Old); if (plan == null) { text[i] = "none"; return; } var e = new List<string>();
             float floor = high ? new[] { -5f, -7.3f, -10f, -14.9f, -19.95f }[l.Name == "R-300" ? i % 3 : (i + i / 5) % 5] : StationSpec.UsualFloor; Cut dug = Dig(i, line, out float raised); if (dug != null) floor = raised; float[] ground = high && i % 3 == 0 ? Viaduct.Rows(line.Z0, line.Z1, extra, Road ? null : Stand(i)).Select((z, k) => k == 3 ? float.NaN : floor + z * .04f).ToArray() : null;
+            ClassicForm form = !Classic ? null : high ? FlankForm(i, new Alignment(bz, new Alignment(bz).Length / 2f + at), plan) : OverForm(i, line, plan); if (Classic && form == null) { text[i] = $"none {p} {l.Name}: bends too much"; return; } Dress Worn() { var d = Add(i, plan, high, Above(i, inside, floor, plan) != null); if (form != null) { (d ??= new Dress()).Classic = form; d.Roof |= i % 4 == 0 && !Cutting; } return d; }
             float bridge = Crossed(i, line, plan); if (float.IsNaN(bridge)) { text[i] = $"none {p} {l.Name}: no room for a bridge"; return; }
-            StationShape Build(float[] wells, float? rising) { var o = new StationShape(r.Id, bz, Small && !(plan.RightSide && plan.LeftSide) ? plan.RightSide ? 1 : -1 : i % 2 == 0 ? 1 : -1, Small ? plan.RightSide && plan.LeftSide && !(Bridged && i % 3 == 0) : s_Toward == 0 && i % 3 != 0, floor, plan, i % 4 < 2 ? Walkways.FullDepth : Small ? Shallow(i, r.Id, plan) : i % 4 == 2 ? Walkways.LeastDepth : 4.3f, ground, inside, extra, at, tower: Storeys(i), towerApart: Shops && Towers, mall: Store(i), subway: Kinds(i, plan), over: Above(i, inside, floor, plan), halt: Low(i), dress: Add(i, plan, high, Above(i, inside, floor, plan) != null), bridge: bridge, cut: dug, wells: wells, rising: rising, toward: s_Toward == 0 ? 0 : i % 2 == 0 ? 1 : -1, flanks: s_Toward == 0 ? 0 : s_Flanks); return halls > 1 ? Several(o, halls, i, gate) : o; }
+            StationShape Build(float[] wells, float? rising) { var o = new StationShape(r.Id, bz, Small && !(plan.RightSide && plan.LeftSide) ? plan.RightSide ? 1 : -1 : i % 2 == 0 ? 1 : -1, Small ? plan.RightSide && plan.LeftSide && !(Bridged && i % 3 == 0) : s_Toward == 0 && i % 3 != 0, floor, plan, i % 4 < 2 ? Walkways.FullDepth : Small ? Shallow(i, r.Id, plan) : i % 4 == 2 ? Walkways.LeastDepth : 4.3f, ground, inside, extra, at, tower: Storeys(i), towerApart: Shops && Towers, mall: Store(i), subway: Kinds(i, plan), over: Above(i, inside, floor, plan), halt: Low(i), dress: Worn(), bridge: bridge, cut: dug, wells: wells, rising: rising, toward: s_Toward == 0 ? 0 : i % 2 == 0 ? 1 : -1, flanks: s_Toward == 0 ? 0 : s_Flanks); return halls > 1 ? Several(o, halls, i, gate) : o; }
             var shape = Wells && inside && Above(i, inside, floor, plan) == null ? Rising.Best(Build, extra, i % 5 != 4, out _) : Build(null, null); if (shape == null) { text[i] = "none"; return; } if (shape.RisingAt != null) System.Threading.Interlocked.Increment(ref s_Rising); if (halls == 1 && (extra > 0 || aside)) { var sp = shape.Spec; string no = !high ? (aside ? MathF.Min(-sp.Z0, sp.Z1) < ModernStation.LeastSide(sp) : sp.Length < ModernStation.Least(sp)) ? "too short" : null : !new Viaduct(sp).Fits(sp.Z0, sp.Z1) ? "too short" : ModernStation.Headroom(sp) < 2.2f ? "too low" : null; if (no != null) { text[i] = $"none {p} {l.Name} {floor} +{extra}: {no}"; return; } }
             if (shape.Cut != null && i % 7 != 6) { shape = shape.WithDoors(shape.DoorsThatFit()); System.Threading.Interlocked.Add(ref s_Doors, System.Numerics.BitOperations.PopCount((uint)shape.Cut.Doors)); }
+            if (Environment.GetEnvironmentVariable("SAVE") is string keep) System.IO.File.WriteAllText(System.IO.Path.Combine(keep, $"{p} {l.Name}{(inside ? " in" : "")} {(high ? i + (Environment.GetEnvironmentVariable("SHARD") ?? "").Replace("/", "-") : i % 4)}.txt".Replace(":", "_").Replace("~", "_")), shape.ToText());
             var again = StationShape.Parse(shape.ToText());
             if (again.Name != shape.Name || again.ToText() != shape.ToText() || again.Depth != shape.Depth || again.Inside != inside || !Same(again.Mall, shape.Mall) || again.Tower != shape.Tower || again.Extra != extra || again.At != shape.At || again.Plan.Room != plan.Room || !again.Plan.Tracks.SequenceEqual(shape.Plan.Tracks) || (plan.Spread != null && (again.Plan.Spread.Half != shape.Plan.Spread.Half || !again.Plan.Spread.Off.SelectMany(o => o).SequenceEqual(shape.Plan.Spread.Off.SelectMany(o => o)))) || again.Plan.Platforms.Length != plan.Platforms.Length || again.Sections.Count != shape.Sections.Count) e.Add("the record reads back differently");
             float gap = 0, lane = 0, step = 0; string w = FreeCheck.Ways(shape, bz, ref gap, ref lane, ref step); if (w.Length > 0) e.Add(w); if (shape.Cut != null) Opened(shape, e);
@@ -90,13 +92,13 @@ static class LayoutCheck
             {
                 var m = ModernStation.Build(shape, lod); if (lod == 0) tris = m.Triangles; int flip = 0, tang = 0;
                 for (int k = 0; k < m.Triangles; k++) { Vtx a = m.V[k * 3], b = m.V[k * 3 + 1], c = m.V[k * 3 + 2]; var n = Vector3.Cross(b.P - a.P, c.P - a.P); if (!(Vector3.Dot(n, a.N + b.N + c.N) >= (halls > 1 || shape.Mall != null && shape.Mall.Open ? -2e-4f : 0)) || !float.IsFinite(n.X + a.UV.X + b.UV.Y)) flip++; }
-                var g = GameModel.From(m); foreach (var q in g.Parts) foreach (var t in q.T) if (!(MathF.Abs(new Vector3(t.X, t.Y, t.Z).Length() - 1) < .01f)) tang++;
-                if (g.Parts.Count != GameMaterials.Usual) e.Add($"LOD{lod} lacks materials: {g.Parts.Count}"); if (flip + tang > 0) e.Add($"LOD{lod}: {flip} flipped, {tang} tangents");
+                var g = GameModel.From(m, r, lod); foreach (var q in g.Parts) foreach (var t in q.T) if (!(MathF.Abs(new Vector3(t.X, t.Y, t.Z).Length() - 1) < .01f)) tang++;
+                if (g.Parts.Count != GameMaterials.Usual + r.Own) e.Add($"LOD{lod} lacks materials: {g.Parts.Count}"); if (flip + tang > 0) e.Add($"LOD{lod}: {flip} flipped, {tang} tangents");
                 if (lod == 0) { more = $", {m.Lamps.Count} lamps" + (Moving ? $", {m.Belts.Count} escalators" : ""); if (Moving) BeltCheck.Run(shape, m, e); Hits(shape, m, e); if (l.Name == "straight") Trains(shape.Plan, m, e); }
             }
             text[i] = $"{(e.Count == 0 ? "ok  " : "FAIL")} {p} {l.Name} {r.Id}{(extra > 0 ? " +" + extra : "")}{(high ? " " + floor + (inside ? " inside" : "") : "")}: {plan.Platforms.Length} platforms, {plan.Served} tracks served, hall {plan.HallX * 2:0.0} m, {tris} triangles{more}{(e.Count > 0 ? " | " + string.Join("; ", e.Distinct().Take(8)) : "")}"; if (e.Count > 0) System.Threading.Interlocked.Increment(ref bad);
         });
-        if (Wells) Console.WriteLine(s_Rising + " with escalators right up"); if (longer || aside || halls > 1) Console.WriteLine(text.Count(t => t.StartsWith("none")) + " not possible"); foreach (string t in text) if (t.StartsWith("FAIL") || t.Contains("straight modern:")) Console.WriteLine(t); if (Cutting) Console.WriteLine($"{s_Doors} ways in through the front"); Console.WriteLine($"{jobs.Count - bad} of {jobs.Count} layouts ok");
+        if (Wells) Console.WriteLine(s_Rising + " with escalators right up"); if (longer || aside || halls > 1) Console.WriteLine(text.Count(t => t.StartsWith("none")) + " not possible"); foreach (string t in text) if (t.StartsWith("FAIL") || t.Contains("straight modern:") || Classic && t.StartsWith("ok") && t.Contains("straight")) Console.WriteLine(t); if (Cutting) Console.WriteLine($"{s_Doors} ways in through the front"); Console.WriteLine($"{jobs.Count - bad} of {jobs.Count} layouts ok");
     }
 
     /// <summary>In a cutting the ground is taken away once over all tracks, up to the nodes behind the ends: twice would bring it back.</summary>
@@ -119,7 +121,7 @@ static class LayoutCheck
     public static bool Housed;
     static StationShape Several(StationShape one, int halls, int i, bool gate = false)
     {
-        float low = ModernStation.GateLow(one.Spec.PlatformTop), half = one.Line.Length / 2; float Need(bool high) => !high ? ModernStation.LeastSide(new StationSpec { Extra = one.Extra, Floor = one.Cut == null ? StationSpec.UsualFloor : Cut.FloorOver(MathF.Min(Cut.Deepest, MathF.Max(one.Cut.Right.Max(), one.Cut.Left.Max())) + .4f) }) : one.Inside ? Viaduct.End(one.Extra) + 3 : new Viaduct(one.Spec).Needs + 1;
+        float low = ModernStation.GateLow(one.Spec.PlatformTop), half = one.Line.Length / 2; float Need(bool high) => !high ? one.Spec.Grand != null ? ModernStation.LeastSide(one.Spec) : ModernStation.LeastSide(new StationSpec { Extra = one.Extra, Floor = one.Cut == null ? StationSpec.UsualFloor : Cut.FloorOver(MathF.Min(Cut.Deepest, MathF.Max(one.Cut.Right.Max(), one.Cut.Left.Max())) + .4f) }) : one.Inside ? Viaduct.End(one.Extra) + 3 : new Viaduct(one.Spec).Needs + 1;
         bool Gate(int k) => gate && k > 0 && (one.Plan.RightSide || one.Plan.LeftSide); if (gate && !Gate(1)) return null;
         bool High(int k) => one.Elevated && !Gate(k) && !(k == halls - 1 && i % 3 == 2); var at = new float[halls]; float top = one.Spec.PlatformTop; bool Bridge(int k) => Housed && k == 1 && i % 4 != 0 && one.Plan.Platforms.Length > 1; float Of(int k) => Gate(k) ? Bridge(k) ? ModernStation.BridgeReach(top, false) : Housed ? ModernStation.HouseSide : ModernStation.GateSide : Need(High(k)); float first = Of(0), last = Of(halls - 1), space = 2 * half - first - last; for (int k = 0; k < halls; k++) at[k] = MathF.Round(-half + first + 1 + (space - 2) * k / (halls - 1)); var cuts = new float[halls - 1];
         for (int k = 0; k + 1 < halls; k++) { float a = Of(k), b = Of(k + 1), room = at[k + 1] - at[k] - a - b; if (room < 0) return null; cuts[k] = MathF.Round(at[k] + a + room / 2); }
@@ -134,31 +136,44 @@ static class LayoutCheck
     /// <summary>A terminus on every plan and line, alone or with a further hall or gates nearer to the start.</summary>
     public static void Heads(int more)
     {
-        var lines = new[] { "straight", "R300", "R-300", "480 m" }; var jobs = (from p in Plans from l in lines from r in Recipe.All where r.Id == Recipe.Usual || l == "straight" select (p, l, r)).ToList(); var text = new string[jobs.Count]; int bad = 0;
+        var lines = new[] { "straight", "R300", "R-300", "480 m" }; var jobs = (from p in Plans from l in lines from r in Recipe.All where r.Id == Recipe.Usual || l == "straight" select (p, l, r)).ToList(); if (Classic) jobs = (from p in Plans from l in lines select (p, l, Recipe.Get("classic"))).ToList(); var text = new string[jobs.Count]; int bad = 0;
         Parallel.For(0, jobs.Count, new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, Environment.ProcessorCount / 2) }, i =>
         {
-            var (p, l, r) = jobs[i]; var bz = Curves(l); float half = new Alignment(bz).Length / 2f, at = half - ModernStation.HeadAt; var flat = Parse(p, half); var plan = flat.ToHead(at); if (plan == null) { text[i] = $"none {p} {l}"; return; } var e = new List<string>();
+            var (p, l, r) = jobs[i]; var bz = Curves(l); float half = new Alignment(bz).Length / 2f, at = half - ModernStation.HeadAt; Dress dress(Layout q) { var d = Add(i, q, false, false); if (r.Classic) (d ??= new Dress()).Classic = Form(i); return d; } var flat = Parse(p, half); var plan = flat.ToHead(at); if (plan == null) { text[i] = $"none {p} {l}"; return; } var e = new List<string>();
             float street = new[] { 0f, -.4f, -1.2f, .45f, -2f }[(i + i / 5) % 5]; List<StationShape.Hall> others = null; float[] cuts = null;
             if (more > 0)
             {
                 bool gate = i % 2 == 0 && (flat.LeftSide || flat.RightSide); float need = gate ? ModernStation.GateSide : ModernStation.LeastSide(new StationSpec()), to = MathF.Round(-half + need + 1); if (at - to < need + 15f || flat.Moved(to, 0f) == null) { text[i] = $"none {p} {l}"; return; }
                 bool both = flat.LeftSide && flat.RightSide; others = new() { new() { At = to, Gate = gate, Front = gate && !flat.RightSide ? -1 : 1, Back = !gate || both, Street = -.3f, StreetBack = .1f } }; cuts = new[] { MathF.Round(to + need + (at - to - need - 14f) / 2f) };
             }
-            StationShape shape; try { shape = new StationShape(r.Id, bz, 1, false, StationSpec.UsualFloor, plan, at: at, more: others, cuts: cuts, head: street, tower: Storeys(i), towerApart: Shops && Towers, mall: Store(i, true), subway: Kinds(i, plan), dress: Add(i, plan, false, false)); } catch (ArgumentException x) { text[i] = $"FAIL {p} {l}: {x.Message}"; System.Threading.Interlocked.Increment(ref bad); return; }
+            StationShape shape; try { shape = new StationShape(r.Id, bz, 1, false, StationSpec.UsualFloor, plan, at: at, more: others, cuts: cuts, head: street, tower: Storeys(i), towerApart: Shops && Towers, mall: Store(i, true), subway: Kinds(i, plan), dress: dress(plan)); } catch (ArgumentException x) { text[i] = $"FAIL {p} {l}: {x.Message}"; System.Threading.Interlocked.Increment(ref bad); return; }
             var again = StationShape.Parse(shape.ToText()); if (again.Name != shape.Name || again.ToText() != shape.ToText() || again.Head != shape.Head || !Same(again.Mall, shape.Mall) || again.Tower != shape.Tower || again.Sections.Count != shape.Sections.Count) e.Add("the record reads back differently");
             float gap = 0, lane = 0, step = 0; string w = FreeCheck.Ways(shape, bz, ref gap, ref lane, ref step); if (w.Length > 0) e.Add(w); int tris = 0; string has = "";
             for (int lod = 0; lod < 3; lod++)
             {
                 var m = ModernStation.Build(shape, lod); has += (lod > 0 ? "/" : "") + m.Triangles; if (lod == 0) tris = m.Triangles; int flip = 0, tang = 0;
                 for (int k = 0; k < m.Triangles; k++) { Vtx a = m.V[k * 3], b = m.V[k * 3 + 1], c = m.V[k * 3 + 2]; var n = Vector3.Cross(b.P - a.P, c.P - a.P); if (!(Vector3.Dot(n, a.N + b.N + c.N) >= -2e-4f) || !float.IsFinite(n.X + a.UV.X + b.UV.Y)) flip++; }
-                var g = GameModel.From(m); foreach (var q in g.Parts) foreach (var t in q.T) if (!(MathF.Abs(new Vector3(t.X, t.Y, t.Z).Length() - 1) < .01f)) tang++;
-                if (g.Parts.Count != GameMaterials.Usual) e.Add($"LOD{lod} lacks materials: {g.Parts.Count}"); if (flip + tang > 0) e.Add($"LOD{lod}: {flip} flipped, {tang} tangents");
+                var g = GameModel.From(m, r, lod); foreach (var q in g.Parts) foreach (var t in q.T) if (!(MathF.Abs(new Vector3(t.X, t.Y, t.Z).Length() - 1) < .01f)) tang++;
+                if (g.Parts.Count != GameMaterials.Usual + r.Own) e.Add($"LOD{lod} lacks materials: {g.Parts.Count}"); if (flip + tang > 0) e.Add($"LOD{lod}: {flip} flipped, {tang} tangents");
                 if (lod == 0) { has += $", {m.Lamps.Count} lamps"; if (Moving) BeltCheck.Run(shape, m, e); Hits(shape, m, e); if (l == "straight") Trains(shape.Plan, m, e, shape.Spec.Z1 + 2.5f); }
             }
-            text[i] = $"{(e.Count == 0 ? "ok  " : "FAIL")} {p} {l} {r.Id} street {street}: {plan.Platforms.Length} platforms, lot {ModernStation.HeadWidth(plan)} cells, {has} triangles{(e.Count > 0 ? " | " + string.Join("; ", e.Distinct().Take(8)) : "")}"; if (e.Count > 0) System.Threading.Interlocked.Increment(ref bad);
+            text[i] = $"{(e.Count == 0 ? "ok  " : "FAIL")} {p} {l} {r.Id} street {street}: {plan.Platforms.Length} platforms, lot {ModernStation.HeadWidth(plan, shape.Dress.Classic)} cells, {has} triangles{(e.Count > 0 ? " | " + string.Join("; ", e.Distinct().Take(8)) : "")}"; if (e.Count > 0) System.Threading.Interlocked.Increment(ref bad);
         });
-        Console.WriteLine(text.Count(t => t.StartsWith("none")) + " not possible"); foreach (string t in text) if (t.StartsWith("FAIL") || t.Contains(" straight modern ")) Console.WriteLine(t); Console.WriteLine($"{jobs.Count - bad} of {jobs.Count} termini ok");
+        Console.WriteLine(text.Count(t => t.StartsWith("none")) + " not possible"); foreach (string t in text) if (t.StartsWith("FAIL") || t.Contains(" straight modern ") || t.Contains(" straight classic ")) Console.WriteLine(t); Console.WriteLine($"{jobs.Count - bad} of {jobs.Count} termini ok");
     }
+
+    /// <summary>"classic": the classic building in place of all others, in every size.</summary>
+    public static bool Classic; static readonly bool s_Grand = Environment.GetEnvironmentVariable("GRAND") == "1";
+    static readonly bool s_Turned = Environment.GetEnvironmentVariable("TURN") == "1";
+    internal static ClassicForm Form(int i) => s_Grand ? new ClassicForm { Grand = true, Wings = i % 3 > 0, High = i / 2 % 2 > 0, Turn = Quarter(i) } : new ClassicForm { Bays = new[] { 7, 13, 19, 5, 9 }[i % 5], Wings = i % 3 > 0, High = i / 2 % 2 > 0, Turn = Quarter(i) };
+    /// <summary>TURN=1: every one looks along the tracks, one way or the other.</summary>
+    static int Quarter(int i) => !s_Turned ? 0 : (i / 3 + i / 5) % 2 > 0 ? 1 : -1;
+
+    /// <summary>Beside elevated tracks: as long as the curve lets it be on both sides.</summary>
+    static ClassicForm FlankForm(int i, Alignment line, Layout p) { foreach (var f in Form(i).Smaller()) if (!float.IsNaN(Flank.Off(f, line, p, 1)) && !float.IsNaN(Flank.Off(f, line, p, -1))) return f; return null; }
+
+    /// <summary>Over the tracks: across them, along them, with another front behind or without, as long as the curve lets it be.</summary>
+    static ClassicForm OverForm(int i, Alignment line, Layout p) { var f = new ClassicForm { Bays = new[] { 7, 13, 19, 5, 9 }[i / 4 % 5], Wings = false, High = i / 2 % 2 > 0, Along = i % 4 > 0 || Cutting, Plain = i % 4 == 3 }; f = f.Over(p); if (Cutting && !GrandHall.CanLie(p, f)) return null; float room = MathF.Min(-line.Z0, line.Z1) - 7f; if (!f.Along || !GrandHall.CanLie(p, f)) return room > 19.8f ? f : null; foreach (var o in f.Shorter()) if (o.Follows(line, 0f) && o.Ends <= room) return o; return null; }
 
     /// <summary>Islands have to leave room for their stairs between two viaducts.</summary>
     static bool Fits(string p) { var l = Parse(p); return l.Platforms.All(q => !q.Island || q.Width + 2 * Layout.TrackToEdge > 9.89f); }
@@ -183,6 +198,7 @@ static class LayoutCheck
         var w = new Walkways(shape); float ct = MathF.Cos(-w.ModelTurn), st = MathF.Sin(-w.ModelTurn);
         Vector3 Model(Vector3 p) { p -= w.ModelAt; return new Vector3(p.X * ct + p.Z * st, p.Y, -p.X * st + p.Z * ct); }
         var near = Enumerable.Range(0, m.Triangles).Where(k => shape.Sections.Count > 1 || MathF.Abs(m.V[k * 3].P.Z) < 40 + shape.Spec.Extra).ToArray();
+        bool classic = Recipe.Get(shape.Template).Classic; float upTo = shape.Head != null ? shape.Spec.PlatformEnd : float.MaxValue; var ends = classic ? w.Ways.Where(q => MathF.Abs(q.A.Y - q.D.Y) > 0.6f).SelectMany(q => new[] { Model(q.A), Model(q.D) }).ToArray() : Array.Empty<Vector3>(); bool Rail(Vector3 p) => ends.Any(q => MathF.Abs(p.X - q.X) + MathF.Abs(p.Z - q.Z) < 0.8f);
         // along the curve, in pieces: in a long hall it is a metre away from the straight line between its ends
         static Vector3 On(Walkways.Way q, float t) { float r = 1 - t; return q.A * (r * r * r) + q.B * (3 * r * r * t) + q.C * (3 * r * t * t) + q.D * (t * t * t); }
         foreach (var (from, to) in w.Ways.SelectMany(q => { int n = Math.Max(1, (int)MathF.Ceiling(Vector3.Distance(q.A, q.D) / 12)); return Enumerable.Range(0, n).Select(i => (On(q, i / (float)n), On(q, (i + 1) / (float)n))); }))
@@ -190,7 +206,7 @@ static class LayoutCheck
             Vector3 up = new(0, 1.0f, 0), a = Model(from) + up, d = Model(to) + up, v = d - a; Vector3 lo = Vector3.Min(a, d), hi = Vector3.Max(a, d);
             foreach (int k in near)
             {
-                if (m.M[k] == Mat.Stainless) continue;      // the handrail in the middle of a stair and its ends; gates and posts have other parts that would show
+                if (m.M[k] == Mat.Stainless || classic && m.M[k] == Mat.Paint1 && m.V[k * 3].P.Z < upTo && (shape.Head != null || a.Y - d.Y > 0.6f || d.Y - a.Y > 0.6f || Rail(m.V[k * 3].P))) continue;      // the handrail in the middle of a stair and its ends; gates and posts have other parts that would show
                 if (shape.Plan.Classic && m.M[k] == Mat.Glass && (!shape.Inside || shape.Sections.Exists(c => !c.Elevated) && MathF.Abs(a.Y - d.Y) < 1f && a.Y > 6f)) continue;                    // grazes the corner of a lift; placed stations keep their ways
                 Vector3 p = m.V[k * 3].P, r = m.V[k * 3 + 1].P, s = m.V[k * 3 + 2].P; if (MathF.Max(p.X, MathF.Max(r.X, s.X)) < lo.X - .1f || MathF.Min(p.X, MathF.Min(r.X, s.X)) > hi.X + .1f || MathF.Max(p.Z, MathF.Max(r.Z, s.Z)) < lo.Z - .1f || MathF.Min(p.Z, MathF.Min(r.Z, s.Z)) > hi.Z + .1f) continue;
                 Vector3 e1 = r - p, e2 = s - p, h = Vector3.Cross(v, e2); float det = Vector3.Dot(e1, h); if (MathF.Abs(det) < 1e-7f) continue; float f = 1 / det; Vector3 o = a - p; float u = f * Vector3.Dot(o, h); if (u < 0 || u > 1) continue; Vector3 c = Vector3.Cross(o, e1); float x = f * Vector3.Dot(v, c); if (x < 0 || u + x > 1) continue; float t = f * Vector3.Dot(e2, c);

@@ -20,6 +20,8 @@ namespace StationDisplayProto
         private struct Aim { public float3 At; public int Sign, Look, Door, Flank; public bool Far; }
 
         private Aim m_AimNow, m_HallAim, m_TryingAim;       // of the station shown, of the place that is chosen, of the further one at the cursor
+        private bool m_Guessed;                             // m_Prefer is not from the player
+        private float OverExtra => m_Classic != null ? 0f : m_Site.Extra;       // of a hall over the tracks: "Hall length" is not for classic ones
         private int m_Prefer;                               // for what is worked out at the moment: 1 right, -1 left, 0 nothing said
 
         /// <summary>The cursor is over the station or beside it: where along it, and on which side of its tracks.</summary>

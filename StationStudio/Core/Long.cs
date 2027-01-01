@@ -108,6 +108,7 @@ namespace StationStudio
                 foreach (float x in shops)
                 {
                     if (door != null && door.Side == g) { if (MathF.Abs(x - door.X) > 2.2f + EndDoor.Half + 0.6f) Seats(b, x, wall, g * (Z - 1.3f)); continue; }       // the way in, with glass on both sides that one sees through
+                    if (s.Cross != null && s.Cross.Waits && g == s.Cross.Towards) continue;       // there it is open to the place under the lower platforms
                     if (s.Cross?.Door is Cross.Way w && w.End == g && MathF.Abs(x - w.X) < half + 1.3f) continue;       // people go on through the wall there
                     b.X = g < 0 ? Matrix4x4.Identity : s_Round; Kiosk(b, -g * x - half, -g * x + half, wall, -Z + 0.35f, room(x - half, x + half)); b.X = Matrix4x4.Identity;
                     Seats(b, x, wall, g * (Z - 5.3f)); if (s.Extra > 12f) Seats(b, x, wall, g * (Z - 8f));

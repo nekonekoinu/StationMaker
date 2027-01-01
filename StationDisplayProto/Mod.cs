@@ -17,7 +17,7 @@ namespace StationDisplayProto
     /// </summary>
     public class Mod : IMod
     {
-        public const string Version = "0.86.6";
+        public const string Version = "0.99.19";
         /// <summary>Where the mod lies.</summary>
         public static string Folder { get; private set; } = "";
 
@@ -46,7 +46,7 @@ namespace StationDisplayProto
                 GameManager.instance.localizationManager.AddSource(locale, new MemorySource(Texts(locale)));
             }
             Settings.Load(GameManager.instance.localizationManager.activeLocaleId);
-            Log.Info($"Settings: longest {Settings.Longest} m, signs in {Settings.Language}, station names {Settings.Names}, crossing track {Settings.Cross}, ground hall {Settings.Entry}, further {Settings.Further}, footbridge {Settings.FootBridge}, great roof {Settings.GreatRoof}, doors {Settings.Doors}, turning {Settings.Turning}, tracks parts of it {Settings.Joined}, escalators {Settings.Escalators}, shops {Settings.Shops}, tracks beside {Settings.Neighbours}, platforms outside {Settings.Outside}, stairs inside {Settings.Inside}, halls at the end of tracks {Settings.Terminus}, stories above {Settings.Tower}, stories beside {Settings.Mall}, covered ways {Settings.Links}, over roads {Settings.OverRoad}, hall {Settings.Hall}, look {Settings.Look}");
+            Log.Info($"Settings: longest {Settings.Longest} m, signs in {Settings.Language}, station names {Settings.Names}, crossing track {Settings.Cross}, ground hall {Settings.Entry}, further {Settings.Further}, footbridge {Settings.FootBridge}, one building {Settings.Wrap}, great roof {Settings.GreatRoof}, paving {Settings.Paving}, doors {Settings.Doors}, turning {Settings.Turning}, tracks parts of it {Settings.Joined}, escalators {Settings.Escalators}, shops {Settings.Shops}, tracks beside {Settings.Neighbours}, platforms outside {Settings.Outside}, stairs inside {Settings.Inside}, halls at the end of tracks {Settings.Terminus}, stories above {Settings.Tower}, stories beside {Settings.Mall}, covered ways {Settings.Links}, over roads {Settings.OverRoad}, hall {Settings.Hall}, look {Settings.Look}");
             Shortcut.Start(this);
             Library.Start();
             // Before PrefabSystem: it sets up prefabs marked Created, and that mark is gone at the end of the frame.
@@ -56,6 +56,7 @@ namespace StationDisplayProto
             updateSystem.UpdateBefore<PreSerialize<DisplaySystem>, BeginPrefabSerializationSystem>(SystemUpdatePhase.Serialize);
             updateSystem.UpdateAfter<ForecourtAfterSave, EndPrefabSerializationSystem>(SystemUpdatePhase.Serialize);
             updateSystem.UpdateAt<SwitchRecords>(SystemUpdatePhase.Deserialize);     // does nothing there; the game keeps what registered systems have to say
+            updateSystem.UpdateBefore<LevelSystem, Game.Tools.CourseSplitSystem>(SystemUpdatePhase.PostTool);
             updateSystem.UpdateBefore<MovedSystem, AllowBarrier<Game.Common.ModificationBarrier1>>(SystemUpdatePhase.Modification1);     // before anything of the game sees what the tools have done
             updateSystem.UpdateBefore<SwitchGuardSystem, Game.Tools.NodeReductionSystem>(SystemUpdatePhase.Modification2B);
             updateSystem.UpdateAfter<SwitchReleaseSystem, Game.Tools.NodeReductionSystem>(SystemUpdatePhase.Modification2B);
@@ -135,6 +136,14 @@ namespace StationDisplayProto
                     en[$"Assets.NAME[{post.name}]"] = "Station Column";
                     en[$"Assets.DESCRIPTION[{post.name}]"] = "A column under an elevated platform.";
                 }
+                foreach (var (ground, _) in Library.Of(station)?.Grounds ?? System.Array.Empty<(StaticObjectPrefab, StationStudio.LevelGround)>())
+                {
+                    if (!posts.Add(ground.name)) continue;
+                    ja[$"Assets.NAME[{ground.name}]"] = "駅舎下の地面";
+                    ja[$"Assets.DESCRIPTION[{ground.name}]"] = "駅舎の下の地面を平らにします。";
+                    en[$"Assets.NAME[{ground.name}]"] = "Ground under a Station Hall";
+                    en[$"Assets.DESCRIPTION[{ground.name}]"] = "Keeps the ground level under the station hall.";
+                }
                 string shop = Shops.Name(n);       // only some have one
                 ja[$"Assets.NAME[{shop}]"] = "駅前ビル";
                 ja[$"Assets.DESCRIPTION[{shop}]"] = "駅と一緒に作った商業ビルです。";
@@ -147,7 +156,7 @@ namespace StationDisplayProto
                 en[$"Assets.DESCRIPTION[{tower}]"] = "A commercial building over the station.";
                 ja[$"Assets.NAME[{n}]"] = "駅";
                 ja[$"Assets.DESCRIPTION[{n}]"] = "線路に沿って作った駅です。";
-                en[$"Assets.NAME[{n}]"] = "Train Station";
+                en[$"Assets.NAME[{n}]"] = "Station";
                 en[$"Assets.DESCRIPTION[{n}]"] = "A station made along a track.";
             }
             if (ja.Count == 0) return;
@@ -192,6 +201,29 @@ namespace StationDisplayProto
             }
             void Ui(string key, string japanese, string english) => texts["StationDisplayProto.UI." + key] = ja ? japanese : Chinese.Find(locale, "UI." + key) ?? english;
             Ui("Title", "Station Maker", "Station Maker");
+            Ui("NewsKey", "更新内容", "What's new");
+            Ui("NewsTitle", "Station Maker {0} の更新内容", "What's new in Station Maker {0}");
+            Ui("News1", "クラシック駅舎を追加", "New design: Classic station");
+            Ui("News1Text", "列柱と縦長の窓が並ぶ、石造りの大広間です。大きさは 5 種類あり、7 種類の駅すべてで選べます。", "A grand stone hall with columns and tall windows. It comes in five sizes and is available for all seven station types.");
+            Ui("News2", "クロス駅を拡張", "More options for crossing stations");
+            Ui("News2Text", "下の線路も高架にできます。モダン駅舎では、上下のホームを 1 つの駅舎に収められます。上の線路には「大屋根」も付けられます。", "The lower tracks can now be elevated, too. With the Modern station design, one building can house the platforms on both levels. The upper tracks can have an arched roof.");
+            Ui("NewsMore", "そのほかの追加と改善", "Other additions and improvements");
+            Ui("NewsMore1", "線路を敷くときの「高さ」に「水平に保つ」を追加", "\"Keep level\" option for \"Height\" when laying tracks");
+            Ui("NewsMore2", "プレビュー中の駅のそばに、高さや長さなどを表示（建てられないときは、その理由も）", "A label next to the station preview shows details such as height and length, plus the reason if it can't be built");
+            Ui("NewsMore3", "地上の駅で、「跨線橋」と「大屋根」を併用できるように変更", "Ground stations can now have both a footbridge and an arched roof");
+            Ui("NewsMore4", "上り線と下り線の間に島式ホームがある駅にも、折り返し用の渡り線を設置（「1 本にまとめる」で敷いた線路が対象。すでに作った駅にも付きます）", "Stations with an island platform between tracks running in opposite directions now get crossovers for turning back, too (on \"One wide track\", including existing stations)");
+            Ui("NewsMore5", "「線路を敷く」に、線路全体の幅を表示", "\"Lay tracks\" shows the total width of the tracks");
+            Ui("NewsMore6", "「駅の両脇の舗装」をオフにする設定を追加", "\"Paving beside the station\" can be turned off");
+            Ui("NewsMore7", "クロス駅のプレビュー中の動作を大幅に軽量化", "Much smoother previews of crossing stations");
+            Ui("NewsFixed", "修正した不具合", "Fixed");
+            Ui("NewsFixed1", "MOD「Metro Train Through Service」と併用すると、鉄道の線路に建てた駅が地下鉄の駅になる（なってしまった駅は、建て直してください）", "Stations built on train tracks became subway stations when the mod \"Metro Train Through Service\" was also installed (please rebuild affected stations)");
+            Ui("NewsFixed2", "3 本以上の線路を「1 本にまとめる」と、中央の線路の架線がずれる", "Misplaced overhead wires over the middle tracks when three or more tracks were laid as \"One wide track\"");
+            Ui("NewsFixed3", "遠くから見ると、高架駅の柱だけが先に消える", "When viewed from a distance, the columns of elevated stations disappeared before the rest of the station");
+            Ui("NewsFixed4", "線路の位置が低い高架駅で、駅舎の床が地面に埋もれる", "The ground covered the floor of the station hall where elevated tracks ran close to the ground");
+            Ui("NewsFixed5", "ほかの MOD の線路に駅を建てると、架線のない線路に架線用の梁が付いたり、駅の中だけ線路の見た目が変わったりする", "On tracks from other mods, stations added beams for overhead wires even if the tracks had no wires, or changed how the tracks looked inside the station");
+            Ui("NewsFixed6", "「1 本にまとめる」で敷いた線路に掘割の駅を建てると、ホームの先に壁だけが立つ（建て直すと消えます）", "Trench stations on \"One wide track\" had freestanding walls beyond the ends of the platforms (rebuild affected stations to remove them)");
+            Ui("NewsFixed7", "まれに、ホームの 1 つに住民が行けなくなる", "In rare cases, citizens could not reach one of the platforms");
+            Ui("NewsKept", "前の版で作った駅は、そのまま使えます（地下鉄の駅になってしまった駅を除く）。", "Stations built with earlier versions still work, except the affected subway stations above.");
             Ui("GuideKey", "使い方", "Guide");
             Ui("GuideBack", "前へ", "Back");
             Ui("GuideNext", "次へ", "Next");
@@ -397,9 +429,50 @@ namespace StationDisplayProto
             Ui("OverRoad", "道路の上に駅舎を作る", "Station hall over a road");
             Ui("OverRoadNote", "線路の半分以上が、下の道路に沿っているときに使います（高さ約 12 m 以上）。", "Use this when the track is at least about 12 m high and runs directly over a road for at least half its length.");
             Ui("GreatRoof", "大屋根", "Arched roof");
+            Ui("GreatRoofCross", "クロス駅では、上の線路とホームだけを覆います。", " At a crossing station, it covers only the upper tracks and platforms.");
+            Ui("GreatRoofNoteClassic", "線路とホーム全体を、ガラスの天窓が並ぶ緑の鉄骨の屋根で覆います。", "Covers all tracks and platforms with a roof of green ironwork and long glass skylights.");
             Ui("GreatRoofNote", "線路とホーム全体を、1 つのアーチの屋根で覆います（幅 70 m まで）。", "One arched roof over all tracks and platforms, up to 70 m wide.");
             Ui("Shops", "高架下の店", "Shops under the tracks");
             Ui("ShopsNote", "高架駅の線路の下を、アーチの並ぶ店にします（低密度の商業）。道路の所は空けます。", "Elevated stations: arches with shops under the tracks (low-density commercial). Roads are left clear.");
+            Ui("Paving", "駅の両脇の舗装", "Paving beside the station");
+            Ui("PavingNoteOn", "駅の両脇の地面を、端から端まで舗装します。", "Paves the ground on both sides of the station, along its full length.");
+            Ui("PavingNoteOff", "出入口の前だけを舗装します。ほかの地面はそのまま残ります。", "Paves only the ground in front of the entrances and leaves the rest as it is.");
+            Ui("ClassicSize", "駅舎の大きさ", "Building size");
+            Ui("ClassicSize0", "小", "Small");
+            Ui("ClassicSize1", "標準", "Standard");
+            Ui("ClassicSize2", "大", "Large");
+            Ui("ClassicSize3", "特大", "Huge");
+            Ui("ClassicSize4", "壮大", "Grand");
+            Ui("ClassicSizeNote0", "幅は約 50 m、両脇の棟を付けると約 80 m です。", "About 50 m wide, or 80 m with side wings.");
+            Ui("ClassicSizeNote1", "幅は約 62 m、両脇の棟を付けると約 92 m です。", "About 62 m wide, or 92 m with side wings.");
+            Ui("ClassicSizeNote2", "幅は約 99 m、両脇の棟を付けると約 129 m です。", "About 99 m wide, or 129 m with side wings.");
+            Ui("ClassicSizeNote3", "幅は約 136 m、両脇の棟を付けると約 208 m です。", "About 136 m wide, or 208 m with side wings.");
+            Ui("ClassicSizeNote4", "「特大」より幅が狭く、背が高く、奥行きも深い駅舎です。両脇の棟を付けると幅は約 152 m（棟なしは約 47 m）、奥行きは約 100 m、高さは約 36 m です。広く平らな土地が必要です。線路の上には建てられません。棟の端から約 24 m 以内に道路があると、そこの扉からも出入りできます。", "Narrower than Huge, but taller and deeper: about 36 m high, 100 m deep and 47 m wide, or 152 m wide with side wings. Needs a large, level site. Cannot be built over the tracks. If a road runs within about 24 m of the outer end of a wing, passengers can also use the doors there.");
+            Ui("ClassicWings", "両脇の低い棟", "Low side wings");
+            Ui("ClassicWingsNoteOn", "大広間の両脇に、低い棟を付けます。", "Adds a lower wing on each side of the main hall.");
+            Ui("ClassicWingsNoteOff", "大広間の建物だけにします。", "Main hall only.");
+            Ui("ClassicQuarter", "線路の横の駅舎の向き", "Hall direction (beside tracks)");
+            Ui("ClassicQuarter0", "標準", "Standard");
+            Ui("ClassicQuarter1", "右に 90 度", "90° right");
+            Ui("ClassicQuarter2", "左に 90 度", "90° left");
+            Ui("ClassicQuarterNote0", "駅舎の正面（列柱のある側）が、線路と反対の側を向きます。", "The columned front faces away from the tracks.");
+            Ui("ClassicQuarterNote1", "駅舎を上から見て右回りに 90 度回し、正面（列柱のある側）を線路に沿う向きにします。改札口は駅舎の線路側の端に付きます。駅舎の正面側に道路が必要です。", "Turns the hall 90° clockwise, seen from above, so that its columned front faces along the tracks. The ticket gates are at the end of the hall next to the tracks, and a road is needed in front of the hall.");
+            Ui("ClassicQuarterNote2", "駅舎を上から見て左回りに 90 度回し、正面（列柱のある側）を線路に沿う向きにします。改札口は駅舎の線路側の端に付きます。駅舎の正面側に道路が必要です。", "Turns the hall 90° counterclockwise, seen from above, so that its columned front faces along the tracks. The ticket gates are at the end of the hall next to the tracks, and a road is needed in front of the hall.");
+            Ui("ClassicTurn", "線路の上の駅舎の向き", "Hall direction (over tracks)");
+            Ui("ClassicTurn0", "線路と平行", "Along tracks");
+            Ui("ClassicTurn1", "線路と直角", "Across tracks");
+            Ui("ClassicTurnNote0", "列柱のある正面が、線路の横の道路を向きます。駅舎は線路に沿って延びます。線路全体の幅が 60 m 以内のときに使えます。", "The columned front faces the street beside the tracks, and the hall runs along them. Available when the total width of the tracks is 60 m or less.");
+            Ui("ClassicTurnNote1", "駅舎が線路をまたぎ、列柱の正面が線路の先を向きます。長さは線路の幅で決まります。", "The hall spans the tracks, and its columned front faces along them. Its length depends on the width of the tracks.");
+            Ui("ClassicRear", "駅舎の裏側", "Back of the hall");
+            Ui("ClassicRear0", "列柱", "Columns");
+            Ui("ClassicRear1", "簡素", "Plain");
+            Ui("ClassicRearNote0", "裏側にも、正面と同じ列柱を付けます。", "The back has the same row of columns as the front.");
+            Ui("ClassicRearNote1", "裏側は、縦長の窓が並ぶ平らな壁にします。", "The back is a flat wall with a row of tall windows.");
+            Ui("PlatformHeight", "ホームの高さ", "Platform height");
+            Ui("PlatformHeight0", "0.85 m", "0.85 m");
+            Ui("PlatformHeight1", "1.10 m", "1.10 m");
+            Ui("PlatformHeightNote0", "ゲーム本体の客車の床に合う高さです（標準）。", "Level with the floor of the game's own passenger cars (default).");
+            Ui("PlatformHeightNote1", "床の高い車両に合う高さです。", "Suits trains with higher floors.");
             Ui("Posts", "柱の間隔", "Column spacing");
             Ui("Posts0", "10 m", "10 m");
             Ui("Posts1", "15 m", "15 m");
@@ -423,6 +496,11 @@ namespace StationDisplayProto
             Ui("PostSizeNote1", "標準の太さの柱です（約 0.6 m）。", "Standard thickness, about 0.6 m.");
             Ui("PostSizeNote2", "標準より少し太い柱です（約 0.9 m）。", "A little thicker than standard, about 0.9 m.");
             Ui("PostSizeNote3", "ゲーム本体の高架線路の柱と同じ太さです（約 2.3 m）。", "As thick as the game's own columns under elevated tracks, about 2.3 m.");
+            Ui("Wrap", "駅舎の形", "Building layout");
+            Ui("WrapOn", "一体型", "Both levels in one");
+            Ui("WrapOff", "高架下のみ", "Under upper tracks");
+            Ui("WrapNoteOn", "駅舎を下のホームの上まで広げて、上下のホームと階段を 1 つの建物に収めます。場所があれば、下の線路の反対側や、下の線路が行き止まりならその先にも、改札口ができます。上の線路が行き止まりなら、その先で上のホームどうしがつながります。「高架下の店」もオンで、下の線路のすぐ向こうに店があれば、駅舎はその店の手前まで延びます。", "Extends the station building over the lower platforms, bringing both levels and the stairs between them under one roof. If there is room, ticket gates are also added on the other side of the lower tracks and, if those tracks dead-end here, beyond their end. If the upper tracks dead-end here, a walkway beyond them connects the upper platforms. If \"Shops under the tracks\" is also on and there is a shop just across the lower tracks, the building extends right up to it.");
+            Ui("WrapNoteOff", "改札のある駅舎は高架下だけに建てます。下のホームは、屋根だけの普通のホームになります。", "The hall is built only under the elevated track. The lower platforms have just the usual canopies.");
             Ui("FootBridge", "跨線橋", "Footbridge");
             Ui("FootBridgeNote", "駅舎や改札口から、線路をまたいでほかのホームへ渡れます。", "Lets passengers cross over the tracks from the station hall or ticket gates to the other platforms.");
             Ui("Doors", "ホーム柵", "Platform doors");
@@ -465,10 +543,10 @@ namespace StationDisplayProto
             Ui("Abreast", "並べ方", "Arrangement");
             Ui("Count", "並べる本数", "Number of tracks");
             Ui("Doubles", "複線を {0} つ並べます（線路は全部で {1} 本）。", "Lays {0} double tracks side by side ({1} tracks in total).");
-            Ui("Gap", "線路の間隔", "Track spacing");
+            Ui("Gap", "線路の間隔", "Spacing");
             Ui("GapOne", "本数を 2 以上にすると、間隔を決めて同時に敷けます。", "With two or more tracks, choose the spacing and lay them at once.");
             Ui("GapSingle", "1 本でも、片側ホームの駅を作れます。", "Even one track can have a station with a platform on one side.");
-            Ui("GapNarrow", "島式ホームを間に置くには、線路の間隔を 9.6 m 以上にしてください。今の間隔では、外側のホームだけの駅になります（3 本以上なら、内側は通過線です）。", "For an island platform between the tracks, set the track spacing to at least 9.6 m. With the current spacing, the station will have only outer platforms. If there are three or more tracks, the inner tracks are for trains that pass through without stopping.");
+            Ui("GapNarrow", "島式ホームを間に置くには、線路の間隔を 9.6 m 以上にしてください。今の間隔では、外側のホームだけの駅になります（3 本以上なら、内側は通過線です）。", "An island platform needs a spacing of at least 9.6 m. With less, there are platforms only on the outside; trains pass through on any inner tracks.");
             Ui("GapIsland", "間に島式ホームを置けます。", "There is room for an island platform between them.");
             Ui("GapViaduct", "地上駅なら、間に島式ホームを置けます。高架駅にするときは、線路の間隔を 9.9 m 以上にしてください。", "At a ground station, there's room for an island platform between the tracks. For an elevated station, set the track spacing to at least 9.9 m.");
             Ui("GapTotal", "全部並べると幅が {0} m になり、1 つの駅にまとめられません（140 m まで）。本数か間隔を減らしてください。", "The total width of {0} m exceeds the 140 m limit for a single station. Reduce the number of tracks or the track spacing.");
@@ -536,16 +614,26 @@ namespace StationDisplayProto
             Ui("OneCount", "線路の本数", "Number of tracks");
             Ui("OneGapAll", "全部の間隔", "All gaps");
             Ui("OneGapOf", "左から {0} 番目", "Gap {0} from left");
-            Ui("OneGaps", "線路の間隔", "Track spacing");
+            Ui("OneGaps", "線路の間隔", "Spacing");
             Ui("OneAll", "全部", "All");
             Ui("OneMixed", "混在", "Mixed");
             Ui("OneRoom", "灰色の所には、島式ホームを置けます。", "There is room for an island platform where it is gray.");
             Ui("OneRoomLow", "灰色の所には、地上駅なら島式ホームを置けます。高架駅にするときは、間隔を 9.9 m 以上にしてください。", "Where it is gray, there is room for an island platform at a ground station. For an elevated station, make the gap at least 9.9 m.");
-            Ui("OneFull", "間隔は、合計で 60 m までです。", "The gaps can add up to 60 m at most.");
-            Ui("OneHigh", "高架では、合計 40 m までが目安です。それより広いと、線路の両側が柱から大きく張り出します。", "On an elevated track, about 40 m in total is a good limit. Any wider, and the tracks on both sides stick far out past the columns.");
+            Ui("Overall", "線路全体の幅", "Total width");
+            Ui("OverallLines", "両端の線路の|中心から中心まで", "between the outer|track centers");
+            Ui("OverallNote", "両端の線路の中心から中心まで", "between the outer track centers");
+            Ui("OneFull", "60 m が上限です", "Maximum: 60 m");
+            Ui("OneHighShort", "高架では 40 m までが目安", "elevated: up to about 40 m");
+            Ui("OneHigh", "高架では、線路全体の幅は 40 m までが目安です。これを超えると、線路が柱の両側に大きく張り出します。", "Elevated: 40 m or less is recommended. Wider tracks stick far out past the columns on both sides.");
             Ui("OneWait", "線路を用意しています…", "Getting the track ready…");
             Ui("OneFailed", "この並びの線路は作れませんでした。「不具合を報告」からお知らせください。", "Tracks with this layout could not be made. Please let us know via \"Report a problem\".");
             Ui("OneNoRoom", "島式ホームを間に置くには、間隔を 9.6 m 以上（高架は 9.9 m 以上）にしてください。", "To put an island platform between them, make the gap at least 9.6 m (9.9 m if elevated).");
+            Ui("Level", "高さ", "Height");
+            Ui("Level0", "地形に沿う", "Follow terrain");
+            Ui("Level1", "水平に保つ", "Keep level");
+            Ui("LevelHint", "「水平に保つ」にすると、丘や谷があっても、始点と同じ高さのまま敷けます。", "Select \"Keep level\" to lay tracks at the height of their start point across hills and valleys.");
+            Ui("LevelNote", "始点を置く前に、ゲーム画面の左の欄で高さを決めてください。始点と同じ高さで敷きます。終点を既存の線路につなぐと、始点からそこまで同じ勾配で敷きます。", "Set the height in the game's left panel before placing the start point. The track stays at the height of its start point. If you connect the end to an existing track, the track slopes evenly from start to end.");
+            Ui("LevelFirst", "始点を置く前に、ゲーム画面の左の欄で高さを決めてください。", "Set the height in the game's left panel before placing the start point.");
             Ui("TrackNote", "高さ・曲げ方・スナップは、左の欄で変えられます。", "Height, curves and snapping are in the panel on the left.");
             Ui("ToStations", "駅を作る", "Build a station");
             Ui("NewLine", "新しい路線", "New line");

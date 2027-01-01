@@ -26,10 +26,12 @@ if (args.Length > 0 && args[0] == "rising")
     }
     return;
 }
+if (args[0] == "grounds") { GroundCheck.Run(args.Skip(1).ToArray()); return; }
 if (args[0] == "flicker") { FlickerCheck.Run(args.Skip(1).ToArray()); return; }
 if (args[0] == "plugin") { Environment.ExitCode = PluginCheck.Run(args.Skip(1)); return; }
 if (Environment.GetEnvironmentVariable("PLUGIN") is string plug) { var read = Plugin.Read(plug, own: plug.EndsWith("StationDisplayProto/looks")); foreach (string trouble in read.Troubles) Console.WriteLine(trouble); Recipe.Take(new[] { read }); }
-LayoutCheck.Towers = args.Contains("tower"); LayoutCheck.Malls = args.Contains("mall"); LayoutCheck.Shops = args.Contains("store"); ModernStation.ShowApart = Environment.GetEnvironmentVariable("STORE") == "1"; LayoutCheck.Under = args.Contains("subway"); LayoutCheck.Single = args.Contains("single"); LayoutCheck.Small = args.Contains("small") || args.Contains("bridge"); LayoutCheck.Bridged = args.Contains("bridge"); LayoutCheck.Road = args.Contains("road"); LayoutCheck.Dressed = args.Contains("dress"); LayoutCheck.Open = args.Contains("plaza"); LayoutCheck.Cutting = args.Contains("cut"); LayoutCheck.Moving = args.Contains("moving"); if (args[0] != "digest") ModernStation.StillSteps = true;
+LayoutCheck.Towers = args.Contains("tower"); LayoutCheck.Malls = args.Contains("mall"); LayoutCheck.Shops = args.Contains("store"); ModernStation.ShowApart = Environment.GetEnvironmentVariable("STORE") == "1"; LayoutCheck.Classic = args.Contains("classic"); LayoutCheck.Under = args.Contains("subway"); LayoutCheck.Single = args.Contains("single"); LayoutCheck.Small = args.Contains("small") || args.Contains("bridge"); LayoutCheck.Bridged = args.Contains("bridge"); LayoutCheck.Road = args.Contains("road"); LayoutCheck.Dressed = args.Contains("dress"); LayoutCheck.Open = args.Contains("plaza"); LayoutCheck.Cutting = args.Contains("cut"); LayoutCheck.Moving = args.Contains("moving"); if (args[0] != "digest") ModernStation.StillSteps = true;
+if (args[0] == "classicbake") { GameTextures.BakeClassic(args[1], args[2]); return; }     // "classicbake <folder of the drawings> <out-file>": the pictures of the classic building
 // "bake": writes the material pictures for the game.  usage: bake <signs.raw> <out-file>
 // The words are drawn in again when the mod starts; what is baked is for a computer without the fonts.
 if (args[0] == "bake") { var sheet = SignArt.Sheet(File.ReadAllBytes(args[1])); SignArt.Atlas(sheet, "ja-JP", SignArt.FontsFor("ja-JP", "C:/Windows/Fonts")); var px = sheet.Px[..(2048 * 2048 * 3)]; GameTextures.Bake(args[2], px); return; }
@@ -42,8 +44,39 @@ if (args[0] == "glare") { LampCheck.Run(); return; }
 if (args[0] == "guest") { Console.WriteLine(GuestCheck.Run(args[1], args[2]) ? "all ok" : "FAILED"); return; }
 if (args[0] == "heights") { CrossCheck.Heights(); return; }
 if (args[0] == "hubs") { CrossRun.Hubs(); return; }
+if (args[0] == "alike") { SpeedCheck.Alike(args[1]); return; }
+if (args[0] == "locate") { SpeedCheck.Locate(args[1]); return; }
+if (args[0] == "speed") { SpeedCheck.Run(args[1]); return; }
 if (args[0] == "crossone") { CrossOne.Run(); return; }
+if (args[0] == "crossroof") { CrossOne.Roofs(); return; }
+if (args[0] == "grandcross") { GrandCross.Run(args); return; }
+if (args[0] == "inbox")     // "inbox <record> x0 x1 y0 y1 z0 z1": what is in there, by its bounds, in the frame of the station
+{
+    var ib = StationShape.Parse(System.IO.File.ReadAllText(args[1])); var iv = args.Skip(2).Select(x => float.Parse(x, System.Globalization.CultureInfo.InvariantCulture)).ToArray(); var im = ModernStation.Build(ib, 0); var seen = new HashSet<string>();
+    for (int n = 0; n < im.V.Count; n += 3) { var q = Enumerable.Range(0, 3).Select(i => ib.FromMap(StationShape.ToMap(ib.Line, im.V[n + i].P))).ToArray(); if (q.Min(p => p.X) < iv[1] && q.Max(p => p.X) > iv[0] && q.Min(p => p.Y) < iv[3] && q.Max(p => p.Y) > iv[2] && q.Min(p => p.Z) < iv[5] && q.Max(p => p.Z) > iv[4]) seen.Add($"{im.M[n / 3]} {string.Join(" ", q.Select(p => $"{p:0.00}"))}"); }
+    foreach (var o in ModernStation.PostsOf(ib)) Console.WriteLine($"post {ib.FromMap(o.At):0.00}");
+    foreach (var x in seen.Take(400)) Console.WriteLine(x); return;
+}
+if (args[0] == "near")     // "near <record> x y z r": what of the station is there, by material, with its extent
+{
+    var ns = StationShape.Parse(System.IO.File.ReadAllText(args[1])); var nm = ModernStation.Build(ns, 0); var nv = args.Skip(2).Select(v => float.Parse(v, System.Globalization.CultureInfo.InvariantCulture)).ToArray(); for (int n = 0; n + 2 < nm.V.Count; n += 3) { var q = Enumerable.Range(0, 3).Select(k => nm.V[n + k].P).ToArray(); var c0 = (q[0] + q[1] + q[2]) / 3; if (System.Numerics.Vector3.Distance(c0, new(nv[0], nv[1], nv[2])) < nv[3]) Console.WriteLine($"{nm.M[n / 3]} {q[0]:0.0} {q[1]:0.0} {q[2]:0.0}"); } return;
+}
+if (args[0] == "down")     // "down <record> <new record>": with stairs from its lower platforms to the ground
+{
+    var ds = System.IO.File.ReadAllText(args[1]).Replace("\r", "").Split('\n'); int dc = Array.FindIndex(ds, x => x.StartsWith("cross ")); var dc0 = StationShape.Parse(string.Join("\n", ds)).Cross; dc0.DownFor(); var watch = System.Diagnostics.Stopwatch.StartNew(); var dd = dc0.DownFor(); Console.WriteLine($"{watch.Elapsed.TotalMilliseconds:0.0} ms"); Console.WriteLine(dd == null ? "no room" : $"at {dd.Value.At} {dd.Value.Side}"); if (dd != null) ds[dc] += FormattableString.Invariant($" down:{dd.Value.At:0.##}:{(dd.Value.Side > 0 ? "on" : "back")}:{dd.Value.Steps}"); var dn = StationShape.Parse(string.Join("\n", ds)); System.IO.File.WriteAllText(args[2], dn.ToText()); if (args.Length > 3) { var dw = new Walkways(dn); foreach (var q in dw.Ways.Skip(int.Parse(args[3]))) Console.WriteLine($"{q.From}-{q.To} {dn.FromMap(dw.ToMap(q.A)):0.0} {dn.FromMap(dw.ToMap(q.D)):0.0}"); } return;
+}
+if (args[0] == "lobby")     // "lobby <record> <new record>": the building of that crossing goes on up to the nearest shop it can reach
+{
+    var lb = StationShape.Parse(System.IO.File.ReadAllText(args[1])); var lc = lb.Cross; int le = lc.Towards; bool ra = lc.Lower.Raised != null; Console.WriteLine($"end {le}, at least {lc.LobbyLeast:0.0}, eaves {lc.Around.Eaves:0.00}");
+    foreach (var y in ModernStation.ShopBays(lb.Spec).OrderBy(y => le * y.Z0)) { float near = le > 0 ? y.Z0 : y.Z1; Console.WriteLine($"bay {y.Number}: {y.Z0:0.0} to {y.Z1:0.0}{(lb.Dress.Closed.Contains(y.Number) ? " closed" : "")}"); if (le * near - .47f < le * lc.LobbyLeast) continue; float street = ra ? 0 : lc.Kept.Far.Value.Street, reach = ra ? 0 : 3; var ls = lb.ToText().Split('\n'); int at = Array.FindIndex(ls, x => x.StartsWith("cross ")); ls[at] += FormattableString.Invariant($" lobby:{near - le * .47f:0.##}:{street}:{reach}:{street}:{reach}"); lb.Dress.Closed.Clear(); foreach (var o in ModernStation.ShopBays(lb.Spec)) if (le * o.Z0 > -Viaduct.End(lb.Extra) && le * (o.Z0 + o.Z1) / 2 < le * near) lb.Dress.Closed.Add(o.Number); int d = Array.FindIndex(ls, x => x.StartsWith("dress ")); ls[d] = System.Text.RegularExpressions.Regex.Replace(ls[d], "shops[^ ]*", "shops" + string.Concat(lb.Dress.Closed.OrderBy(v => v).Select((v, i) => (i == 0 ? ":" : ",") + v))); System.IO.File.WriteAllText(args[2], string.Join("\n", ls)); Console.WriteLine(ls[d]); Console.WriteLine(ls[at]); StationShape.Parse(string.Join("\n", ls)); return; }
+    return;
+}
 if (args[0] == "bridges") { CrossOne.Bridges(args[1]); return; }     // "bridges <folder>": where the footbridges of the recorded stations are, and where they would be now
+if (args[0] == "areasof") { AreaCheck.Show(args[1]); return; }     // "areasof <record>": their corners
+if (args[0] == "ears") { EarCheck.Run(args.Skip(1).ToArray()); return; }
+if (args[0] == "areas") { Environment.ExitCode = AreaCheck.Run(args.Skip(1).ToArray()); return; }
+if (args[0] == "seams") { Environment.ExitCode = SeamCheck.Run(args[1]); return; }
+if (args[0] == "scatter") { ScatterCheck.Run(args[1]); return; }
 if (args[0] == "posts") { PostCheck.Run(); return; }
 if (args[0] == "walkways") { WayCheck.Run(); return; }
 if (args[0] == "moved") { MovedCheck.Run(args[1]); return; }
@@ -69,14 +102,39 @@ if (args[0] == "faces")
     for (int k = 0; k < m.Triangles; k++) { o.Append(m.M[k]); for (int j = k * 3; j < k * 3 + 3; j++) { var v = m.V[j]; o.Append(FormattableString.Invariant($" {v.P.X:0.000},{v.P.Y:0.000},{v.P.Z:0.000}/{v.UV.X:0.0000},{v.UV.Y:0.0000}")); } o.Append('\n'); }
     Console.Write(o); return;
 }
+// "piers [folder]": are the columns the game knows of inside the stone of a classic viaduct, and the letters in a record read as they were written?
+if (args[0] == "hits")     // "hits <folder>...": what people would walk through in every recorded classic or crossing station, and which trains
+{
+    foreach (string t in args.Skip(1).SelectMany(d => Directory.GetFiles(d, "*.txt")).AsParallel().AsOrdered().WithDegreeOfParallelism(6).Select(f =>
+    {
+        StationShape shape; try { shape = StationShape.Parse(File.ReadAllText(f)); } catch (Exception x) { return Path.GetFileName(f) + " unread " + x.Message; } if (shape.Dress?.Classic == null && shape.Cross == null) return null; var e = new List<string>(); LayoutCheck.Hits(shape, ModernStation.Build(shape, 0), e);
+        return Path.GetFileName(f) + ": " + (e.Count == 0 ? "ok" : e.Count + " " + string.Join("; ", e.Take(4)));
+    })) if (t != null) Console.WriteLine(t); return;
+}
+if (args[0] == "piers")
+{
+    int bad = 0, done = 0; var two = new Layout(new[] { -2f, 2f }, true, true);
+    foreach (int step in new[] { 10, 15, 20 }) foreach (int size in new[] { 0, 1, 2, 3 }) foreach (bool round in new[] { false, true }) foreach (float extra in new[] { 0f, 15f, 30f, 52.5f }) foreach (float len in new[] { 120f, 163f, 240f, 480f })
+    {
+        Posts kind; try { kind = new Posts(step, size, round); } catch { continue; }
+        foreach (bool bare in new[] { false, true })
+        {
+            var s = new StationSpec { Length = len, Plan = two, Extra = extra, Bare = bare, Floor = -12f, Dress = new Dress { Posts = kind, Classic = ClassicForm.Parse("classic:7") } }; float[] rows = Viaduct.Rows(s), at = ModernStation.PierPlaces(s, rows); float half = ModernStation.PierThick(kind) / 2f, end = MathF.Max(.4f, kind.Along + .06f);
+            for (int i = 0; i < rows.Length; i++) { float z = Math.Clamp(rows[i], s.Z0 + end, s.Last - end); done++; if (MathF.Abs(z - at[i]) + kind.Along > half + .001f) { if (bad++ < 12) Console.WriteLine($"step {step} size {size} round {round} extra {extra} length {len} bare {bare}: column at {z:0.00} ({kind.Along:0.00}), pier at {at[i]:0.00} ({half:0.00})"); } }
+        }
+    }
+    Console.WriteLine($"{done} columns, {bad} outside the stone"); int read = 0, off = 0;
+    for (int f = 0; f < 8; f++) foreach (float y in new[] { -19.9f, -4.2f, 0f, 3.1f }) { float back = StationSpec.Apart(StationSpec.With(y, (Footings)f), out Footings g); read++; if (MathF.Abs(back - y) > .001f || g != (Footings)f) { off++; Console.WriteLine($"{y} {(Footings)f} -> {back} {g}"); } }
+    Console.WriteLine($"{read} heights with letters, {off} wrong"); return;
+}
 // "shapes <folder>": the fingerprint of the shape of each station on record, to see which ones a change of the program touches
 if (args[0] == "shapes")
 {
-    var files = Directory.GetFiles(args[1], "*.txt"); var told = new string[files.Length];
+    bool body = Environment.GetEnvironmentVariable("BODY") != null;     /* only where everything is, not its pictures */ var files = Directory.GetFiles(args[1], "*.txt"); var told = new string[files.Length];
     System.Threading.Tasks.Parallel.For(0, files.Length, new System.Threading.Tasks.ParallelOptions { MaxDegreeOfParallelism = 6 }, i =>
     {
         var r = StationShape.Parse(File.ReadAllText(files[i])); told[i] = r.Name + (r.Works ? "" : " does not work"); if (!r.Works) return;
-        for (int l = 0; l < 3; l++) { var m = ModernStation.Build(r.Spec, l); ulong h = 0; for (int k = 0; k < m.Triangles; k++) { ulong t = 14695981039346656037UL; for (int j = k * 3; j < k * 3 + 3; j++) { var v = m.V[j]; foreach (float f in new[] { v.P.X, v.P.Y, v.P.Z, v.N.X, v.N.Y, v.N.Z, v.UV.X, v.UV.Y, (float)m.M[k] }) t = unchecked((t ^ (uint)BitConverter.SingleToInt32Bits(f == 0 ? 0 : f)) * 1099511628211UL); } h = unchecked(h + t); } told[i] += $" {m.Triangles}:{h:x16}"; }
+        for (int l = 0; l < 3; l++) { var m = ModernStation.Build(r.Spec, l); ulong h = 0; for (int k = 0; k < m.Triangles; k++) { ulong t = 14695981039346656037UL; for (int j = k * 3; j < k * 3 + 3; j++) { var v = m.V[j]; foreach (float f in new[] { v.P.X, v.P.Y, v.P.Z, v.N.X, v.N.Y, v.N.Z, body ? 0 : v.UV.X, body ? 0 : v.UV.Y, body && m.M[k].ToString() == "TrackWall" ? (float)Mat.Concrete : body && m.M[k] == Mat.Print ? 0 : (float)m.M[k] }) t = unchecked((t ^ (uint)BitConverter.SingleToInt32Bits(f == 0 ? 0 : f)) * 1099511628211UL); } h = unchecked(h + t); } told[i] += $" {m.Triangles}:{h:x16}"; }
     });
     foreach (string t in told) Console.WriteLine(t); return;
 }
@@ -103,7 +161,7 @@ if (args[0] == "signs")
         var t = Stopwatch.StartNew(); var f = SignArt.FontsFor(l, "C:/Windows/Fonts"); long t0 = t.ElapsedMilliseconds; var c = SignArt.Sheet(File.ReadAllBytes(args[1])); SignArt.Atlas(c, l, f); long t1 = t.ElapsedMilliseconds; var d = Dxt1.WithMips(c, out int mips); long t2 = t.ElapsedMilliseconds;
         var p = SignArt.Plate(names.GetValueOrDefault(l), l, f); var q = Dxt1.WithMips(p, out _); long t3 = t.ElapsedMilliseconds;
         void Save(string n, Canvas v) { var a = new byte[v.H * (v.W * 3 + 1)]; for (int y = 0; y < v.H; y++) Array.Copy(v.Px, y * v.W * 3, a, y * (v.W * 3 + 1) + 1, v.W * 3); Tracer.Png(Path.Combine(args[2], n + ".png"), v.W, v.H, a); }
-        Save("atlas_" + l, c); Save("plate_" + l, p); Console.WriteLine($"{l}: {f.Count} fonts {t0} ms, words {t1 - t0} ms, DXT1 {t2 - t1} ms ({d.Length} bytes, {mips} mips), plate {t3 - t2} ms ({q.Length} bytes)");
+        Save("atlas_" + l, c); Save("plate_" + l, p); foreach (string o in new[] { names.GetValueOrDefault(l), null }) Save("tablet_" + l + (o == null ? "_none" : ""), SignArt.Plate(o, l, SignArt.SerifsFor(l, "C:/Windows/Fonts"), true, SignArt.PlainFor(l, "C:/Windows/Fonts"))); Console.WriteLine($"{l}: {f.Count} fonts {t0} ms, words {t1 - t0} ms, DXT1 {t2 - t1} ms ({d.Length} bytes, {mips} mips), plate {t3 - t2} ms ({q.Length} bytes)");
     }
     return;
 }
@@ -131,6 +189,13 @@ if (args[0] == "ends")
 {
     StationShape r = StationShape.Parse(File.ReadAllText(args[1])); var w = new Walkways(r); var times = new Dictionary<int, int>(); foreach (var q in w.Ways) { times[q.From] = times.GetValueOrDefault(q.From) + 1; times[q.To] = times.GetValueOrDefault(q.To) + 1; }
     int into = 0; foreach (var q in w.Ways) { bool a = times[q.From] == 1, d = times[q.To] == 1; if (a || d) { into++; Console.WriteLine($"  {(a ? "from an area " + w.ToMap(q.A) : "")} {(d ? "into an area " + w.ToMap(q.D) : "")}"); } } Console.WriteLine($"{w.Ways.Count} ways, {into} lead into areas, {w.Squares.Count} squares, {w.Waiting.Count} places to wait"); return;
+}
+// "stopways <record> <height>": the ways next to each stop, and the nearest of those that never go higher than that in the map
+if (args[0] == "stopways")
+{
+    var r = StationShape.Parse(File.ReadAllText(args[1])); var w = new Walkways(r); float top = float.Parse(args[2], System.Globalization.CultureInfo.InvariantCulture); float Off(System.Numerics.Vector3 p, Walkways.Way q) { float b = 1e9f; for (int i = 0; i <= 40; i++) { float t = i / 40f, s = 1 - t; b = MathF.Min(b, (s * s * s * q.A + 3 * s * s * t * q.B + 3 * s * t * t * q.C + t * t * t * q.D - p).Length()); } return b; }
+    foreach (var s in w.Stops) { Console.WriteLine($"stop {w.ToMap(s.P)}"); foreach (var q in w.Ways.OrderBy(q => Off(s.P, q)).Take(3)) Console.WriteLine($"   {Off(s.P, q):0.0} m: {w.ToMap(q.A)} -> {w.ToMap(q.D)} ({q.From}-{q.To})"); var low = w.Ways.Where(q => MathF.Max(w.ToMap(q.A).Y, w.ToMap(q.D).Y) < top).OrderBy(q => Off(s.P, q)).First(); Console.WriteLine($"   below: {Off(s.P, low):0.0} m: {w.ToMap(low.A)} -> {w.ToMap(low.D)} ({low.From}-{low.To})"); }
+    return;
 }
 if (args[0] == "ways")
 {
@@ -288,7 +353,7 @@ if (args.Length > 16 && args[16].StartsWith("head"))
 {
     // 17th: "head:length:street": a terminus
     var q = args[16].Split(':'); float len = float.Parse(q[1]), street = float.Parse(q[2]), at = len / 2 - ModernStation.HeadAt; var line = FreeCheck.Drive((int)len, _ => 0, _ => 0); var pl = LayoutCheck.Parse(args[10], new Alignment(line).Length / 2).Moved(at, 0, false);
-    several = new StationShape(spec.Look.Id, line, 1, false, spec.Floor, pl, at: at, head: street, tower: tower, mall: mall); spec = several.Spec; al = several.Line; Surroundings.Head = street;
+    several = new StationShape(spec.Look.Id, line, 1, false, spec.Floor, pl, at: at, head: street, tower: tower, mall: mall, dress: spec.Dress); spec = several.Spec; al = several.Line; Surroundings.Head = street;
 }
 else if (args.Length > 16 && args[16].StartsWith("slope"))
 {
@@ -301,7 +366,7 @@ else if (args.Length > 16 && args[16].StartsWith("slope"))
 else if (args.Length > 16 && args[16].StartsWith("one"))
 {
     // 17th: "one:height:degrees:lower tracks:lower radius:upper radius:extra": one station on two tracks, see CrossOne
-    var q = args[16].Split(':'); float N(int n) => q.Length > n ? float.Parse(q[n]) : 0; several = CrossOne.Make(spec.Look.Id, q[3], args[10], N(2), N(1), N(6), N(4), N(5), 0, 0, false, true, out string said, out _, spec.Dress); Console.WriteLine(said); if (several == null) return; if (Environment.GetEnvironmentVariable("OWN") is string own1) { several = CrossOne.WithGates(several, int.Parse(own1.Split(',')[0]), int.Parse(own1.Split(',')[1]), -.4f, out string gated); Console.WriteLine(gated); } spec = several.Spec; al = several.Line; lower = several.Cross.Lower;
+    var q = args[16].Split(':'); float N(int n) => q.Length > n ? float.Parse(q[n]) : 0; several = CrossOne.Make(spec.Look.Id, q[3], args[10], N(2), N(1), N(6), N(4), N(5), 0, 0, false, true, out string said, out _, spec.Dress); Console.WriteLine(said); if (several == null) return; if (Environment.GetEnvironmentVariable("OWN") is string own1) { several = CrossOne.WithGates(several, int.Parse(own1.Split(',')[0]), int.Parse(own1.Split(',')[1]), -.4f, out string gated); Console.WriteLine(gated); } if (Environment.GetEnvironmentVariable("WRAP") != null) { var round = CrossOne.Wrapped(several, out string wrapped); Console.WriteLine(wrapped); several = round ?? several; } spec = several.Spec; al = several.Line; lower = several.Cross.Lower;
 }
 else if (args.Length > 16 && args[16].StartsWith("cross"))
 {
@@ -327,7 +392,8 @@ else if (args.Length > 16)
     if (high) { var rows = Viaduct.Rows(several.Spec.Z0, several.Spec.Z1, spec.Extra).Select(z => spec.Floor + Surroundings.Slope(z)).ToArray(); several = new StationShape(spec.Look.Id, line, 1, q.Length > 4, spec.Floor, pl, Walkways.FullDepth, rows, spec.Inside, spec.Extra, a1, new List<StationShape.Hall> { new() { At = a2, Front = 1, Back = q.Length > 4, Floor = f2 == 99 ? 8.4f : f2, Gate = f2 == 99, Street = -.9f, StreetBack = -.9f } }, new[] { cut }); }
     spec = new StationSpec { Track = al = several.Line, Length = al.Length, Floor = spec.Floor, Plan = pl, Look = spec.Look, Inside = spec.Inside, Extra = spec.Extra, Ground = spec.Ground }; Console.WriteLine($"cut {cut}, sections {string.Join(" ", several.Sections.Select(o => $"{o.Spec.Z0:0.0}..{o.Spec.Z1:0.0}"))}");
 }
-if (Environment.GetEnvironmentVariable("SHAPE") is string record) { several = StationShape.Parse(File.ReadAllText(record)); if (Environment.GetEnvironmentVariable("WELLS") != null) { StationShape o = several; several = Rising.Best((w, r) => new StationShape(o.Template, o.Track, o.Front, o.Back, o.Floor, o.Plan, o.Depth, o.Ground, true, o.Extra, dress: o.Dress, wells: w, rising: r), o.Extra, Environment.GetEnvironmentVariable("STILL") == null, out _); } spec = several.Spec; if (args.Length > 11 && args[11] != "-") spec.Look = Recipe.Get(args[11]); al = several.Line; }      // a station as it is in a city
+if (Environment.GetEnvironmentVariable("SHAPE") is string record) { several = StationShape.Parse(File.ReadAllText(record)); if (Environment.GetEnvironmentVariable("WELLS") != null) { StationShape o = several; several = Rising.Best((w, r) => new StationShape(o.Template, o.Track, o.Front, o.Back, o.Floor, o.Plan, o.Depth, o.Ground, true, o.Extra, dress: o.Dress, wells: w, rising: r), o.Extra, Environment.GetEnvironmentVariable("STILL") == null, out _); } spec = several.Spec; if (args.Length > 11 && args[11] != "-") spec.Look = Recipe.Get(args[11]); al = several.Line; if (Environment.GetEnvironmentVariable("HILL") is string of) { var q = of.Split(':'); var depth = SlopeCheck.Ground(int.Parse(q[0]), new Alignment(several.Track).Length / 2, float.Parse(q[1])); hill = z => depth(z + several.At); } }      // a station as it is in a city; "HILL=kind:how deep": the ground of SlopeCheck
+if (Environment.GetEnvironmentVariable("SAVE") is string keep) { File.WriteAllText(keep, several.ToText()); return; }     // the record of what would be drawn
 if (Environment.GetEnvironmentVariable("SHOWN") is string sh) ModernStation.Shown = int.Parse(sh);
 int lod = args.Length > 5 ? int.Parse(args[5]) : 0; if (Environment.GetEnvironmentVariable("ROAD") is string rd) { var q = rd.Split(':').Select(float.Parse).ToArray(); spec.Over = new Over(spec.Floor - q[0], q[1], q[2], q.Length > 3 ? q[3] : 0f, q.Length > 4 ? q[4] : 0f); } if (Environment.GetEnvironmentVariable("CUT") is string ct)
 {
@@ -336,11 +402,12 @@ int lod = args.Length > 5 ? int.Parse(args[5]) : 0; if (Environment.GetEnvironme
     spec.Street = q[0]; spec.StreetBack = back; spec.Front = 1; spec.Back = true; spec.Cut = new Cut(q[0], back, Bank(q[0]), Bank(back), spec.Length, q.Length > 4 ? (int)q[4] : 0).From(al.Mid); float top = 0; foreach (int g in new[] { 1, -1 }) for (float z = -spec.HallEnd - 14; z <= spec.HallEnd + 14; z += 2) top = MathF.Max(top, spec.Cut.Ground(g, z)); spec.Floor = Cut.FloorOver(top); Console.WriteLine("floor " + spec.Floor);
 }
 if ((Environment.GetEnvironmentVariable("HALT") ?? Environment.GetEnvironmentVariable("GATES")) is string ht) { /* GATES: with canopies of the usual length; HOUSE: with a station house */ spec.Halt = Environment.GetEnvironmentVariable("HALT") != null; spec.Gate = spec.Lot = true; spec.House = Environment.GetEnvironmentVariable("HOUSE") != null; if (spec.House) spec.Ahead = Environment.GetEnvironmentVariable("AHEAD") is string ah ? Ahead.Parse(ah) : spec.Look.House?.Measures; spec.Street = float.Parse(ht); spec.StreetBack = spec.Street; spec.Back = spec.Plan.Platforms.Length > 1; spec.Front = spec.Plan.RightSide ? 1 : -1; if (Environment.GetEnvironmentVariable("BRIDGE") is string bg) { spec.Bridge = float.Parse(bg); spec.Back &= spec.Plan.LeftSide && spec.Plan.RightSide && Environment.GetEnvironmentVariable("ONEWAY") == null; } } if (Environment.GetEnvironmentVariable("SUBWAY") != null) { spec.Subway = spec.Plan.Tracks.Select(_ => true).ToArray(); spec.PlatformTop = StationSpec.SubwayTop; } Mesh st = several != null ? ModernStation.Build(several, lod) : ModernStation.Build(spec, lod); if (Environment.GetEnvironmentVariable("WHOLE") is string whole) st = WholeView.Make(whole, al); int own = st.Triangles; double gen = sw.Elapsed.TotalMilliseconds;
+if (Environment.GetEnvironmentVariable("SCATTER") != "0") Scatter.Apply(st, spec.Look, lod);      // as GameModel.From does
 { var stands = Surroundings.Stands(st); st.V.AddRange(stands.V); st.M.AddRange(stands.M); }
 Mesh around = hill != null ? Surroundings.Hill(spec, hill) : spec.Cut != null ? Surroundings.Cutting(spec) : spec.Over != null ? Surroundings.Road(spec) : lower != null ? Surroundings.Plain(spec) : Surroundings.Build(spec, true);
 if (lower != null) { void Other(Mesh m) { Vector3 To(Vector3 v) => several.FromMap(StationShape.ToMap(lower.Line, v)); foreach (var v in m.V) around.V.Add(new Vtx { P = To(v.P), N = To(v.N) - To(Vector3.Zero), UV = v.UV }); around.M.AddRange(m.M); foreach (var l in m.Lamps) st.Lamps.Add(new Lamp { P = To(l.P), Power = l.Power, Room = l.Room }); } if (several.Cross == null) Other(ModernStation.Build(lower, lod)); Other(Surroundings.Plain(lower.Spec)); var f = new MeshBuilder(new Alignment()); void G(Vector3[] a, float y, Mat m) => f.Quad(a[0] with { Y = y }, a[1] with { Y = y }, a[2] with { Y = y }, a[3] with { Y = y }, Vector3.UnitY, m); float gy = spec.Floor - .13f; f.Quad(new(-3000, gy, -3000), new(3000, gy, -3000), new(3000, gy, 3000), new(-3000, gy, 3000), Vector3.UnitY, Mat.Grass); foreach (var w in several.Cross != null ? new[] { several } : new[] { several, lower }) { var k = new Walkways(w); foreach (var a in k.Squares) G(Array.ConvertAll(a, p => several.FromMap(k.ToMap(p))), spec.Floor + .01f, Mat.Plaza); } around.V.AddRange(f.Mesh.V); around.M.AddRange(f.Mesh.M); }
 st.V.AddRange(around.V); st.M.AddRange(around.M);
-var bvh = new Bvh(st); byte[] signs = File.ReadAllBytes(Path.Combine(dir, "signs.raw")); string tongue = args.Length > 8 ? args[8] : "ja-JP"; var fonts = SignArt.FontsFor(tongue, "C:/Windows/Fonts"); { var sheet = SignArt.Sheet(signs); SignArt.Atlas(sheet, tongue, fonts); signs = sheet.Px; } Tracer.Plate = SignArt.Plate(args.Length > 9 ? args[9] : null, tongue, fonts).Px;
+var bvh = new Bvh(st); byte[] signs = File.ReadAllBytes(Path.Combine(dir, "signs.raw")); string tongue = args.Length > 8 ? args[8] : "ja-JP"; var fonts = SignArt.FontsFor(tongue, "C:/Windows/Fonts"); { var sheet = SignArt.Sheet(signs); SignArt.Atlas(sheet, tongue, fonts); signs = sheet.Px; } Tracer.Plate = SignArt.Plate(args.Length > 9 ? args[9] : null, tongue, spec.Dress.Classic != null || args.Contains("classic") ? SignArt.SerifsFor(tongue, "C:/Windows/Fonts") : fonts, spec.Dress.Classic != null || args.Contains("classic"), SignArt.PlainFor(tongue, "C:/Windows/Fonts")).Px;
 Console.WriteLine($"station {own} triangles in {gen:0} ms; with surroundings {st.Triangles}; ready after {sw.Elapsed.TotalSeconds:0.0} s");
 View V(string n, Vector3 e, Vector3 a, float fov, float exp = 1, bool night = false) => new() { Name = n, Eye = al.Map(e), At = al.Map(a), Fov = fov, Exposure = exp, Night = night };
 float hp = spec.PlatformTop; Vector3 lk0 = default, lk1 = default, lk2 = default; if (several?.Links != null) { var w = several.Links[0]; Vector3 q(int i) => several.FromMap(w[i]); lk0 = q(4) + new Vector3(0, 1.7f, 0); lk1 = q(w.Length / 2) + new Vector3(0, 1.6f, 0); lk2 = q(w.Length / 3) + new Vector3(-9, 3.5f, 6); }
@@ -384,8 +451,8 @@ if (several?.Cross != null)
         views.Add(X("one_side", Lw(m + 26, lo + 4, z(t.Length * .9f)), Lw(m, lo + 4.5f, z(t.Length * .4f)), 60)); views.Add(X("one_foot", Lw(m - 1.6f, lo + 1.65f, z(t.Length + 9f)), Lw(m, lo + 2.6f, z(t.Length - 3f)), 66, 1.4f)); views.Add(X("one_in", Lw(m, lo + 1.7f, z(t.Length + .2f)), Lw(m, lo + 5f, z(t.Length * .6f)), 70, 1.8f)); views.Add(X("one_down", Lw(m, hi + 1.65f, z(-1.2f)), Lw(m, hi - 1.6f, z(6f)), 72, 1.8f));
         views.Add(X("one_under", Lw(m - 1.4f, lo + 1.65f, z(2f)), Lw(m - .3f, lo + 3f, z(t.Length)), 74, 1.6f)); views.Add(X("one_night", Lw(m + 40, lo + 9, z(t.Length * 1.2f)), Lw(m, lo + 4, z(t.Length * .2f)), 60, 5f, true)); views.Add(V("one_gap", new(g - t.Side * 3.4f, spec.PlatformTop + 1.65f, gz - 7.5f), new(g + t.Side * .6f, spec.PlatformTop + 1.1f, gz), 72, 1.5f)); views.Add(X("one_roof", Lw(m + 30, hi + 16, z(t.Length * 1.1f)), Lw(m - 4, lo + 5, z(3f)), 56));
     }
-    { var lp = c.Lower.Plan; float bx = lp.Platforms[^1].X1; views.Add(X("one_behind", Lw(bx + 24, 9, -40), Lw(bx - 1, 1, 12), 66)); views.Add(X("one_all", Lw(bx + 55, 34, -75), Lw(0, 1, 0), 56)); }
-    if (c.Kept.Gates.Count > 0) { var g = c.Kept.Gates[0]; float bx = g.Side > 0 ? c.Lower.Plan.Platforms[^1].X1 : -c.Lower.Plan.Platforms[0].X0; views.Add(X("one_gate", Lw(g.Side * (bx + 15), 3.6f, g.Z - 12), Lw(g.Side * (bx + 1), 1.8f, g.Z + 1), 60)); views.Add(X("one_gatein", Lw(g.Side * (bx - 3.6f), 2.2f, g.Z - 7.5f), Lw(g.Side * (bx + 1), 1.6f, g.Z), 74, 1.7f)); if (c.Kept.Bridges.Count > 0) { var o = c.Kept.Bridges[0]; float d = o.Down; views.Add(X("one_bridge", Lw(g.Side * (bx + 34), 20f, o.Z + d * 34), Lw(0, 4f, o.Z + d * 6), 50)); views.Add(X("one_bridgein", Lw(g.Side * (bx - 3.2f), 2.2f, o.Z + d * 27), Lw(g.Side * (bx - 1.5f), 4.2f, o.Z + d * 8), 70, 1.7f)); } }
+    { var lp = c.Lower.Plan; float bx = lp.Platforms[^1].X1; views.Add(X("one_behind", Lw(bx + 24, 9, -40), Lw(bx - 1, 1, 12), 66)); views.Add(X("one_all", Lw(bx + 55, 34, -75), Lw(0, 1, 0), 56)); if (spec.HighEnd) { float he = spec.PlatformEnd, ex = spec.Plan.Platforms[^1].X1, hh = spec.PlatformTop, em = spec.Plan.Platforms[^1].Middle; views.Add(V("one_ha", new(ex + 22, 14, he + 26), new(0, 0, he - 6), 60)); views.Add(V("one_hb", new(ex + 14, -7, he + 20), new(0, 0, he - 2), 60)); views.Add(V("one_hi", new(ex - 1.2f, hh + 1.7f, he + 3.4f), new(0, hh + 1.1f, he - 1), 80, 1.5f)); views.Add(V("one_hp", new(em + .9f, hh + 1.7f, he - 13), new(em - 3, hh + 1.4f, he + 4), 70, 1.5f)); } if (c.Kept.Ending != null) { float pe = c.Lower.Spec.PlatformEnd; views.Add(X("one_ea", Lw(bx + 38, 24, pe + 46), Lw(0, 3, pe - 6), 56)); views.Add(X("one_ef", Lw(bx + 6, 2.2f, pe + 30), Lw(0, 3.5f, pe + 6), 62)); views.Add(X("one_ei", Lw(-3.4f, 2.3f, pe + 9.4f), Lw(1.5f, 1.8f, pe - 8), 74, 1.7f)); views.Add(X("one_ep", Lw(bx - 1.6f, 2.2f, pe - 16), Lw(-1, 1.6f, pe + 4), 66, 1.5f)); } }
+    if (c.Entries.Any()) { var g = c.Entries.Last(); float bx = g.Side > 0 ? c.Lower.Plan.Platforms[^1].X1 : -c.Lower.Plan.Platforms[0].X0; views.Add(X("one_gate", Lw(g.Side * (bx + 15), 3.6f, g.Z - 12), Lw(g.Side * (bx + 1), 1.8f, g.Z + 1), 60)); views.Add(X("one_gatein", Lw(g.Side * (bx - 3.6f), 2.2f, g.Z - 7.5f), Lw(g.Side * (bx + 1), 1.6f, g.Z), 74, 1.7f)); if (c.Kept.Bridges.Count > 0) { var o = c.Kept.Bridges[0]; float d = o.Down; views.Add(X("one_bridge", Lw(g.Side * (bx + 34), 20f, o.Z + d * 34), Lw(0, 4f, o.Z + d * 6), 50)); views.Add(X("one_bridgein", Lw(g.Side * (bx - 3.2f), 2.2f, o.Z + d * 27), Lw(g.Side * (bx - 1.5f), 4.2f, o.Z + d * 8), 70, 1.7f)); } }
     if (c.Middle is Cross.Room mr) { float fy = mr.Level + 1.7f, fa = mr.End * MathF.Abs(mr.Hall); views.Add(V("one_room", new(mr.X0 + 1.5f, fy + .3f, fa - mr.End * 3f), new(mr.X1 - 2f, fy - .3f, mr.Last), 84, 2f)); views.Add(V("one_back", new(mr.X1 - 1.5f, fy + .3f, mr.Last - mr.End * 1.5f), new(0f, fy - .4f, fa - mr.End * 6f), 84, 2f)); views.Add(V("one_well", new(2f, fy, -mr.End * 3f + 0f), new(0f, fy, mr.Last), 84, 2f)); }
     if (c.Door is Cross.Way w) { float dy = w.Floor - al.Rise(w.Hall); views.Add(V("one_way", new(w.X, w.Floor - al.Rise(w.Hall) + 1.7f, w.Hall - w.End * .5f), new(w.X, w.Floor - al.Rise(w.ZX) + 1.6f, w.ZX), 78, 1.8f)); views.Add(V("one_hall", new(w.X - w.Side * 2.5f, dy + 1.7f, w.Hall - w.End * 9f), new(w.X, dy + 1.7f, w.Hall), 74, 1.8f)); views.Add(V("one_out", new(w.X + w.Side * 22, dy + 3.5f, w.Hall + w.End * 7), new(w.X, dy + 2f, (w.Hall + w.ZX) / 2), 66)); var np = c.Lower.Plan.Platforms[w.Platform]; float ly = c.Lower.Spec.PlatformTop; views.Add(X("one_arrive", Lw(np.Right < 0 ? np.X0 + .8f : np.X1 - .8f, ly + 1.7f, w.At + 8f), Lw(np.Right < 0 ? np.X1 : np.X0, ly + 1.6f, w.At), 72, 1.5f)); }
 }

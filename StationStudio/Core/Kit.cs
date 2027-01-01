@@ -53,13 +53,13 @@ namespace StationStudio
         /// <summary>Where a post for the overhead wires stands: on the roof, or on the platform where there is none.</summary>
         static float PostFoot(StationSpec s, bool island, float x, float width)
         {
-            CanopyKit k = island ? s.Look.IslandRoof : s.Look.SideRoof; if (k == null) return s.PlatformTop + 2.98f + 0.22f; float y = k.Top(x, width); return float.IsNaN(y) ? s.PlatformTop + 0.1f : s.PlatformTop + y;
+            CanopyKit k = island ? s.Look.IslandRoof : s.Look.SideRoof; if (k == null) return s.PlatformTop + (Leaves(s) ? LeafDeck + LeafThick : 2.98f + 0.22f); float y = k.Top(x, width); return float.IsNaN(y) ? s.PlatformTop + 0.1f : s.PlatformTop + y;
         }
 
         /// <summary>The ceiling over a side platform.</summary>
         static float SideCeiling(StationSpec s, Vector2[] wing, float x, float z = float.NaN)
         {
-            if (s.Dress.Roof) return s.PlatformTop + BoomY; CanopyKit k = s.Look.SideRoof; if (k == null) return SoffitY(wing, wing.Length / 2, x);
+            CanopyKit k = s.Look.SideRoof; if (s.Dress.Roof || k == null && Leaves(s)) return s.PlatformTop + BoomY; if (k == null) return SoffitY(wing, wing.Length / 2, x);
             float y = k.Under(x - s.Edge, s.Outer - s.Edge, InBay(s, k, z)); return s.PlatformTop + (float.IsNaN(y) ? 3.4f : y);
         }
 

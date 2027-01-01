@@ -90,6 +90,8 @@ namespace StationStudio
             float r = o.Reach(side) + Over.Lot, deep = LotDepth * 8f, middle = Over.SquareZ(s.Floor, street), first = middle - LotWidth * 4f + 0.3f, last = z0 - f.End + 0.1f;
             Vector3 G(float d, float z) => M(side * d, street - _line.Rise(z), z);
             Squares.Add(new[] { G(r + 0.3f, first), G(r + 0.3f, last), G(r + deep - 0.3f, last), G(r + deep - 0.3f, first) }); if (o.OnWalk(-side)) Floors.Add(Squares[Squares.Count - 1]);
+            // the lift to the street stands beside the upper end of the stair, see OverStreet
+            float lift = o.LiftX(side, s.Plan), near = lift - 1.1f, far = MathF.Max(lift + 1.1f, r + 1.5f); Lifts.Add(new[] { G(near, last - 1f), G(near, z0 + 1.4f), G(far, z0 + 1.4f), G(far, last - 1f) });
             Vector3 p = G(r + 2.4f, middle - 2.5f), q = G(r, middle - 2.5f); if (side == Front) p.Y = q.Y = 0f; Paths.Add(new Ground { A = p, B = Vector3.Lerp(p, q, 1f / 3f), C = Vector3.Lerp(p, q, 2f / 3f), D = q, Level = true });
             return outside;
         }
@@ -113,11 +115,12 @@ namespace StationStudio
             var beams = new List<float> { -Over.BeamZ, Over.BeamZ }; if (s.Extra > 6f) { beams.Add(-Z + 1.5f); beams.Add(Z - 1.5f); }
             foreach (float z in beams)
             {
+                if (b.Classic) { StreetBeam(b, o, z, f, low, under); continue; }
                 b.Box(-o.Left - (o.OnWalk(-1) ? 0.45f : 0.75f), o.Right + (o.OnWalk(1) ? 0.45f : 0.75f), f - 1.35f, under + 0.01f, z - 0.5f, z + 0.5f, Mat.Concrete, 0.06f);
                 foreach (float x in new[] { -o.Left, o.Right }) { float thick = o.OnWalk(x > 0f ? 1 : -1) ? 0.40f : 0.55f; b.Cylinder(P(x, low - 1.5f, z), P(x, f - 1.34f, z), thick, Mat.Concrete, thick, 28); b.Cylinder(P(x, low - 0.2f, z), P(x, low + 1.0f, z), thick + 0.02f, Mat.SteelDark, thick + 0.02f, 28); }
             }
             // light on the road below
-            for (float z = -Z + 2f; z < Z; z += 5f) foreach (float x in new[] { -X * 0.5f, X * 0.5f }) if (!beams.Exists(q => MathF.Abs(q - z) < 0.9f)) LightLine(b, x, 0.08f, under - 0.012f, z - 0.8f, z + 0.8f, new List<Hole>());
+            for (float z = -Z + 2f; z < Z; z += 5f) foreach (float x in new[] { -X * 0.5f, X * 0.5f }) if (!beams.Exists(q => MathF.Abs(q - z) < 0.9f)) if (b.Classic) { if (b.Lod < 2) RoofLamp(b, x, under, z); } else LightLine(b, x, 0.08f, under - 0.012f, z - 0.8f, z + 0.8f, new List<Hole>());
             foreach (int g in new[] { -1, 1 })
             {
                 if (g != s.Front && !s.Back) continue;
@@ -130,7 +133,7 @@ namespace StationStudio
                 float top = f + 3.05f, from = X + 1.9f, eave = walk ? 0.15f : 0.3f; if (end - from > 0.5f)
                 {
                     b.Box(from, end + eave, top, top + 0.20f, z0 - 0.35f, z1 + 0.35f, Mat.SteelWhite, 0.02f); b.UVOrigin = Q(from, z0); b.Quad(P(from + 0.05f, top - 0.004f, z0 - 0.3f), P(from + 0.05f, top - 0.004f, z1 + 0.3f), P(end + eave - 0.05f, top - 0.004f, z1 + 0.3f), P(end + eave - 0.05f, top - 0.004f, z0 - 0.3f), -Vector3.UnitY, Mat.Wood); b.UVOrigin = Vector2.Zero;
-                    LightAcross(b, (z0 + z1) / 2f, from + 0.4f, end - 0.2f, top - 0.012f); b.LampRow(P(from + 0.5f, top - 0.1f, (z0 + z1) / 2f), P(end - 0.5f, top - 0.1f, (z0 + z1) / 2f), 4f, 0.8f);
+                    if (!b.Classic) LightAcross(b, (z0 + z1) / 2f, from + 0.4f, end - 0.2f, top - 0.012f); else if (b.Lod < 2) RoofLamp(b, (from + end) / 2f, top - 0.004f, (z0 + z1) / 2f); b.LampRow(P(from + 0.5f, top - 0.1f, (z0 + z1) / 2f), P(end - 0.5f, top - 0.1f, (z0 + z1) / 2f), 4f, 0.8f);
                     if (walk) b.Beam(P(end - 0.08f, f, (z0 + z1) / 2f), P(end - 0.08f, top + 0.02f, (z0 + z1) / 2f), 0.12f, 0.12f, Mat.SteelWhite);
                     else foreach (float x in new[] { MathF.Max(from + 0.3f, x0 - 0.3f), end - 0.1f }) b.Beam(P(x, f, z1 - 0.1f), P(x, top + 0.02f, z1 - 0.1f), 0.12f, 0.12f, Mat.SteelWhite);
                 }
@@ -150,6 +153,9 @@ namespace StationStudio
             }
             b.X = Matrix4x4.Identity;
         }
+
+        /// <summary>A lamp under a ceiling: white glass in a frame.</summary>
+        static void RoofLamp(MeshBuilder b, float x, float y, float z) { b.Box(x - 0.24f, x + 0.24f, y - 0.10f, y + 0.02f, z - 0.24f, z + 0.24f, ClassicArt.Bronze, 0.015f, MeshBuilder.Skip.PosY); b.Box(x - 0.18f, x + 0.18f, y - 0.15f, y - 0.08f, z - 0.18f, z + 0.18f, Mat.LedSoft, 0.02f, MeshBuilder.Skip.PosY); }
 
         /// <summary>A line of light across the track.</summary>
         static void LightAcross(MeshBuilder b, float z, float x0, float x1, float y) { if (x1 - x0 > 0.3f) b.Quad(P(x0, y, z - 0.05f), P(x0, y, z + 0.05f), P(x1, y, z + 0.05f), P(x1, y, z - 0.05f), -Vector3.UnitY, Mat.LedWhite); }

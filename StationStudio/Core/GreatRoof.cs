@@ -37,18 +37,14 @@ namespace StationStudio
         /// <summary>From column to column, to see whether it can be built.</summary>
         public static float RoofWidth(Layout plan) => 2f * new Arch(new StationSpec { Plan = plan }).W;
         /// <summary>Its highest point over the track.</summary>
-        public static float RoofTop(StationSpec s) { var a = new Arch(s); return a.Y0 + a.R + 0.3f; }
+        public static float RoofTop(StationSpec s) { if (s.Dress.Classic != null) return ShedDeck + 2f; var a = new Arch(s); return a.Y0 + a.R + 0.3f; }
 
         /// <param name="at">Where the ribs stand; null = as the columns of the canopies.</param>
         /// <param name="gate">Half of the opening for gates in the back of this platform.</param>
-        static void GreatRoof(MeshBuilder b, StationSpec s, float z0, float z1, float[] at = null, Func<Layout.Platform, float> gate = null)
+        /// <param name="cut">The side on which it ends before a footbridge.</param>
+        static void GreatRoof(MeshBuilder b, StationSpec s, float z0, float z1, float[] at = null, Func<Layout.Platform, float> gate = null, int cut = 0)
         {
-            if (at == null) { float bay = Bays(s, z0, z1, out int bays); at = new float[bays + 1]; for (int i = 0; i <= bays; i++) at[i] = z0 + 1f + i * bay; }
-            // unlike the canopies it goes on to the ends of the platforms; everything on them, and the gates, stay where they are
-            float wall0 = z0, wall1 = z1; var ribs = new List<float>(at);
-            if (s.From == null && z0 < 0f && z0 - s.Z0 > 1.5f) { float end = s.Z0 + 0.5f, first = ribs[0]; int k = Math.Max(1, (int)MathF.Round((first - end - 1f) / s.Bay)); for (int i = 1; i <= k; i++) ribs.Insert(0, first + (end + 1f - first) * i / k); z0 = end; }
-            if (s.To == null && !s.Head && z1 > 0f && s.Z1 - z1 > 1.5f) { float end = s.Z1 - 0.5f, last = ribs[ribs.Count - 1]; int k = Math.Max(1, (int)MathF.Round((end - 1f - last) / s.Bay)); for (int i = 1; i <= k; i++) ribs.Add(last + (end - 1f - last) * i / k); z1 = end; }
-            float every = at.Length > 1 ? at[1] - at[0] : 8f, post0 = at[0] - 0.01f, post1 = at[at.Length - 1] + 0.01f; at = ribs.ToArray();
+            var o = new Piece(s, z0, z1, at, cut); z0 = o.Z0; z1 = o.Z1; at = o.At; if (s.Dress.Classic != null) { ClassicShed(b, s, z0, z1, at, new List<Piece> { o }, gate, null); return; }
             var arch = new Arch(s); int n = b.Lod == 0 ? 28 : b.Lod == 1 ? 16 : 8; b.X = Matrix4x4.Identity; float step = MathF.PI / n; const float thick = 0.20f;
             // the skin: roofing with a lining under it on the flanks, glass along the crown
             int glass = (int)MathF.Round(n * 0.32f); bool Clear(int i) => i >= glass && i < n - glass;
@@ -69,7 +65,7 @@ namespace StationStudio
             foreach (int g in new[] { -1, 1 })
             {
                 float x = arch.C + g * arch.W; b.Box(x - 0.15f, x + 0.15f, arch.Y0 - 0.34f, arch.Y0 + 0.04f, z0, z1, Mat.SteelWhite, 0.015f);
-                float o = x + g * 0.15f; b.Box(MathF.Min(o, o + g * 0.24f), MathF.Max(o, o + g * 0.24f), arch.Y0 - 0.12f, arch.Y0 + 0.10f, z0, z1, Mat.SteelDark, 0.02f);
+                float rim = x + g * 0.15f; b.Box(MathF.Min(rim, rim + g * 0.24f), MathF.Max(rim, rim + g * 0.24f), arch.Y0 - 0.12f, arch.Y0 + 0.10f, z0, z1, Mat.SteelDark, 0.02f);
             }
             // ribs and columns
             float depth = 0.34f + 0.006f * arch.W;
@@ -91,11 +87,11 @@ namespace StationStudio
             // the last rib of either end is a broad rim; over the wires the ends are closed with glass
             foreach (int g in new[] { -1, 1 })
             {
-                float z = g < 0 ? z0 : z1; if ((g < 0 ? s.From : s.To) != null) continue;
+                float z = g < 0 ? z0 : z1; if ((g < 0 ? s.From : s.To) != null && g != cut) continue;
                 for (int i = 0; i < n; i++) { Vector2 p = arch.At(i * step, thick * 0.35f), q = arch.At((i + 1) * step, thick * 0.35f); b.Beam(P(p.X, p.Y, z), P(q.X, q.Y, z), 0.42f, 0.16f, Mat.SteelWhite, up: Vector3.UnitZ, caps: false, chamfer: 0f); }
                 Gable(b, arch, z - g * 0.10f, g);
             }
-            Booms(b, s, arch, z0, z1, at, wall0, wall1, every, gate, post0, post1);
+            Booms(b, s, arch.Y, o, gate);
             WiresFromRoof(b, s, arch, at);
             // some light onto the vault and the tracks
             for (float z = z0 + 6f; z < z1 - 3f; z += 14f) b.Lamp(P(arch.C, arch.Y0 + arch.R * 0.72f, z), 1.6f, true);
@@ -113,30 +109,32 @@ namespace StationStudio
             }
         }
 
-        /// <summary>What the signs hang from: two rails with a line of light between them over every edge of a platform.</summary>
-        static void Booms(MeshBuilder b, StationSpec s, Arch arch, float z0, float z1, float[] at, float wall0, float wall1, float bay, Func<Layout.Platform, float> gate, float post0, float post1)
+        /// <summary>Two rails with a line of light between them, from a to c, their underside at y.</summary>
+        static void Boom(MeshBuilder b, float x, float half, float y, float a, float c)      // its middle; the rails are over the rods of the signs
         {
-            float h = s.PlatformTop, y = h + BoomY, a = z0 + 0.3f, c = z1 - 0.3f;
-            void Boom(float x, float half)      // its middle; the rails are over the rods of the signs
-            {
-                foreach (int g in new[] { -1, 1 }) b.Box(x + g * half - 0.045f, x + g * half + 0.045f, y, y + 0.12f, a, c, Mat.SteelWhite, b.Lod == 0 ? 0.01f : 0f);
-                b.Box(x - 0.17f, x + 0.17f, y + 0.02f, y + 0.12f, a, c, Mat.SteelWhite, b.Lod == 0 ? 0.01f : 0f);
-                b.Quad(P(x - 0.06f, y + 0.015f, a + 0.1f), P(x + 0.06f, y + 0.015f, a + 0.1f), P(x + 0.06f, y + 0.015f, c - 0.1f), P(x - 0.06f, y + 0.015f, c - 0.1f), -Vector3.UnitY, Mat.LedWhite);
-                if (b.Lod < 2) for (float z = a + 0.05f; z < c; z += 2f) b.Box(x - half, x + half, y + 0.04f, y + 0.10f, z - 0.03f, z + 0.03f, Mat.SteelWhite);
-            }
+            foreach (int g in new[] { -1, 1 }) b.Box(x + g * half - 0.045f, x + g * half + 0.045f, y, y + 0.12f, a, c, Mat.SteelWhite, b.Lod == 0 ? 0.01f : 0f);
+            b.Box(x - 0.17f, x + 0.17f, y + 0.02f, y + 0.12f, a, c, Mat.SteelWhite, b.Lod == 0 ? 0.01f : 0f);
+            b.Quad(P(x - 0.06f, y + 0.015f, a + 0.1f), P(x + 0.06f, y + 0.015f, a + 0.1f), P(x + 0.06f, y + 0.015f, c - 0.1f), P(x - 0.06f, y + 0.015f, c - 0.1f), -Vector3.UnitY, Mat.LedWhite);
+            if (b.Lod < 2) for (float z = a + 0.05f; z < c; z += 2f) b.Box(x - half, x + half, y + 0.04f, y + 0.10f, z - 0.03f, z + 0.03f, Mat.SteelWhite);
+        }
+
+        /// <summary>What the signs hang from: two rails with a line of light between them over every edge of a platform.</summary>
+        static void Booms(MeshBuilder b, StationSpec s, Func<float, float> roof, Piece o, Func<Layout.Platform, float> gate)
+        {
+            float z0 = o.Z0, z1 = o.Z1, wall0 = o.Wall0, wall1 = o.Wall1, bay = o.Every, post0 = o.Post0, post1 = o.Post1; float[] at = o.At; float h = s.PlatformTop, y = h + BoomY, a = z0 + 0.3f, c = z1 - 0.3f;
             foreach (Layout.Platform p in s.Plan.Platforms)
             {
                 if (p.Island)
                 {
                     b.X = Centre(p); b.Even = true; float half = p.Width / 2f, u = half - 2.3f; bool one = u < 1.05f; float far = one ? 0.87f : u + 0.72f;
-                    if (one) Boom(0f, 0.87f); else foreach (int g in new[] { -1, 1 }) Boom(g * u, 0.72f);
+                    if (one) Boom(b, 0f, 0.87f, y, a, c); else foreach (int g in new[] { -1, 1 }) Boom(b, g * u, 0.72f, y, a, c);
                     foreach (int g in new[] { -1, 1 }) b.LampRow(P(g * MathF.Max(u, 0.9f), y - 0.1f, a), P(g * MathF.Max(u, 0.9f), y - 0.1f, c), 7f);
                     foreach (float z in at)
                     {
                         if (z < post0 || z > post1)
                         {
                             // beyond the canopies people walk where a column would be: it hangs from the roof
-                            float up = arch.Y((p.X0 + p.X1) / 2f) - 0.25f; foreach (int g in new[] { -1, 1 }) b.Beam(P(g * 0.06f, y + 0.12f, z), P(g * 0.45f, up, z), 0.05f, 0.05f, Mat.SteelWhite, up: Vector3.UnitZ, chamfer: 0f);
+                            float up = roof((p.X0 + p.X1) / 2f) - 0.25f; foreach (int g in new[] { -1, 1 }) b.Beam(P(g * 0.06f, y + 0.12f, z), P(g * 0.45f, up, z), 0.05f, 0.05f, Mat.SteelWhite, up: Vector3.UnitZ, chamfer: 0f);
                         }
                         else
                         {
@@ -148,10 +146,11 @@ namespace StationStudio
                     b.Even = false; continue;
                 }
                 foreach (Face f in Faces(s)) if (f.Of.X0 == p.X0) b.X = f.X;
-                float x = s.Edge + 2.3f, back = s.Outer - 0.14f; Boom(x, 0.72f); b.LampRow(P(x, y - 0.1f, a), P(x, y - 0.1f, c), 5f);
+                float x = s.Edge + 2.3f, back = s.Outer - 0.14f; Boom(b, x, 0.72f, y, a, c); b.LampRow(P(x, y - 0.1f, a), P(x, y - 0.1f, c), 5f);
                 foreach (float z in at) { b.Beam(P(back, y + 0.17f, z), P(x - 0.72f, y + 0.15f, z), 0.10f, 0.18f, Mat.SteelWhite, 0.08f, 0.08f, chamfer: 0f); b.Cylinder(P(back, h + 4.0f, z), P(x + 0.2f, y + 0.2f, z), 0.016f, Mat.Stainless, -1, 6, false); }
-                float open = gate == null ? 0f : gate(p);
+                float open = gate == null || GateAt(s) < wall0 || GateAt(s) > wall1 /* in the other piece of it, across the bridge */ ? 0f : gate(p);
                 if (open > 0f) { float g = GateAt(s); if (g - open > wall0 + 1.6f) WindWall(b, s, wall0 + 1f, g - open - 0.1f, bay); if (g + open < wall1 - 1.6f) WindWall(b, s, g + open + 0.1f, wall1 - 1f, bay); }
+                else if (s.Gaps(p) is List<(float A, float C)> stairs) { foreach (var (from, to) in Cross.Without(wall0 + 1f, wall1 - 1f, stairs)) if (to - from > 0.5f) WindWall(b, s, from, to, bay); }      // those down to the platforms of the lower track
                 else WindWall(b, s, wall0 + 1f, wall1 - 1f, bay);
             }
             b.X = Matrix4x4.Identity;
@@ -166,7 +165,7 @@ namespace StationStudio
                 if (i > 0 && i < at.Length - 1 && at[i + 1] - last <= s.Look.Wires + 1f) continue; float z = at[i]; last = z;
                 for (int k = 0; k < s.Plan.Tracks.Length; k++)
                 {
-                    if (s.IsSubway(k)) continue; float t = s.Plan.Tracks[k], top = arch.Y(t) - 0.35f, low = MathF.Min(top - 0.05f, 7.55f); b.Hold(P(t, 0f, z));
+                    if (s.NoWire(k)) continue; float t = s.Plan.Tracks[k], top = arch.Y(t) - 0.35f, low = MathF.Min(top - 0.05f, 7.55f); b.Hold(P(t, 0f, z));
                     foreach (int g in new[] { -1, 1 }) b.Beam(P(t + g * 0.45f, arch.Y(t + g * 0.45f) - 0.30f, z), P(t + g * 0.05f, low, z), 0.06f, 0.06f, Mat.SteelWhite, caps: false, chamfer: 0f);
                     b.Cylinder(P(t, low + 0.04f, z), P(t, low - 0.30f, z), 0.065f, Mat.SteelDark, 0.065f, 10); b.Cylinder(P(t, low - 0.30f, z), P(t, wire, z), 0.028f, Mat.Alu, 0.028f, 8);
                     b.Box(t - 0.03f, t + 0.03f, wire - 0.02f, wire + 0.05f, z - 0.12f, z + 0.12f, Mat.SteelDark); b.Release();

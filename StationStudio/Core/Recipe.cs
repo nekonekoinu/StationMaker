@@ -57,6 +57,8 @@ namespace StationStudio
         public IReadOnlyDictionary<string, Model3> Things { get; private set; }
         /// <summary>How many pictures go with its models, see GameMaterials.ModelsFor.</summary>
         public int Own { get; private set; }
+        /// <summary>Its pictures are those of ClassicArt, which the program brings in a file of their own.</summary>
+        public bool Classic { get; private set; }
         /// <summary>The building of a plugin's own shape; null = that of the program.</summary>
         public HouseModel House { get; private set; }
         /// <summary>The picture for the list, a file; null = station-display-ui/look-name.png of the program.</summary>
@@ -117,7 +119,7 @@ namespace StationStudio
             for (int i = chain.Count - 1; i >= 0; i--) foreach (var e in chain[i])
                 if (e.Key == "canopy" && e.Value is Dictionary<string, object> own && all.TryGetValue("canopy", out object under) && under is Dictionary<string, object> below) { var both = new Dictionary<string, object>(below); foreach (var x in own) both[x.Key] = x.Value; all["canopy"] = both; }
                 else all[e.Key] = e.Value;
-            foreach (string k in all.Keys) if (Array.IndexOf(new[] { "id", "base", "version", "title", "building", "parts", "canopy", "side", "island", "upstairs", "materials", "picture", "pictures", "colors", "textures", "own", "without", "house", "things", "hall", "gate", "terminus" }, k) < 0) throw new InvalidDataException($"\"{k}\" is not known");
+            foreach (string k in all.Keys) if (Array.IndexOf(new[] { "id", "base", "version", "title", "building", "parts", "canopy", "side", "island", "upstairs", "materials", "classic", "picture", "pictures", "colors", "textures", "own", "without", "house", "things", "hall", "gate", "terminus" }, k) < 0) throw new InvalidDataException($"\"{k}\" is not known");
 
             Id = Word(all, "id"); if (Id.Length == 0 || Id.Length > 60 || Id.Any(c => !(c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || c == '-' || c == '.' || c == '_'))) throw new InvalidDataException("\"id\" may have small letters, digits, - . and _");
             Version = from != null ? from.Version : (int)Number(all, "version", 1, 1000000);
@@ -138,7 +140,7 @@ namespace StationStudio
             var m = Part(all, "materials"); if (m.Count > 0)
             {
                 Materials = new Mat[(int)Mat.Count]; for (int i = 0; i < Materials.Length; i++) Materials[i] = (Mat)i;
-                Mat M(string n) => Enum.TryParse(n, out Mat v) && (v < Mat.Ballast || v == Mat.RoofDark) && !char.IsDigit(n[0]) ? v : throw new InvalidDataException($"there is no material \"{n}\"");
+                Mat M(string n) => Enum.TryParse(n, out Mat v) && (v < Mat.Ballast || v == Mat.RoofDark || from == null && (Array.IndexOf(StationStudio.Skins.Paints, v) >= 0 || GameMaterials.IsOwn(v))) && !char.IsDigit(n[0]) ? v : throw new InvalidDataException($"there is no material \"{n}\"");
                 foreach (var e in m) Materials[(int)M(e.Key)] = M(e.Value as string ?? "?");
             }
             if (all.ContainsKey("picture")) Picture = Ours().PictureOf(Word(all, "picture"), false);
@@ -151,6 +153,7 @@ namespace StationStudio
             if (Building.HasHouse) { var h = new Dictionary<string, object>(Building.House); if (all.ContainsKey("house")) { var other = Part(all, "house"); if (other.ContainsKey("model")) h.Remove("asset"); if (other.ContainsKey("asset")) h.Remove("model"); foreach (var e in other) h[e.Key] = e.Value; } ReadHouse(h); }
             var colors = ReadColors(all.ContainsKey("colors") ? Part(all, "colors") : new Dictionary<string, object>()); var skins = ReadSkins(all.ContainsKey("textures") ? Part(all, "textures") : new Dictionary<string, object>());
             if (_models.Count > 0) Paint(all.ContainsKey("own") ? Part(all, "own") : new Dictionary<string, object>(), colors, skins); Colors = colors; Skins = skins; _models = null;
+            if (all.ContainsKey("classic")) { if (from != null) throw new InvalidDataException("\"classic\" is not known"); Classic = true; Own = GameMaterials.MostOwn; Tiles = ClassicArt.Tiles(); }
         }
 
         List<Model3> _models = new List<Model3>();
@@ -274,12 +277,12 @@ namespace StationStudio
 
         static Mat Material(string n, params Mat[][] of) => Enum.TryParse(n, out Mat v) && !char.IsDigit(n[0]) && of.Any(l => Array.IndexOf(l, v) >= 0) ? v : throw new InvalidDataException($"there is no \"{n}\" here; possible are {string.Join(", ", of.SelectMany(l => l))}");
 
-        static Dictionary<Mat, Shade> ReadColors(Dictionary<string, object> d)
+        Dictionary<Mat, Shade> ReadColors(Dictionary<string, object> d)
         {
             var r = new Dictionary<Mat, Shade>();
             foreach (var e in d)
             {
-                Mat m = Material(e.Key, StationStudio.Skins.Plain, StationStudio.Skins.Patterns, new[] { Mat.Glass }); var s = new Shade(); string c = e.Value as string;
+                Mat m = Material(e.Key, StationStudio.Skins.Plain, StationStudio.Skins.Patterns, new[] { Mat.Glass }, From == null ? StationStudio.Skins.Paints : Array.Empty<Mat>()); var s = new Shade(); string c = e.Value as string;
                 if (c == null)
                 {
                     var o = e.Value as Dictionary<string, object> ?? throw new InvalidDataException($"\"{e.Key}\" must be a color such as \"#336655\""); foreach (string k in o.Keys) if (k != "color" && k != "smoothness" && k != "metallic") throw new InvalidDataException($"\"{k}\" is not known in \"{e.Key}\"");
@@ -298,7 +301,7 @@ namespace StationStudio
             foreach (var e in d)
             {
                 Mat m = Material(e.Key, StationStudio.Skins.Patterns); var o = e.Value as Dictionary<string, object> ?? throw new InvalidDataException($"\"{e.Key}\" must be {{ ... }}");
-                int g = GameMaterials.GroupOf(m); Skin s = ReadSkin(o, e.Key, true); s.Size = GameMaterials.Tile(g);
+                int g = GameMaterials.GroupOf(m); Skin s = ReadSkin(o, e.Key, true); s.Size = GameMaterials.PluginTile(g);
                 if (o.ContainsKey("size")) { var z = List(o, "size"); if (z.Count != 2 || !z.All(v => v is double x && x >= 0.1 && x <= 50)) throw new InvalidDataException($"\"size\" of \"{e.Key}\" must be two numbers from 0.1 to 50, metres across and along"); s.Size = new Vector2((float)(double)z[0], (float)(double)z[1]); }
                 r[m] = s; if (g != GameMaterials.GroupOf(Mat.RoofMetal) || m == roof) (Tiles ??= new Vector2?[GameMaterials.Groups.Length])[g] = s.Size;
             }

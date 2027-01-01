@@ -83,7 +83,7 @@ namespace StationStudio
                 if (whole.Long < 2.6f && zones.Count > 1) Backs(b, whole, blank, ends, x0 + 0.03f, x1 - 0.03f, ys[0], ys[ys.Length - 1], holes);
                 else for (int i = 0; i + 1 < ys.Length; i++) OpenFloor(b, s, whole, blank, ends, x0, x1, ys[i], ys[i + 1], holes, seed, first + i, storeys, off); k = e;
             }
-            Elevation(b, clad, ys, zones, x0, x1, half, seed, upper);
+            if (b.Classic) StoneElevation(b, ys, zones, x0, x1, half, upper); else Elevation(b, clad, ys, zones, x0, x1, half, seed, upper);
         }
 
         /// <summary>What a floor ends at: the open space over the hall, a wall, or glass between two corners.</summary>

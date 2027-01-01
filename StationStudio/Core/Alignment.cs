@@ -52,9 +52,11 @@ namespace StationStudio
         public Alignment(IReadOnlyList<Vector3> beziers, float middle = -1f)
         {
             if (beziers.Count == 0 || beziers.Count % 4 != 0) throw new ArgumentException("four points per curve expected");
-            var s = new List<double>(); var p = new List<Vector3>(); var a = new List<float>(); var g = new List<float>(); double dist = 0;
+            ulong key = KeyOf(beziers); Alignment was = Known(beziers, key, middle);
+            if (was != null) { Radius = was.Radius; Slope = was.Slope; Length = was.Length; Origin = was.Origin; Heading = was.Heading; _x = was._x; _z = was._z; _a = was._a; _y = was._y; _g = was._g; _start = was._start; _bendV = was._bendV; return; }
+            Sampled all = SamplesOf(beziers, key); List<double> s = all.S; List<Vector3> p = all.P; List<float> a = all.A, g = all.G; double dist = all.Long;
             Vector3 o = beziers[0];     // large map coordinates would cost precision
-            for (int c = 0; c < beziers.Count; c += 4)
+            if (!all.Done) for (int c = 0; c < beziers.Count; c += 4)
             {
                 Vector3 b0 = beziers[c] - o, b1 = beziers[c + 1] - o, b2 = beziers[c + 2] - o, b3 = beziers[c + 3] - o;
                 float rough = Vector3.Distance(b0, b1) + Vector3.Distance(b1, b2) + Vector3.Distance(b2, b3);
@@ -74,6 +76,7 @@ namespace StationStudio
                 }
             }
             if (dist < 1.0) throw new ArgumentException("the track is too short");
+            if (!all.Done) { all.Long = dist; all.Done = true; Keep(all); }
             Length = (float)dist; float mid = middle < 0f ? Length / 2f : middle; _start = -mid;
             int count = (int)MathF.Ceiling(Length / D) + 1; _x = new float[count]; _z = new float[count]; _a = new float[count]; _y = new float[count]; _g = new float[count];
             Vector3 At(double at, out float ang, out float grade)
@@ -92,7 +95,7 @@ namespace StationStudio
             }
             float bend = 0f, steep = 0f;
             for (int i = 0; i < count; i++) { float k = Curvature(_start + i * D); if (MathF.Abs(k) > MathF.Abs(bend)) bend = k; if (MathF.Abs(_g[i]) > MathF.Abs(steep)) steep = _g[i]; int j = Math.Min(count - 1, i + 4); if (j > i) _bendV = MathF.Max(_bendV, MathF.Abs(_g[j] - _g[i]) / ((j - i) * D)); }
-            Radius = MathF.Abs(bend) < 1e-5f ? 0f : 1f / bend; Slope = steep;
+            Radius = MathF.Abs(bend) < 1e-5f ? 0f : 1f / bend; Slope = steep; Keep(this, beziers, key, middle);
         }
 
         /// <summary>Longest piece along the track that stays within 3 mm of the true curve.</summary>

@@ -11,7 +11,7 @@ namespace StationStudio
     /// </summary>
     public sealed class Ahead
     {
-        public const float LeastDeep = 2f, MostDeep = 80f, LeastHalf = 2f, MostHalf = 239f /* as long as the longest station */;
+        public const float LeastDeep = 2f, MostDeep = 80f, LeastHalf = 2f, MostHalf = 239f /* as long as the longest station */, MostOwn = 240f /* and how deep a building of this program may be */;
         /// <summary>Between the foot of the steps and its back wall.</summary>
         public const float Gap = 0.3f;
 
@@ -26,7 +26,7 @@ namespace StationStudio
         public Ahead(float deep, float half, float door, float off = 0f)
         {
             Off = Up(off) + 0f; Deep = Up(deep); Half = Up(half); Door = MathF.Round(door * 10f) / 10f;
-            if (!(Deep >= LeastDeep && Deep <= MostDeep) || !(Half >= LeastHalf && Half <= MostHalf) || !(MathF.Abs(Door) <= Half) || !(Off >= 0f && Off <= MostOff)) throw new ArgumentException("ahead");
+            if (!(Deep >= LeastDeep && Deep <= MostOwn) || !(Half >= LeastHalf && Half <= MostHalf) || !(MathF.Abs(Door) <= Half) || !(Off >= 0f && Off <= MostOff)) throw new ArgumentException("ahead");
         }
 
         /// <summary>Roughly the tightest curve it can stand beside, for the player.</summary>
@@ -81,13 +81,13 @@ namespace StationStudio
     public static partial class ModernStation
     {
         /// <summary>How much farther from the track than others the square before a station house is.</summary>
-        public static float OutOf(StationSpec s) => s.Ahead == null ? HouseOut : MathF.Round((s.Ahead.Deep + s.Ahead.Off + 1.2f) * 10f) / 10f;
+        public static float OutOf(StationSpec s) => s.Ahead == null ? HouseOut : MathF.Round((s.Dress.Classic == null ? 0f : ClassicAt(s) - s.Ahead.Off - 1.8f) * 10f) / 10f + MathF.Round((s.Ahead.Deep + s.Ahead.Off + 1.2f) * 10f) / 10f;
         /// <summary>How far a station house has to be from the ends of its section.</summary>
         public static float SideOf(Ahead a) => a == null ? HouseSide : MathF.Max(GateSide, a.Widest + 1f);
         /// <summary>From the back of the platform to that building, at least: where the street is as high as the platform.</summary>
         public static float AheadRoom(StationSpec s) => GateFoot(s, s.PlatformTop, false, true) + Ahead.Gap;
         /// <summary>From the back of the platform to that building.</summary>
-        public static float AheadAt(StationSpec s, float street) => GateFoot(s, street, false, true) + Ahead.Gap + s.Ahead.Off;
+        public static float AheadAt(StationSpec s, float street) => s.Dress.Classic != null ? ClassicAt(s) : GateFoot(s, street, false, true) + Ahead.Gap + s.Ahead.Off;
 
         /// <summary>The name under which the mesh says where a building of the game's own stands: P = on the ground at its back, in the middle of the way through; D = to the street.</summary>
         public const string AheadMark = "@ahead";
@@ -95,6 +95,7 @@ namespace StationStudio
         /// <summary>In the frame of the platform's face, like GateHouse.</summary>
         static void AheadHouse(MeshBuilder b, StationSpec s, float street)
         {
+            if (s.Dress.Classic != null) { ClassicSide(b, s, street); return; }
             Ahead a = s.Ahead; Matrix4x4 was = b.X; float c = GateAt(s), x = s.Outer + AheadAt(s, street); GateHouse(b, s, street, null, true, a);
             Vector3 back = b.Place(P(x, street, c)), d = b.Place(P(x + 1f, street, c)) - back; d.Y = 0f; d = Vector3.Normalize(d);
             if (b.Lod == 0) b.Mesh.Things.Add(new Stand { Name = AheadMark, P = back, D = d });

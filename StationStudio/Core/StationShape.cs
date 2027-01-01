@@ -99,6 +99,8 @@ namespace StationStudio
         public readonly Guest Guest;
         /// <summary>Which of the tracks (as in Plan) belong to the underground, or null when none does; a line "subway" with their numbers, before the links.</summary>
         public readonly bool[] Subway;
+        /// <summary>Which of the ordinary tracks have no overhead wires, or null when all have them; a line "unwired" with their numbers, after "subway".</summary>
+        public readonly bool[] Unwired;
         /// <summary>No track is an ordinary railway: the platforms are higher then.</summary>
         public bool AllSubway => Subway != null && Array.IndexOf(Subway, false) < 0;
         /// <summary>The store beside the square of the first hall, or null.</summary>
@@ -112,6 +114,8 @@ namespace StationStudio
         /// <summary>Where the hall is, metres from halfway along the station towards its end; 0 = halfway.</summary>
         public readonly float At;
         /// <summary>A terminus: the ground before its hall, from the track where the platforms end; null = the hall is not at the end of the tracks.</summary>
+        /// <summary>How high the platforms are over the rails' line.</summary>
+        public static float TopOf(Dress dress, bool subway) => dress?.Classic?.Top ?? (subway ? StationSpec.SubwayTop : 0.45f);
         public readonly float? Head;
         /// <summary>What was added to its looks; null = nothing.</summary>
         public readonly Dress Dress;
@@ -137,21 +141,36 @@ namespace StationStudio
         /// <summary>Where one section ends and the next begins, from halfway along the station.</summary>
         public readonly float[] Cuts = Array.Empty<float>();
 
+        /// <summary>A line "raised" after "gates" of the lower one of two crossing tracks: that track is elevated, and this is the ground at its columns, see StationSpec.Raised.</summary>
+        public float[] Raised { get; private set; }
+        /// <summary>A line "high end" before "hub" and "cross": the elevated tracks end at the end of the station, see StationSpec.HighEnd.</summary>
+        public bool HighEnd { get; private set; }
+        /// <summary>The tracks end at an end of it, and something stands there: all trains go back.</summary>
+        public bool Ends => Sections.Exists(o => o.Spec.Ends);
         public Vector3[] Track { get; private set; }    // cubic Bezier curves, four points each, in map coordinates
         public string Name { get; private set; }
         public Alignment Line { get; private set; }
 
-        public StationShape(string template, IReadOnlyList<Vector3> track, int front = 0, bool back = false, float floor = StationSpec.UsualFloor, Layout plan = null, float depth = Walkways.FullDepth, float[] ground = null, bool inside = false, float extra = 0f, float at = 0f, List<Hall> more = null, float[] cuts = null, float? head = null, int tower = 0, Mall mall = null, IReadOnlyList<Vector3[]> links = null, bool[] subway = null, Over over = null, (float Front, float Back)? halt = null, Dress dress = null, float bridge = 0f, Cut cut = null, (float Front, float Back)? gates = null, bool house = false, Hub hub = null, bool towerApart = false, bool shut = false, Cross.Record cross = null, float wall = 0f, Ahead ahead = null, Guest guest = null, float[] wells = null, float? rising = null, int toward = 0, int flanks = 0, IReadOnlyList<Vector3[]> passages = null)
+        public StationShape(string template, IReadOnlyList<Vector3> track, int front = 0, bool back = false, float floor = StationSpec.UsualFloor, Layout plan = null, float depth = Walkways.FullDepth, float[] ground = null, bool inside = false, float extra = 0f, float at = 0f, List<Hall> more = null, float[] cuts = null, float? head = null, int tower = 0, Mall mall = null, IReadOnlyList<Vector3[]> links = null, bool[] subway = null, Over over = null, (float Front, float Back)? halt = null, Dress dress = null, float bridge = 0f, Cut cut = null, (float Front, float Back)? gates = null, bool house = false, Hub hub = null, bool towerApart = false, bool shut = false, Cross.Record cross = null, float wall = 0f, Ahead ahead = null, Guest guest = null, float[] wells = null, float? rising = null, int toward = 0, int flanks = 0, IReadOnlyList<Vector3[]> passages = null, bool highEnd = false, float[] raised = null, bool[] unwired = null)
         {
             if (!(extra >= 0f && extra <= StationSpec.MostExtra) || extra % StationSpec.Part != 0f) throw new ArgumentException("extra"); Extra = front == 0 ? 0f : extra;
             if (tower != 0 && (tower < ModernStation.LeastTower || tower > ModernStation.MostTower)) throw new ArgumentException("tower"); Links = front == 0 || links == null || links.Count == 0 ? null : links; if (Links != null) foreach (Vector3[] w in Links) { if (w.Length < 2 || w.Length > 200) throw new ArgumentException("link"); foreach (Vector3 q in w) if (!Finite(q.X) || !Finite(q.Y) || !Finite(q.Z)) throw new ArgumentException("link"); }
             Passages = front == 0 || passages == null || passages.Count == 0 ? null : passages; if (Passages != null) foreach (Vector3[] w in Passages) { if (w.Length < 2 || w.Length > 200) throw new ArgumentException("passage"); for (int i = 0; i < w.Length; i++) if (!Finite(w[i].X) || !Finite(w[i].Y) || !Finite(w[i].Z) || i > 0 && w[i].X == w[i - 1].X && w[i].Z == w[i - 1].Z) throw new ArgumentException("passage"); }
+            // nothing stands on the classic hall, and its lot at the end of the tracks has no room for another building
+            if (dress?.Classic != null) { if (head != null || floor < 0f) { tower = 0; mall = null; } else if (gates == null && halt == null && front != 0 && floor > 0f) { tower = 0; mall = null; extra = 0f; Extra = 0f; } }
             Tower = front == 0 ? 0 : tower; TowerApart = Tower > 0 && towerApart; Mall = front == 0 ? null : mall; if (Mall != null && head != null && mall.Deep != ModernStation.HeadLot) throw new ArgumentException("mall");
             if (!(depth >= Walkways.LeastDepth && depth <= Walkways.FullDepth)) throw new ArgumentException("depth");
             if (flanks < 0 || flanks > 2 || flanks != 0 && toward == 0) throw new ArgumentException("flanks"); Flanks = flanks;
             Depth = (back || flanks != 0) && front != 0 ? depth : Walkways.FullDepth;
-            Plan = plan ?? Layout.Double;
+            Plan = (plan ?? Layout.Double).Wide(0f); if (front != 0 && dress?.Classic != null && head == null && gates == null && halt == null && floor > 0f && over == null && guest == null)
+            {
+                float rise = GrandHall.RiseOf(cut, floor, cut?.Street ?? 0f, cut?.StreetBack ?? 0f, back); if (cut != null && !(dress.Classic.Along && GrandHall.CanLie(Plan, dress.Classic) && rise <= GrandHall.MostSteps + 0.4f)) throw new ArgumentException("a classic hall over this cutting"); Plan = GrandHall.Fit(Plan, dress.Classic, rise);
+            }
             if (subway != null && Array.IndexOf(subway, true) >= 0) { if (subway.Length != Plan.Tracks.Length) throw new ArgumentException("subway"); if (front != 0) Subway = (bool[])subway.Clone(); }
+            if (unwired != null && Array.IndexOf(unwired, true) >= 0)
+            {
+                if (unwired.Length != Plan.Tracks.Length) throw new ArgumentException("unwired"); var bare = (bool[])unwired.Clone(); if (Subway != null) for (int i = 0; i < bare.Length; i++) bare[i] &= !Subway[i]; if (front != 0 && guest == null && Array.IndexOf(bare, true) >= 0) Unwired = bare;
+            }
             if (front < -1 || front > 1) throw new ArgumentException("front");
             if (floor < 0f ? !(floor <= -Viaduct.Least + 0.01f && floor >= -Viaduct.Most - 0.01f) || front == 0 : !(floor >= OldFloor && floor <= 20f)) throw new ArgumentException("floor");
             Floor = front == 0 ? OldFloor : floor; Front = front; Back = back && front != 0; Inside = inside && (Floor < 0f || more != null && more.Exists(o => o.Floor < 0f && !o.Bare)); if (!(wall >= 0f && wall <= DeepestWall) || wall > 0f && (front == 0 || Floor < 0f || cut != null || shut)) throw new ArgumentException("wall"); Wall = wall;
@@ -170,18 +189,18 @@ namespace StationStudio
             }
             if (halt != null)
             {
-                float lowest = -ModernStation.GateLow(AllSubway ? StationSpec.SubwayTop : 0.45f) - 0.01f, a = halt.Value.Front, c = back ? halt.Value.Back : a;
+                float lowest = -ModernStation.GateLow(TopOf(dress, AllSubway)) - 0.01f, a = halt.Value.Front, c = back ? halt.Value.Back : a;
                 if (front == 0 || !(floor > 0f) || extra != 0f || head != null || tower != 0 || mall != null || over != null || Links != null || more != null && more.Count > 0 || !(MathF.Min(a, c) >= lowest) || !(MathF.Max(a, c) <= 1f) || !ModernStation.HaltFits(Plan, front, back, bridge != 0f)) throw new ArgumentException("halt"); Halt = (a, c); Bridge = bridge;
             }
             if (gates != null)
             {
-                float lowest = -ModernStation.GateLow(AllSubway ? StationSpec.SubwayTop : 0.45f) - 0.01f, a = gates.Value.Front, c = back ? gates.Value.Back : a;
+                float lowest = -ModernStation.GateLow(TopOf(dress, AllSubway)) - 0.01f, a = gates.Value.Front, c = back ? gates.Value.Back : a;
                 if (front == 0 || halt != null || !(floor > 0f) || head != null || tower != 0 || mall != null || over != null || Links != null || cut != null || !(MathF.Min(a, c) >= lowest) || !(MathF.Max(a, c) <= 1f) || !shut && ((front > 0 || back) && !Plan.RightSide || (front < 0 || back) && !Plan.LeftSide)) throw new ArgumentException("gates"); Gates = (a, c); Bridge = bridge;
             }
             if (house && !GateLot) throw new ArgumentException("house"); House = house; if (shut && (Gates == null || house || back || more != null && more.Count > 0 || links != null && links.Count > 0)) throw new ArgumentException("shut"); Shut = shut; if (cross != null) Plan = Plan.After(cross.Lower.Plan.Tracks.Length + Plan.Tracks.Length > 8 ? 0 : cross.Lower.Plan.Tracks.Length);
             if (dress != null && dress.Any && front != 0)
             {
-                if (dress.Roof && (halt != null || bridge != 0f || more != null && more.Exists(o => o.Bridge != 0f) || tower != 0 && floor < 0f || ModernStation.RoofWidth(Plan) > ModernStation.WidestRoof)) throw new ArgumentException("dress"); if (dress.Shops && (!(Floor < 0f) && (more == null || !more.Exists(o => o.Floor < 0f)) || over != null) || dress.Posts != null && (!(Floor < 0f) && (more == null || !more.Exists(o => o.Floor < 0f)) || over != null)) throw new ArgumentException("dress"); Dress = dress;
+                if (dress.Roof && (halt != null || tower != 0 && floor < 0f || dress.Classic == null && ModernStation.RoofWidth(Plan) > ModernStation.WidestRoof)) throw new ArgumentException("dress"); if (dress.Shops && (!(Floor < 0f) && (more == null || !more.Exists(o => o.Floor < 0f)) || over != null) || dress.Posts != null && raised == null && (!(Floor < 0f) && (more == null || !more.Exists(o => o.Floor < 0f)) || over != null)) throw new ArgumentException("dress"); Dress = dress;
             }
             if (cut != null && (front == 0 || !(floor > 0f) || head != null || halt != null || over != null || links != null && links.Count > 0 || dress != null && dress.Roof || more != null && more.Exists(o => o.Gate || o.Floor < 0f))) throw new ArgumentException("cut");
             int gap = template.IndexOf(' '); if (gap > 0) { LookVersion = int.Parse(template.Substring(gap + 1), NumberStyles.None, CultureInfo.InvariantCulture); if (LookVersion < 1) throw new ArgumentException("template"); template = template.Substring(0, gap); }
@@ -206,9 +225,10 @@ namespace StationStudio
                 Hall o = more[i]; if (o.Front != 1 && o.Front != -1 || !(o.Depth >= Walkways.LeastDepth && o.Depth <= Walkways.FullDepth) || !(MathF.Abs(o.At) < Line.Length / 2f)) throw new ArgumentException("hall");
                 if (o.Floor < 0f ? !(o.Floor <= -Viaduct.Least + 0.01f && o.Floor >= -Viaduct.Most - 0.01f) : !(o.Floor >= OldFloor && o.Floor <= 20f)) throw new ArgumentException("floor of a hall");
                 if (o.Bare && (o.Gate || o.Floor != -Viaduct.Least || head != null || over != null) || !(o.Wall >= 0f && o.Wall <= DeepestWall) || o.Wall > 0f && (o.Floor < 0f || cut != null)) throw new ArgumentException("bare");
-                if (o.Gate && (!(o.Floor > 0f) || !(MathF.Min(o.Street, o.StreetBack) >= -ModernStation.GateLow(AllSubway ? StationSpec.SubwayTop : 0.45f) - 0.01f) || !(MathF.Max(o.Street, o.StreetBack) <= 1f) || (o.Front > 0 || o.Back) && !Plan.RightSide || (o.Front < 0 || o.Back) && !Plan.LeftSide)) throw new ArgumentException("gate"); if (!o.Gate && (o.House || o.Bridge != 0f)) throw new ArgumentException("house");
-                Sections.Add(new Section { Bare = o.Bare, Wall = o.Wall, Gate = o.Gate, House = o.House, Bridge = o.Bridge, Street = o.Street, StreetBack = o.StreetBack, At = o.At, Floor = o.Floor, Depth = o.Back || o.Gate ? o.Depth : Walkways.FullDepth, Front = o.Front, Back = o.Back, Line = new Alignment(Track, new Alignment(Track).Length / 2f + o.At), Plan = Plan.Moved(o.At - At, Extra, false) ?? throw new ArgumentException("hall") });
+                if (o.Gate && (!(o.Floor > 0f) || !(MathF.Min(o.Street, o.StreetBack) >= -ModernStation.GateLow(TopOf(dress, AllSubway)) - 0.01f) || !(MathF.Max(o.Street, o.StreetBack) <= 1f) || (o.Front > 0 || o.Back) && !Plan.RightSide || (o.Front < 0 || o.Back) && !Plan.LeftSide)) throw new ArgumentException("gate"); if (!o.Gate && (o.House || o.Bridge != 0f)) throw new ArgumentException("house");
+                Sections.Add(new Section { Bare = o.Bare, Wall = o.Wall, Gate = o.Gate, House = o.House, Bridge = o.Bridge, Street = o.Street, StreetBack = o.StreetBack, At = o.At, Floor = o.Floor, Depth = o.Back || o.Gate ? o.Depth : Walkways.FullDepth, Front = o.Front, Back = o.Back, Line = new Alignment(Track, new Alignment(Track).Length / 2f + o.At), Plan = Fitted(Plan.Wide(0f).Moved(o.At - At, Extra, false) ?? throw new ArgumentException("hall"), o) });
             }
+            Layout Fitted(Layout p, Hall o) => Dress?.Classic != null && !o.Gate && !o.Bare && o.Floor > 0f ? GrandHall.Fit(p, Dress.Classic, GrandHall.RiseOf(Cut, o.Floor, o.Street, o.StreetBack, o.Back)) : p;
             if (others > 0)
             {
                 var along = new List<Section>(Sections); along.Sort((a, b) => a.At.CompareTo(b.At));
@@ -220,7 +240,7 @@ namespace StationStudio
             }
             for (int i = 0; i < Sections.Count; i++)
             {
-                Section o = Sections[i]; o.Spec = new StationSpec { Length = o.Line.Length, Track = o.Line, Floor = o.Floor, Plan = o.Plan, Look = Recipe.Get(Template), Inside = inside && o.Elevated, Wells = o.Elevated ? Wells : null, RisingAt = o.Elevated ? RisingAt : null, Extra = Extra, Front = Front == 0 ? 1 : o.Front, Back = Front == 0 || o.Back, Toward = i == 0 ? Toward : 0, Flanks = i == 0 ? Flanks : 0, From = o.From, To = o.To, Stops = o.Stops, Gate = o.Gate, Bare = o.Bare, Down = o.Wall, Street = i == 0 && head != null ? head.Value : o.Street, StreetBack = o.StreetBack, Head = i == 0 && head != null, Tower = i == 0 ? Tower : 0, TowerApart = i == 0 && TowerApart, Mall = i == 0 ? Mall : null, Links = i == 0 ? Links : null, Hub = i == 0 ? hub : null, Over = i == 0 ? Over : null, Guest = i == 0 ? Guest : null, Halt = i == 0 && Halt != null, Lot = i == 0 && GateLot, Shut = i == 0 && Shut, House = o.House, Ahead = o.House ? Ahead : null, Bridge = o.Bridge, Cut = Cut?.From(o.At, i), Dress = Dress ?? StationSpec.Plain, FirstBay = i * 1000, Subway = Subway, PlatformTop = AllSubway ? StationSpec.SubwayTop : 0.45f };
+                Section o = Sections[i]; bool ends = highEnd && o.To == null; if (ends && (!o.High || !ModernStation.HighEndFits(o.Plan) || Over != null || Guest != null || toward == 1)) throw new ArgumentException("the end of the tracks"); HighEnd |= ends; o.Spec = new StationSpec { HighEnd = ends, Length = o.Line.Length, Track = o.Line, Floor = o.Floor, Plan = o.Plan, Look = Recipe.Get(Template), Inside = inside && o.Elevated, Wells = o.Elevated ? Wells : null, RisingAt = o.Elevated ? RisingAt : null, Extra = Extra, Front = Front == 0 ? 1 : o.Front, Back = Front == 0 || o.Back, Toward = i == 0 ? Toward : 0, Flanks = i == 0 ? Flanks : 0, From = o.From, To = o.To, Stops = o.Stops, Gate = o.Gate, Bare = o.Bare, Down = o.Wall, Street = i == 0 && head != null ? head.Value : o.Street, StreetBack = o.StreetBack, Head = i == 0 && head != null, Tower = i == 0 ? Tower : 0, TowerApart = i == 0 && TowerApart, Mall = i == 0 ? Mall : null, Links = i == 0 ? Links : null, Hub = i == 0 ? hub : null, Over = i == 0 ? Over : null, Guest = i == 0 ? Guest : null, Halt = i == 0 && Halt != null, Lot = i == 0 && GateLot, Shut = i == 0 && Shut, House = o.House, Ahead = o.House ? Ahead : null, Bridge = o.Bridge, Cut = Cut?.From(o.At, i), Dress = Dress ?? StationSpec.Plain, FirstBay = i * 1000, Subway = Subway, Unwired = Unwired, PlatformTop = TopOf(Dress, AllSubway) };
                 if (i > 0) o.Ground = Rounded(o, more[i - 1].Ground);
             }
             // a footbridge has its stairs and itself on the platforms of its own section, and every platform is reached from somewhere
@@ -231,15 +251,20 @@ namespace StationStudio
             if (Elevated)
             {
                 int rows = Viaduct.Rows(Sections[0].Spec).Length; if (ground != null && ground.Length != rows) throw new ArgumentException("ground"); Ground = new float[rows];
-                for (int i = 0; i < rows; i++) { float y = ground == null ? over?.Street ?? floor : ground[i]; if (float.IsInfinity(y) || MathF.Abs(y) > 500f) throw new ArgumentException("ground"); Ground[i] = MathF.Round(y * 10f) / 10f; }
+                for (int i = 0; i < rows; i++) { float y = Stand(Sections[0].Spec, i, ground == null ? over?.Street ?? floor : ground[i]); if (float.IsInfinity(y) || MathF.Abs(y) > 500f) throw new ArgumentException("ground"); Ground[i] = MathF.Round(y * 10f) / 10f; }
                 Sections[0].Ground = Sections[0].Spec.Ground = Ground;
             }
             else if (ground != null) throw new ArgumentException("ground");
+            if (raised != null)
+            {
+                if (!Shut || Head != null || Bridge != 0f || cut != null || cross != null || Sections.Count != 1 || !(MathF.Max(Gates.Value.Front, Gates.Value.Back) <= 0f) || Dress != null && Dress.Roof) throw new ArgumentException("raised"); Spec.Raised = true;
+                int rows = Viaduct.Rows(Spec).Length; if (raised.Length != rows) throw new ArgumentException("raised"); Raised = new float[rows]; for (int i = 0; i < rows; i++) { float y = Stand(Spec, i, raised[i]); if (float.IsInfinity(y) || MathF.Abs(y) > 500f) throw new ArgumentException("raised"); Raised[i] = MathF.Round(y * 10f) / 10f; } Spec.Ground = Raised;
+            }
             if (hub != null)
             {
                 if (!Elevated || !Inside || front == 0 || over != null || tower != 0 || Dress != null && Dress.Roof || Links == null || !(hub.From >= Spec.Z0 && hub.To <= Spec.Z1) || Sections.Exists(o => o != Sections[0] && o.At - At > hub.From - 14f && o.At - At < hub.To + 14f)) throw new ArgumentException("hub"); Hub = hub;
             }
-            if (cross != null) { if (hub != null || Dress != null && Dress.Roof) throw new ArgumentException("cross"); Cross = new Cross(this, cross); Spec.Cross = Cross; if (Cross.Middle != null) Spec.MidFloor = Cross.Middle.Asked; Cross.Lower.Spec.Under = Cross; }
+            if (cross != null) { if (hub != null) throw new ArgumentException("cross"); if (cross.Rear is float skew) Spec.Skew = skew; Cross = new Cross(this, cross); Spec.Cross = Cross; if (Cross.Middle != null) Spec.MidFloor = Cross.Middle.Asked; Cross.Lower.Spec.Under = Cross; }
             ulong h = 14695981039346656037UL;   // FNV-1a
             foreach (byte b in Encoding.UTF8.GetBytes(ToText())) h = unchecked((h ^ b) * 1099511628211UL);
             Name = Prefix + h.ToString("x16", CultureInfo.InvariantCulture);
@@ -250,11 +275,23 @@ namespace StationStudio
 
         static bool Finite(float v) => !float.IsNaN(v) && !float.IsInfinity(v);
 
+        /// <summary>Takes a height and a footing apart, see Footings; the second one is kept with the section.</summary>
+        static float Stand(StationSpec spec, int row, float mixed)
+        {
+            float y = StationSpec.Apart(mixed, out Footings f); if (f != Footings.None) { int rows = Viaduct.Rows(spec).Length; (spec.Footing ??= new Footings[rows])[row] = f; } return y;
+        }
+        /// <summary>A row in a record: the ground, with a letter for each of its footings; "-" where no column stands.</summary>
+        static string Standing(StationSpec spec, int row, float y) { if (float.IsNaN(y)) return "-"; string t = N(y); Footings f = spec.FootingOf(row); if ((f & Footings.Legs) != 0) t += "l"; if ((f & Footings.Flat) != 0) t += "f"; if ((f & Footings.Wide) != 0) t += "w"; return t; }
+        static float Standing(string t)
+        {
+            if (t == "-") return float.NaN; var f = Footings.None; while (t.Length > 1 && t[t.Length - 1] is char c && (c == 'l' || c == 'f' || c == 'w')) { f |= c == 'l' ? Footings.Legs : c == 'f' ? Footings.Flat : Footings.Wide; t = t.Substring(0, t.Length - 1); } return StationSpec.With(F(t), f);
+        }
+
         /// <summary>The ground at the rows of columns of a further section.</summary>
         static float[] Rounded(Section s, float[] ground)
         {
             if (!s.High) return ground == null ? null : throw new ArgumentException("ground"); int rows = Viaduct.Rows(s.Spec).Length; if (ground != null && ground.Length != rows) throw new ArgumentException("ground"); var r = new float[rows];
-            for (int i = 0; i < rows; i++) { float y = ground == null ? s.Floor : ground[i]; if (float.IsInfinity(y) || MathF.Abs(y) > 500f) throw new ArgumentException("ground"); r[i] = MathF.Round(y * 10f) / 10f; }
+            for (int i = 0; i < rows; i++) { float y = Stand(s.Spec, i, ground == null ? s.Floor : ground[i]); if (float.IsInfinity(y) || MathF.Abs(y) > 500f) throw new ArgumentException("ground"); r[i] = MathF.Round(y * 10f) / 10f; }
             s.Spec.Ground = r; return r;
         }
 
@@ -263,12 +300,12 @@ namespace StationStudio
 
         public bool Works => Front != 0;
         /// <summary>A part of the station is on elevated tracks.</summary>
-        public bool AnyElevated => Sections.Exists(s => s.High);
+        public bool AnyElevated => Raised != null || Sections.Exists(s => s.High);
 
         public StationSpec Spec => Sections[0].Spec;
 
         /// <summary>Can be said in a record of the older versions.</summary>
-        bool Ordinary => !Elevated && Wall == 0f && Plan.Classic && Template == Recipe.Usual && Depth == Walkways.FullDepth && Extra == 0f && At == 0f && Tower == 0 && Mall == null && Links == null && Passages == null && Subway == null && !GateLot && Dress == null && Cut == null && Sections.Count == 1;
+        bool Ordinary => !Elevated && Wall == 0f && Plan.Classic && Template == Recipe.Usual && Depth == Walkways.FullDepth && Extra == 0f && At == 0f && Tower == 0 && Mall == null && Links == null && Passages == null && Subway == null && Unwired == null && !GateLot && Dress == null && Cut == null && Sections.Count == 1;
 
         public string ToText()
         {
@@ -280,16 +317,17 @@ namespace StationStudio
                 s.Append("tracks"); foreach (float x in Plan.Tracks) s.Append(' ').Append(N(x));
                 s.Append('\n').Append("outside ").Append(Plan.LeftSide ? Plan.RightSide ? "both" : "left" : Plan.RightSide ? "right" : "none"); if (Plan.Room > 0f) s.Append(" room ").Append(N(Plan.Room)); s.Append('\n');
                 if (five) foreach (float[] o in Plan.Spread.Off) { s.Append("stray"); foreach (float v in o) s.Append(' ').Append(N(v)); s.Append('\n'); }
-                if (Elevated) { s.Append("ground"); foreach (float v in Ground) s.Append(' ').Append(float.IsNaN(v) ? "-" : N(v)); s.Append('\n'); }
+                if (Elevated) { s.Append("ground"); for (int i = 0; i < Ground.Length; i++) s.Append(' ').Append(Standing(Sections[0].Spec, i, Ground[i])); s.Append('\n'); }
                 for (int i = 1; i < Sections.Count; i++)
                 {
                     Section o = Sections[i]; if (o.Bare) s.Append("bare at ").Append(N(o.At)).Append('\n'); else { s.Append(o.Gate ? "gate at " : "hall at ").Append(N(o.At)).Append(" front ").Append(o.Front > 0 ? "right" : "left").Append(" back ").Append(!o.Back ? "no" : N(o.Depth)).Append(o.Gate ? " street " : " floor ").Append(N(o.Gate ? o.Street : o.Floor)); if (o.Gate) s.Append(' ').Append(N(o.StreetBack)).Append(" deep ").Append(N(o.Depth)); else if (Cut != null) s.Append(" street ").Append(N(o.Street)).Append(' ').Append(N(o.StreetBack)); s.Append('\n'); }
-                    if (o.High) { s.Append("ground"); foreach (float v in o.Ground) s.Append(' ').Append(float.IsNaN(v) ? "-" : N(v)); s.Append('\n'); }
+                    if (o.High) { s.Append("ground"); for (int k = 0; k < o.Ground.Length; k++) s.Append(' ').Append(Standing(o.Spec, k, o.Ground[k])); s.Append('\n'); }
                 }
                 if (Cuts.Length > 0) { s.Append("cuts"); foreach (float v in Cuts) s.Append(' ').Append(N(v)); s.Append('\n'); }
                 if (Dress != null) s.Append("dress ").Append(Dress.ToText()).Append('\n');
                 if (Halt != null) { s.Append("halt ").Append(N(Halt.Value.Front)).Append(' ').Append(N(Halt.Value.Back)); if (Bridge != 0f) s.Append(' ').Append(N(Bridge)); s.Append('\n'); }
                 if (Gates != null) s.Append("gates ").Append(N(Gates.Value.Front)).Append(' ').Append(N(Gates.Value.Back)).Append(Shut ? " shut" : "").Append('\n');
+                if (Raised != null) { s.Append("raised"); for (int i = 0; i < Raised.Length; i++) s.Append(' ').Append(Standing(Spec, i, Raised[i])); s.Append('\n'); }
                 if (Sections.Exists(o => o.House)) { s.Append("house"); for (int i = 0; i < Sections.Count; i++) if (Sections[i].House) s.Append(' ').Append(i.ToString(CultureInfo.InvariantCulture)); s.Append('\n'); if (Ahead != null) s.Append("ahead ").Append(Ahead.ToText()).Append('\n'); }
                 if (Sections.Exists(o => o.Bridge != 0f && !o.Spec.Halt)) { s.Append("bridges"); for (int i = 0; i < Sections.Count; i++) if (Sections[i].Bridge != 0f && !Sections[i].Spec.Halt) s.Append(' ').Append(i.ToString(CultureInfo.InvariantCulture)).Append(' ').Append(N(Sections[i].Bridge)); s.Append('\n'); }
                 if (Sections.Exists(o => o.Wall > 0f)) { s.Append("walls"); for (int i = 0; i < Sections.Count; i++) if (Sections[i].Wall > 0f) s.Append(' ').Append(i.ToString(CultureInfo.InvariantCulture)).Append(' ').Append(N(Sections[i].Wall)); s.Append('\n'); }
@@ -299,13 +337,15 @@ namespace StationStudio
                 if (Over != null) s.Append("over ").Append(N(Over.Street)).Append(' ').Append(N(Over.Right)).Append(' ').Append(N(Over.Left)).Append(Over.WalkRight > 0f || Over.WalkLeft > 0f ? " walk " + N(Over.WalkRight) + " " + N(Over.WalkLeft) : "").Append('\n');
                 if (Guest != null) foreach (string line in Guest.ToLines()) s.Append(line).Append('\n');
                 if (Subway != null) { s.Append("subway"); for (int i = 0; i < Subway.Length; i++) if (Subway[i]) s.Append(' ').Append(i.ToString(CultureInfo.InvariantCulture)); s.Append('\n'); }
+                if (Unwired != null) { s.Append("unwired"); for (int i = 0; i < Unwired.Length; i++) if (Unwired[i]) s.Append(' ').Append(i.ToString(CultureInfo.InvariantCulture)); s.Append('\n'); }
                 if (Cut != null)
                 {
-                    s.Append("cut ").Append(N(Cut.Street)).Append(' ').Append(N(Cut.StreetBack)).Append(Cut.Doors != 0 ? " doors " + Cut.Doors.ToString(CultureInfo.InvariantCulture) : "").Append('\n');
+                    s.Append("cut ").Append(N(Cut.Street)).Append(' ').Append(N(Cut.StreetBack)).Append(Cut.Near != 0 || Cut.Far != 0 ? " open " + Cut.Near.ToString(CultureInfo.InvariantCulture) + " " + Cut.Far.ToString(CultureInfo.InvariantCulture) : "").Append(Cut.Doors != 0 ? " doors " + Cut.Doors.ToString(CultureInfo.InvariantCulture) : "").Append('\n');
                     foreach (float[] bank in new[] { Cut.Right, Cut.Left }) { s.Append(bank == Cut.Right ? "bank right" : "bank left"); foreach (float v in bank) s.Append(' ').Append(N(v)); s.Append('\n'); }
                 }
                 if (Links != null) foreach (Vector3[] w in Links) { s.Append("link"); foreach (Vector3 q in w) s.Append(' ').Append(N(q.X)).Append(' ').Append(N(q.Y)).Append(' ').Append(N(q.Z)); s.Append('\n'); }
                 if (Passages != null) foreach (Vector3[] w in Passages) { s.Append("passage"); foreach (Vector3 q in w) s.Append(' ').Append(N(q.X)).Append(' ').Append(N(q.Y)).Append(' ').Append(N(q.Z)); s.Append('\n'); }
+                if (HighEnd) s.Append("high end\n");
                 if (Hub != null) s.Append("hub ").Append(Hub.ToText()).Append('\n');
                 if (Cross != null) foreach (string line in Cross.ToLines()) s.Append(line).Append('\n');
             }
@@ -325,7 +365,7 @@ namespace StationStudio
         {
             string[] lines = text.Replace("\r", "").Split(new[] { '\n' }, StringSplitOptions.RemoveEmptyEntries);
             if (lines.Length < 6 || (lines[0] != Header1 && lines[0] != Header2 && lines[0] != Header3 && lines[0] != Header4 && lines[0] != Header5 && lines[0] != Header6) || !lines[1].StartsWith("template ", StringComparison.Ordinal)) throw new InvalidDataException("not a station shape");
-            bool shut = false; int toward = 0, flanks = 0; float[] wells = null; float? rising = null; Cross.Record cross = null; Ahead ahead = null; Guest guest = null; float[] streets = null; int doors = 0; float[][] banks = null; Dress dress = null; float bridge = 0f, wall = 0f; int first = 2, front = 0; bool back = false; float floor = OldFloor, depth = Walkways.FullDepth; Layout plan = null; float[] places = null; float[][] stray = null; float[] ground = null; float room = 0f, extra = 0f, at = 0f; List<Hall> more = null; float[] cuts = null; float? head = null; int tower = 0; bool towerApart = false; Mall mall = null; List<Vector3[]> links = null, passages = null; bool[] subway = null; Over over = null; (float, float)? halt = null, gates = null; Hub hub = null; bool house = false, inside = false, six = lines[0] == Header6, left = false, right = false;
+            float[] raised = null; bool shut = false, highEnd = false; int toward = 0, flanks = 0; float[] wells = null; float? rising = null; Cross.Record cross = null; Ahead ahead = null; Guest guest = null; float[] streets = null; int doors = 0; ulong dugNear = 0, dugFar = 0; float[][] banks = null; Dress dress = null; float bridge = 0f, wall = 0f; int first = 2, front = 0; bool back = false; float floor = OldFloor, depth = Walkways.FullDepth; Layout plan = null; float[] places = null; float[][] stray = null; float[] ground = null; float room = 0f, extra = 0f, at = 0f; List<Hall> more = null; float[] cuts = null; float? head = null; int tower = 0; bool towerApart = false; Mall mall = null; List<Vector3[]> links = null, passages = null; bool[] subway = null, unwired = null; Over over = null; (float, float)? halt = null, gates = null; Hub hub = null; bool house = false, inside = false, six = lines[0] == Header6, left = false, right = false;
             if (lines[0] != Header1)
             {
                 first = 4;
@@ -354,22 +394,23 @@ namespace StationStudio
                         stray = new float[places.Length][];
                         for (int i = 0; i < places.Length; i++, first++) stray[i] = first < lines.Length && lines[first].StartsWith("stray ", StringComparison.Ordinal) ? Array.ConvertAll(lines[first].Substring(6).Split(' '), F) : throw new InvalidDataException("line " + (first + 1));
                     }
-                    if (six) ground = first < lines.Length && lines[first].StartsWith("ground ", StringComparison.Ordinal) ? Array.ConvertAll(lines[first++].Substring(7).Split(' '), g => g == "-" ? float.NaN : F(g)) : throw new InvalidDataException("line " + (first + 1));
+                    if (six) ground = first < lines.Length && lines[first].StartsWith("ground ", StringComparison.Ordinal) ? Array.ConvertAll(lines[first++].Substring(7).Split(' '), Standing) : throw new InvalidDataException("line " + (first + 1));
                     while (first < lines.Length && (lines[first].StartsWith("hall ", StringComparison.Ordinal) || lines[first].StartsWith("gate ", StringComparison.Ordinal) || lines[first].StartsWith("bare ", StringComparison.Ordinal)))
                     {
                         if (lines[first].StartsWith("bare at ", StringComparison.Ordinal))
                         {
                             var part = new Hall { Bare = true, Floor = -Viaduct.Least, At = F(lines[first++].Substring(8)) }; (more = more ?? new List<Hall>()).Add(part);
-                            part.Ground = first < lines.Length && lines[first].StartsWith("ground ", StringComparison.Ordinal) ? Array.ConvertAll(lines[first++].Substring(7).Split(' '), g => g == "-" ? float.NaN : F(g)) : throw new InvalidDataException("line " + (first + 1)); continue;
+                            part.Ground = first < lines.Length && lines[first].StartsWith("ground ", StringComparison.Ordinal) ? Array.ConvertAll(lines[first++].Substring(7).Split(' '), Standing) : throw new InvalidDataException("line " + (first + 1)); continue;
                         }
                         string[] w = lines[first++].Split(' '); bool gate = w[0] == "gate"; if (w.Length != (gate ? 12 : 9) && !(!gate && w.Length == 12 && w[9] == "street") || w[1] != "at" || w[3] != "front" || w[5] != "back" || w[7] != (gate ? "street" : "floor") || w[4] != "right" && w[4] != "left") throw new InvalidDataException("line " + first);
                         var hall = new Hall { At = F(w[2]), Front = w[4] == "right" ? 1 : -1, Back = w[6] != "no" }; if (gate) { hall.Gate = true; hall.Street = F(w[8]); hall.StreetBack = F(w[9]); hall.Depth = F(w[11]); } else { hall.Floor = F(w[8]); if (w.Length == 12) { hall.Street = F(w[10]); hall.StreetBack = F(w[11]); } } if (hall.Back) hall.Depth = F(w[6]); (more = more ?? new List<Hall>()).Add(hall);
-                        if (hall.Floor < 0f) hall.Ground = first < lines.Length && lines[first].StartsWith("ground ", StringComparison.Ordinal) ? Array.ConvertAll(lines[first++].Substring(7).Split(' '), g => g == "-" ? float.NaN : F(g)) : throw new InvalidDataException("line " + (first + 1));
+                        if (hall.Floor < 0f) hall.Ground = first < lines.Length && lines[first].StartsWith("ground ", StringComparison.Ordinal) ? Array.ConvertAll(lines[first++].Substring(7).Split(' '), Standing) : throw new InvalidDataException("line " + (first + 1));
                     }
                     if (more != null) cuts = first < lines.Length && lines[first].StartsWith("cuts ", StringComparison.Ordinal) ? Array.ConvertAll(lines[first++].Substring(5).Split(' '), F) : throw new InvalidDataException("line " + (first + 1));
                     if (first < lines.Length && lines[first].StartsWith("dress ", StringComparison.Ordinal)) dress = Dress.Parse(lines[first++].Substring(6));
                     if (first < lines.Length && lines[first].StartsWith("halt ", StringComparison.Ordinal)) { float[] v = Array.ConvertAll(lines[first++].Substring(5).Split(' '), F); if (v.Length != 2 && v.Length != 3) throw new InvalidDataException("line " + first); halt = (v[0], v[1]); if (v.Length == 3) bridge = v[2]; }
                     if (first < lines.Length && lines[first].StartsWith("gates ", StringComparison.Ordinal)) { string g = lines[first++].Substring(6); if (shut = g.EndsWith(" shut", StringComparison.Ordinal)) g = g.Substring(0, g.Length - 5); float[] v = Array.ConvertAll(g.Split(' '), F); if (v.Length != 2) throw new InvalidDataException("line " + first); gates = (v[0], v[1]); }
+                    if (first < lines.Length && lines[first].StartsWith("raised ", StringComparison.Ordinal)) raised = Array.ConvertAll(lines[first++].Substring(7).Split(' '), Standing);
                     if (first < lines.Length && lines[first].StartsWith("house ", StringComparison.Ordinal)) foreach (string n in lines[first++].Substring(6).Split(' ')) { int i = int.Parse(n, NumberStyles.None, CultureInfo.InvariantCulture); if (i == 0) house = true; else more[i - 1].House = true; }
                     if (first < lines.Length && lines[first].StartsWith("ahead ", StringComparison.Ordinal)) ahead = Ahead.Parse(lines[first++].Substring(6));
                     if (first < lines.Length && lines[first].StartsWith("bridges ", StringComparison.Ordinal))
@@ -391,9 +432,10 @@ namespace StationStudio
                     if (first < lines.Length && lines[first].StartsWith("over ", StringComparison.Ordinal)) { string[] w = lines[first++].Substring(5).Split(' '); if (w.Length != 3 && (w.Length != 6 || w[3] != "walk")) throw new InvalidDataException("line " + first); over = new Over(F(w[0]), F(w[1]), F(w[2]), w.Length > 3 ? F(w[4]) : 0f, w.Length > 3 ? F(w[5]) : 0f); }
                     if (over != null && first < lines.Length && lines[first].StartsWith("guest ", StringComparison.Ordinal)) guest = Guest.Parse(lines, ref first);
                     if (first < lines.Length && lines[first].StartsWith("subway ", StringComparison.Ordinal)) { subway = new bool[places.Length]; foreach (string n in lines[first++].Substring(7).Split(' ')) subway[int.Parse(n, NumberStyles.None, CultureInfo.InvariantCulture)] = true; }
+                    if (first < lines.Length && lines[first].StartsWith("unwired ", StringComparison.Ordinal)) { unwired = new bool[places.Length]; foreach (string n in lines[first++].Substring(8).Split(' ')) unwired[int.Parse(n, NumberStyles.None, CultureInfo.InvariantCulture)] = true; }
                     if (first + 2 < lines.Length && lines[first].StartsWith("cut ", StringComparison.Ordinal))
                     {
-                        string c = lines[first++].Substring(4); int door = c.IndexOf(" doors ", StringComparison.Ordinal); if (door > 0) { doors = int.Parse(c.Substring(door + 7), NumberStyles.None, CultureInfo.InvariantCulture); if (doors == 0) throw new InvalidDataException("line " + first); c = c.Substring(0, door); } streets = Array.ConvertAll(c.Split(' '), F); if (streets.Length != 2 || !lines[first].StartsWith("bank right ", StringComparison.Ordinal) || !lines[first + 1].StartsWith("bank left ", StringComparison.Ordinal)) throw new InvalidDataException("line " + (first + 1));
+                        string c = lines[first++].Substring(4); int door = c.IndexOf(" doors ", StringComparison.Ordinal); if (door > 0) { doors = int.Parse(c.Substring(door + 7), NumberStyles.None, CultureInfo.InvariantCulture); if (doors == 0) throw new InvalidDataException("line " + first); c = c.Substring(0, door); } int dug = c.IndexOf(" open ", StringComparison.Ordinal); if (dug > 0) { ulong[] w = Array.ConvertAll(c.Substring(dug + 6).Split(' '), v => ulong.Parse(v, NumberStyles.None, CultureInfo.InvariantCulture)); if (w.Length != 2 || w[0] == 0 && w[1] == 0) throw new InvalidDataException("line " + first); dugNear = w[0]; dugFar = w[1]; c = c.Substring(0, dug); } streets = Array.ConvertAll(c.Split(' '), F); if (streets.Length != 2 || !lines[first].StartsWith("bank right ", StringComparison.Ordinal) || !lines[first + 1].StartsWith("bank left ", StringComparison.Ordinal)) throw new InvalidDataException("line " + (first + 1));
                         banks = new[] { Array.ConvertAll(lines[first].Substring(11).Split(' '), F), Array.ConvertAll(lines[first + 1].Substring(10).Split(' '), F) }; first += 2;
                     }
                     List<Vector3[]> Lanes(string word)
@@ -407,6 +449,7 @@ namespace StationStudio
                         return all;
                     }
                     links = Lanes("link "); passages = Lanes("passage ");
+                    if (first < lines.Length && lines[first] == "high end") { highEnd = true; first++; }
                     if (first < lines.Length && lines[first].StartsWith("hub ", StringComparison.Ordinal)) hub = Hub.Parse(lines[first++].Substring(4));
                     if (first < lines.Length && lines[first].StartsWith("cross ", StringComparison.Ordinal)) cross = Cross.Parse(lines, ref first);
                 }
@@ -422,7 +465,7 @@ namespace StationStudio
                 p.Add(q);
             }
             if (places != null) plan = new Layout(places, left, right, stray == null ? null : new Spread(new Alignment(p).Length / 2f, stray, at == 0f ? 0f : -at), room);
-            return new StationShape(lines[1].Substring(9), p, front, back, floor, plan, depth, ground, inside, extra, at, more, cuts, head, tower, mall, links, subway, over, halt, dress, bridge, banks == null ? null : new Cut(streets[0], streets[1], banks[0], banks[1], new Alignment(p).Length, doors), gates, house, hub, towerApart, shut, cross, wall, ahead, guest, wells, rising, toward, flanks, passages);
+            return new StationShape(lines[1].Substring(9), p, front, back, floor, plan, depth, ground, inside, extra, at, more, cuts, head, tower, mall, links, subway, over, halt, dress, bridge, banks == null ? null : new Cut(streets[0], streets[1], banks[0], banks[1], new Alignment(p).Length, doors, dugNear, dugFar), gates, house, hub, towerApart, shut, cross, wall, ahead, guest, wells, rising, toward, flanks, passages, highEnd, raised, unwired);
         }
 
         static float F(string s) => float.Parse(s, NumberStyles.Float, CultureInfo.InvariantCulture);

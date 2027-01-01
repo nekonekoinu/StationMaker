@@ -104,7 +104,7 @@ namespace StationDisplayProto
         /// <summary>What the player has to change before a hall can have its way in at an end.</summary>
         private (string Ja, string En) DoorSettings()
         {
-            if (OwnHouse || !Settings.Building.Can(Form.Elevated)) return ("このデザインの駅舎では使えません", En("Not with this design"));
+            if (OwnHouse || Settings.Building == Building.Classic || !Settings.Building.Can(Form.Elevated)) return ("このデザインの駅舎では使えません", En("Not with this design"));
             if (!Settings.Inside) return ("「階段を建物の中に入れる」をオンにすると使えます", En("Turn on \"Stairs inside the station hall\" to use this"));
             if (Settings.Extra < EndDoor.LeastExtra) return ($"「駅舎の長さ」を {Viaduct.End(EndDoor.LeastExtra) * 2f - 3f:0} m 以上にすると使えます", En($"Set \"Hall length\" to {Viaduct.End(EndDoor.LeastExtra) * 2f - 3f:0} m or more to use this"));
             if (Settings.Tower > 0) return ("「駅の上のビル」を「なし」にすると使えます", En("Set \"Building above the station\" to \"None\" to use this"));
@@ -234,7 +234,7 @@ namespace StationDisplayProto
         }
 
         /// <summary>Lines across the tracks at the streets: white where a click puts the way in there, red where that is not possible.</summary>
-        private void DrawDoors(OverlayRenderSystem.Buffer buffer)
+        private void DrawDoors(Paint buffer)
         {
             if (FirstSet || m_Shape == null || m_Shape.Cross != null || m_Doors.Count == 0) return;
             Alignment line = m_Shape.Bent;
@@ -248,7 +248,7 @@ namespace StationDisplayProto
         }
 
         /// <summary>The square before the way in on the ground, and a line in the same color where one sees it: across the tracks.</summary>
-        private void DrawDoor(OverlayRenderSystem.Buffer buffer, StationShape.Section o, float down)
+        private void DrawDoor(Paint buffer, StationShape.Section o, float down)
         {
             var door = new EndDoor(o.Spec);
             float a = door.Side * (door.End + EndDoor.Gap), c = door.Side * (door.End + EndDoor.Reach), z = door.Side * (door.End + EndDoor.Reach - 1.6f), half = Viaduct.HallX(o.Plan) + 3f;

@@ -18,7 +18,8 @@ namespace StationDisplayProto
     {
         /// <summary>From the middle of a double track to its tracks.</summary>
         public const float Usual = 2f;
-        private const float Tolerance = 0.25f, Bend = 0.35f;
+        internal const float Tolerance = 0.25f;
+        private const float Bend = 0.35f;
 
         /// <summary>
         /// Metres to the right of the net's middle line, seen in its own direction, from left to right. Empty where no station can be: no tracks, tracks nearer to
@@ -90,8 +91,11 @@ namespace StationDisplayProto
 
         private static bool ForTrains(EntityManager entities, Entity lane)
         {
-            if (!entities.HasComponent<PrefabRef>(lane)) return false;
-            Entity prefab = entities.GetComponentData<PrefabRef>(lane).m_Prefab;
+            return entities.HasComponent<PrefabRef>(lane) && IsForTrains(entities, entities.GetComponentData<PrefabRef>(lane).m_Prefab);
+        }
+
+        internal static bool IsForTrains(EntityManager entities, Entity prefab)
+        {
             return entities.HasComponent<TrackLaneData>(prefab) && (entities.GetComponentData<TrackLaneData>(prefab).m_TrackTypes & (TrackTypes.Train | TrackTypes.Subway)) != 0;
         }
     }

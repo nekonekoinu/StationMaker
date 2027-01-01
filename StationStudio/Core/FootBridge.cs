@@ -56,6 +56,7 @@ namespace StationStudio
                 foreach (int side in new[] { -1, 1 })
                 {
                     float z = g * (m + side * w), o = g * side * 0.05f; float l = MathF.Min(z, z + o), r = MathF.Max(z, z + o);
+                    if (b.Classic) { ClassicBridgeSide(b, a, c, y, top, z, g * side, side < 0 && stair); continue; }
                     if (side < 0 && stair) { b.Box(a, c, y - 0.42f, y, l, r, Mat.SteelWhite); b.Box(a, c, top - 0.05f, top + 0.2f, l, r, Mat.SteelWhite); continue; }     // the way to the stair
                     b.Box(a, c, y - 0.42f, y + 0.95f, l, r, Mat.SteelWhite); b.Box(a, c, y + 2.2f, top + 0.1f, l, r, Mat.SteelWhite);
                     if (c - a < 0.3f) { b.Box(a, c, y + 0.95f, y + 2.2f, l, r, Mat.SteelWhite); continue; }
@@ -73,10 +74,11 @@ namespace StationStudio
                     {
                         // both ends are closed
                         Vector3 nx = P(x < (x0 + x1) / 2f ? -1f : 1f, 0f, 0f); b.Quad(P(x, top + 0.1f, e0), P(x, top + 0.1f, e1), P(x, eave, e1), P(x, eave, e0), nx, Mat.SteelWhite); b.Quad(P(x, eave, e0), P(x, eave, e1), P(x, ridge, zm + 0.02f), P(x, ridge, zm - 0.02f), nx, Mat.SteelWhite);
-                        float at = nx.X < 0f ? x0 : x1; b.Box(at - 0.05f, at + 0.05f, y - 0.42f, y + 0.95f, z0, z1, Mat.SteelWhite); b.Box(at - 0.05f, at + 0.05f, y + 2.2f, top + 0.1f, z0, z1, Mat.SteelWhite); b.Quad(P(at, y + 0.95f, z0), P(at, y + 0.95f, z1), P(at, y + 2.2f, z1), P(at, y + 2.2f, z0), nx, Mat.Glass);
+                        float at = nx.X < 0f ? x0 : x1; if (b.Classic) { ClassicBridgeEnd(b, at, nx.X, y, top, z0, z1); continue; } b.Box(at - 0.05f, at + 0.05f, y - 0.42f, y + 0.95f, z0, z1, Mat.SteelWhite); b.Box(at - 0.05f, at + 0.05f, y + 2.2f, top + 0.1f, z0, z1, Mat.SteelWhite); b.Quad(P(at, y + 0.95f, z0), P(at, y + 0.95f, z1), P(at, y + 2.2f, z1), P(at, y + 2.2f, z0), nx, Mat.Glass);
                     }
             }
-            if (b.Lod < 2) b.Quad(P(x0 + 0.4f, top + 0.09f, g * m - 0.05f), P(x1 - 0.4f, top + 0.09f, g * m - 0.05f), P(x1 - 0.4f, top + 0.09f, g * m + 0.05f), P(x0 + 0.4f, top + 0.09f, g * m + 0.05f), -Vector3.UnitY, Mat.LedWhite);
+            if (b.Classic) for (float x = x0 + 2f; b.Lod < 2 && x < x1 - 1.5f; x += 5f) { b.Cylinder(P(x, top + 0.1f, g * m), P(x, top - 0.15f, g * m), 0.02f, ClassicArt.Bronze, -1, 6, false); if (b.Lod == 0) b.Sphere(P(x, top - 0.29f, g * m), 0.16f, Mat.LedSoft, 12, 8); }
+            else if (b.Lod < 2) b.Quad(P(x0 + 0.4f, top + 0.09f, g * m - 0.05f), P(x1 - 0.4f, top + 0.09f, g * m - 0.05f), P(x1 - 0.4f, top + 0.09f, g * m + 0.05f), P(x0 + 0.4f, top + 0.09f, g * m + 0.05f), -Vector3.UnitY, Mat.LedWhite);
             b.LampRow(P(x0 + 1.2f, top, g * m), P(x1 - 1.2f, top, g * m), 5f, 0.7f);
         }
 

@@ -22,8 +22,8 @@ namespace StationDisplayProto
         private static readonly Dictionary<string, (StaticObjectPrefab Prefab, Built Built)> s_Posts = new Dictionary<string, (StaticObjectPrefab, Built)>();
         private static string PostName(StationShape shape, string kind) => OldRecords.PostName(shape, kind);
 
-        /// <summary>Thin things vanish long before the station they carry, as the game goes by their size; this makes up for most of it (each 1 doubles the distance).</summary>
-        private const float PostFar = 3.5f;
+        /// <summary>Thin things vanish long before the station they carry, as the game goes by their size; this makes up for most of it (each 1 less doubles the distance; their shadows end sooner).</summary>
+        private const float PostFar = -3.5f, PostShadow = 1.5f;
 
         /// <summary>The models of the columns that are things of their own, one of each kind.</summary>
         private static async Task<Built> WithPosts(Task<Built> station, StationShape shape)
@@ -60,7 +60,7 @@ namespace StationDisplayProto
             return r.ToArray();
         }
 
-        private static StaticObjectPrefab MakePost(string name, Built b, int glass, SurfaceAsset plate, List<PrefabBase> add)
+        private static StaticObjectPrefab MakePost(string name, Built b, int glass, SurfaceAsset plate, List<PrefabBase> add, float bias = PostFar)
         {
             Dressed look = Dress(b.Look);
             if (!b.Kept) b.Files.Clear();
@@ -70,8 +70,8 @@ namespace StationDisplayProto
             for (int l = 0; l < Lods; l++) meshes[l] = MakeMesh(name + " Mesh" + (l == 0 ? "" : "_LOD" + l), b, l, groups, glass, Variant.Glow, plate, look);
             LodProperties far = meshes[0].AddComponent<LodProperties>();
             far.m_LodMeshes = new[] { meshes[1], meshes[2] };
-            far.m_Bias = PostFar;
-            far.m_ShadowBias = PostFar - 1f;
+            far.m_Bias = bias;
+            far.m_ShadowBias = PostShadow;
             add.Add(meshes[2]); add.Add(meshes[1]); add.Add(meshes[0]);
             StaticObjectPrefab post = ScriptableObject.CreateInstance<StaticObjectPrefab>();
             post.name = name;

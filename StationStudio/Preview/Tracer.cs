@@ -98,7 +98,7 @@ sealed class Tracer
                 Vector3 tx = _tan[id]; tx = tx - n * Vector3.Dot(tx, n); if (tx.LengthSquared() > 1e-10f) { tx = Vector3.Normalize(tx); Vector3 ty = Vector3.Cross(n, tx); Vector3 e2 = C.P - A.P; Vector2 q = C.UV - A.UV; if ((Vector3.Dot(e2, ty)) * q.Y + 0 < 0 && MathF.Abs(q.Y) > 1e-6f) ty = -ty; n = Vector3.Normalize(n + tx * Math.Clamp(nm.X, -1.5f, 1.5f) + ty * Math.Clamp(nm.Y, -1.5f, 1.5f)); if (Vector3.Dot(n, d) > -.02f) n = Vector3.Normalize(n - d * (Vector3.Dot(n, d) + .05f)); }
             }
             if (_m.M[id] == Mat.Grass) bas *= 1 + .55f * Noise.Fbm(p.X / 900f, p.Z / 900f, 40, 40, 5, 77);
-            if (m.Sign) { bas = _m.M[id] == Mat.Name ? At(Plate, SignArt.PlateW, SignArt.PlateH, uv) : SignAt(uv); em = bas * (_v.Night ? 1.6f : .55f); L += T * em; em = default; }
+            if (m.Sign) { bas = _m.M[id] == Mat.Name ? At(Plate, SignArt.PlateW, Plate.Length / 3 / SignArt.PlateW, uv) : SignAt(uv); em = bas * (_v.Night ? 1.6f : .55f); L += T * em; em = default; }
             if (m.Glow != default) { if (m.Shine == null) L += T * m.Glow; else { m.Shine.Sample(uv, out Vector4 sh, out _); L += T * m.Glow * new Vector3(sh.X, sh.Y, sh.Z); } }
             if (first) { first = false; fAlb = em != default ? Vector3.One : Vector3.Max(bas, new(.03f)); fN = n; fZ = dist; }
             if (em != default) { if (see) L += T * em; break; }

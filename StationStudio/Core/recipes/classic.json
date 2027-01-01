@@ -1,0 +1,40 @@
+{
+  // The classic building: stone, bronze, marble, and an iron roof painted green. Its pictures are those of ClassicArt.
+  "id": "classic",
+  "base": "modern",
+  "version": 1,
+  "building": "classic",
+  "title": { "ja": "石灰石と緑の鉄骨", "en": "Limestone and green iron", "zh-HANS": "石灰岩与绿色钢架", "zh-HANT": "石灰岩與綠色鋼架" },
+  "classic": true,
+
+  "canopy": { "share": 0.84, "bay": 8, "wires": 40 },
+  "side": {
+    "every": 48,
+    "items": [
+      { "item": "bench", "at": [28, 44] },
+      { "item": "vending", "at": [33.3] },
+      { "item": "bins", "at": [35.7] },
+      { "item": "posters", "at": [38.55] },
+      { "item": "sign", "at": [25.4, 41.4] },
+      { "item": "name", "at": [25.6] },
+      { "item": "clock", "at": [31.9] }
+    ]
+  },
+  "island": ["sign", "bench", "name", "none", "clock", "bench", "posters", "none"],
+
+  "materials": { "SteelWhite": "Paint6", "Stainless": "Paint1", "SeatShell": "Paint7", "Panel": "Paint3" },
+  "colors": {
+    // bronze, gold, cream, teal, red, green iron, walnut, leather
+    "Paint1": { "color": "#4E3D2B", "smoothness": 0.55, "metallic": 0.3 },
+    "Paint2": { "color": "#8A7350", "smoothness": 0.55, "metallic": 0.2 },
+    "Paint3": { "color": "#C3B8A2", "smoothness": 0.35, "metallic": 0 },
+    "Paint4": { "color": "#35564F", "smoothness": 0.35, "metallic": 0 },
+    "Paint5": { "color": "#763126", "smoothness": 0.3, "metallic": 0 },
+    "Paint6": { "color": "#334139", "smoothness": 0.5, "metallic": 0 },
+    "Paint7": { "color": "#61422A", "smoothness": 0.55, "metallic": 0 },
+    "Paint8": { "color": "#4A2C20", "smoothness": 0.45, "metallic": 0 },
+    "RoofMetal": { "color": "#64726A", "smoothness": 0.3, "metallic": 0 },
+    "StairTread": "#8B857C",
+    "Glass": "#6E7F8238"
+  }
+}

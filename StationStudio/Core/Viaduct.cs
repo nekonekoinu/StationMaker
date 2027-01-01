@@ -66,8 +66,8 @@ namespace StationStudio
 
         public Viaduct(StationSpec s)
         {
-            if (!s.Elevated) throw new ArgumentException("not an elevated station");
-            if (s.Cross != null) { _gaps.AddRange(s.Cross.Gaps(1)); _gaps.AddRange(s.Cross.Gaps(-1)); } _line = s.Line; Floor = s.Floor; _end = End(s.Extra); Lift = LiftOf(s); Gate = s.Inside ? Well.GateZ : 0f; if (s.Bare) { _bare = true; return; } if (s.Inside) { List<Well> all = Well.All(s); Inner = all[0]; all.RemoveAt(0); More = all; Rising = s.Rising; foreach (Well w in More) Hatches.Add((w.Mouth.A, w.Mouth.B, -w.Side)); if (Rising != null) Hatches.Add((Rising.Open, Rising.Top, 1)); Hatches.Sort((p, q) => p.Item1.CompareTo(q.Item1)); return; }
+            if (!s.Elevated && !s.Raised) throw new ArgumentException("not an elevated station");
+            if (s.Cross != null) { _gaps.AddRange(s.Cross.Gaps(1)); _gaps.AddRange(s.Cross.Gaps(-1)); } _line = s.Line; Floor = s.Floor; _end = End(s.Extra); Lift = LiftOf(s); Gate = s.Inside ? Well.GateZ : 0f; if (s.Bare || s.Raised) { _bare = true; Down = s.Under?.Down; if (Down != null) Hatches.Add((Down.Mouth.A, Down.Mouth.B, -Down.Side)); return; } if (s.Inside) { List<Well> all = Well.All(s); Inner = all[0]; all.RemoveAt(0); More = all; Rising = s.Rising; foreach (Well w in More) Hatches.Add((w.Mouth.A, w.Mouth.B, -w.Side)); if (Rising != null) Hatches.Add((Rising.Open, Rising.Top, 1)); Hatches.Sort((p, q) => p.Item1.CompareTo(q.Item1)); return; }
             _up = Make(s, 1); _down = Make(s, -1);
         }
 
@@ -129,15 +129,18 @@ namespace StationStudio
         /// <summary>The same for any section; without a hall they are spread over its whole length.</summary>
         public static float[] Rows(StationSpec s)
         {
-            Posts posts = s.Dress.Posts ?? Posts.Usual; if (!s.Bare) return Rows(s.Z0, s.Z1, s.Extra, posts);
-            float a = s.Z0 + posts.Last, c = s.Z1 - posts.Last; int n = Math.Max(1, (int)MathF.Ceiling((c - a) / posts.Rows - 1e-3f)); var r = new float[n + 1]; for (int i = 0; i <= n; i++) r[i] = a + (c - a) * i / n; return r;
+            Posts posts = s.Dress.Posts ?? Posts.Usual; if (!s.Bare && !s.Raised) return More(Rows(s.Z0, s.Z1, s.Extra, posts));
+            float a = s.Z0 + posts.Last, c = s.Z1 - posts.Last; int n = Math.Max(1, (int)MathF.Ceiling((c - a) / posts.Rows - 1e-3f)); var r = new float[n + 1]; for (int i = 0; i <= n; i++) r[i] = a + (c - a) * i / n; return More(r);
+            float[] More(float[] all) { if (s.HighEnd) { Array.Resize(ref all, all.Length + 1); all[all.Length - 1] = s.Last - MathF.Max(ModernStation.HighEndPost, posts.Last); } return all; }
         }
         readonly bool _bare;
+        /// <summary>The stairs from there straight to the ground, where two elevated tracks cross; see Cross.Descent.</summary>
+        public readonly Well Down;
 
         /// <summary>Places on a platform's middle line taken by stairs and the lift, as pairs along the track.</summary>
         public List<(float A, float B)> Taken()
         {
-            if (_bare) return new List<(float, float)>(); if (Inner != null) { var w = new List<(float A, float B)> { (Inner.Top, Lift + 1.35f) }; if (Hatches.Count > 0) { foreach (var o in Hatches) w.Add((o.A, o.B)); w.Sort((u, v) => u.A.CompareTo(v.A)); } return w; }
+            if (_bare) { var d = new List<(float A, float B)>(); foreach (var o in Hatches) d.Add((o.A, o.B)); return d; } if (Inner != null) { var w = new List<(float A, float B)> { (Inner.Top, Lift + 1.35f) }; if (Hatches.Count > 0) { foreach (var o in Hatches) w.Add((o.A, o.B)); w.Sort((u, v) => u.A.CompareTo(v.A)); } return w; }
             var r = new List<(float, float)> { (-_down.Top, -_down.Foot - _down.Opening), (LiftZ - 1.35f, LiftZ + 1.35f), (_up.Foot + _up.Opening, _up.Top) };
             return r;
         }
@@ -147,7 +150,7 @@ namespace StationStudio
         {
             var r = new List<float>(); float from = z0 + 1f; const float room = 0.5f;
             void Fill(float a, float b) { if (b - a < 0.5f) { r.Add((a + b) / 2f); return; } int n = Math.Max(1, (int)MathF.Ceiling((b - a) / bay - 0.15f)); for (int i = 0; i <= n; i++) r.Add(a + (b - a) * i / n); }
-            const float exit = 2.4f; var taken = new List<(float A, float B)>(); foreach (var (p, q) in Taken()) if (Hatches.Exists(o => o.Out > 0 && o.A == p)) taken.Add((p, q + exit)); else taken.Add((Inner != null || p == -_down.Top ? p - exit : p, Inner == null && q == _up.Top ? q + exit : q)); if (_gaps.Count > 0) { taken.AddRange(_gaps); taken.Sort((u, v) => u.A.CompareTo(v.A)); }
+            const float exit = 2.4f; var taken = new List<(float A, float B)>(); foreach (var (p, q) in Taken()) if (Hatches.Exists(o => o.Out > 0 && o.A == p)) taken.Add((p, q + exit)); else if (_bare) taken.Add((p - exit, q)); else taken.Add((Inner != null || p == -_down.Top ? p - exit : p, Inner == null && q == _up.Top ? q + exit : q)); if (_gaps.Count > 0) { taken.AddRange(_gaps); taken.Sort((u, v) => u.A.CompareTo(v.A)); }
             foreach (var (a, b) in taken) { if (a - room > from) Fill(from, a - room); from = MathF.Max(from, b + room); }
             if (z1 - 1f > from) Fill(from, z1 - 1f); return r.ToArray();
         }

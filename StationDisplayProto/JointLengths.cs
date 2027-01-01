@@ -128,7 +128,7 @@ namespace StationDisplayProto
             bool preview = EntityManager.HasComponent<Temp>(node);
             if (a.Node.m_MiddleRadius > 0f || b.Node.m_MiddleRadius > 0f) return null;
             Switch own = m_Switches.At(node);
-            float wantA, wantB, divide = float.NaN;
+            float wantA, wantB, divide = float.NaN, usual = float.NaN;
             // the end of a station
             Leg last = own != null || m_Rails.AtStation(a.Edge) == m_Rails.AtStation(b.Edge) ? null : m_Rails.AtStation(a.Edge) ? a : b;
             bool turning = false;
@@ -145,12 +145,17 @@ namespace StationDisplayProto
                 float aside = s_Metres[m_Way] <= 0f || !m_Rails.IsOurs(a.Edge) && !m_Rails.IsOurs(b.Edge) ? 0f : Aside(a, b);
                 if (aside < Least && (last == null || (!turning || m_Rails.Places(last.Edge).Count < 2) && !m_Rails.GoesAside(node))) return null;
                 wantA = wantB = aside < Least ? 0f : math.clamp(s_Metres[m_Way] * math.sqrt(aside), Shortest, Longest) * 0.5f;
+                usual = wantA;
+                // to the other side of an island platform: as long as a crossover, and a bit more, as the track itself may bend
+                if (last != null && turning && m_Rails.PastPlatform(node) is float past && past > 0f) wantA = wantB = math.max(wantA, math.min(1.1f * Crossover.Least(past), Longest) * 0.5f);
             }
             if (!preview && !all && Restless(node, a, b)) return null;
 
-            JointShape.Side sideA = SideOf(a, own != null, last != null), sideB = SideOf(b, own != null, last != null);
+            bool far = wantA > usual;      // false for a crossover, whose "usual" is not a number
+            JointShape.Side sideA = SideOf(a, own != null, last != null, far), sideB = SideOf(b, own != null, last != null, far);
             EdgeNodeGeometry nodeA = a.Node, nodeB = b.Node;
             JointShape.Result r = JointShape.Stretch(ref sideA, ref sideB, ref nodeA, ref nodeB, wantA, wantB, own == null, divide, out float reached, out float2 heights);
+            if (r == JointShape.Result.Bend && far) r = JointShape.Stretch(ref sideA, ref sideB, ref nodeA, ref nodeB, usual, usual, true, divide, out reached, out heights);      // at least behind the platforms
             if (r != JointShape.Result.Done) return null;
             a.NewNear = sideA.Near; a.NewFar = sideA.Far; a.Deep = !JointShape.Same(a.Far, a.NewFar); a.NewNode = nodeA;
             b.NewNear = sideB.Near; b.NewFar = sideB.Far; b.Deep = !JointShape.Same(b.Far, b.NewFar); b.NewNode = nodeB;
@@ -187,8 +192,8 @@ namespace StationDisplayProto
             return n == 1;
         }
 
-        /// <summary>A crossover gets what it needs before a joint at the other end of the net does. "end": the joint is at the end of a station.</summary>
-        private JointShape.Side SideOf(Leg l, bool own, bool end)
+        /// <summary>A crossover gets what it needs before a joint at the other end of the net does. "end": the joint is at the end of a station; "past": and trains change over there past its platform.</summary>
+        private JointShape.Side SideOf(Leg l, bool own, bool end, bool past)
         {
             Edge ends = EntityManager.GetComponentData<Edge>(l.Edge);
             Entity far = l.AtStart ? ends.m_End : ends.m_Start;
@@ -200,6 +205,12 @@ namespace StationDisplayProto
                 r.Room = math.max(0f, r.Room - math.max(0f, (math.dot(Leave(l.Edge, !l.AtStart), there.Way) < 0f ? there.Before : there.After) - has));
             }
             if (own) { }
+            else if (!m_Rails.AtStation(l.Edge) && end && there == null && (past && m_Made.ContainsKey(far) || m_Rails.PastPlatform(far) > 0f))
+            {
+                // the next station may need as much of it: half for the one that comes first, then what is left
+                float whole = JointShape.Length(l.Near) + JointShape.Length(l.Far);
+                r.Room = m_Made.ContainsKey(far) ? math.max(0f, whole - JointShape.Spare) : whole * 0.48f;
+            }
             else if (!m_Rails.AtStation(l.Edge)) { if (end && there == null) r.Room = math.max(r.Room, (JointShape.Length(l.Near) + JointShape.Length(l.Far)) * (IsEnd(far) ? 0.48f : Most)); }     // between two stations each end gets its half
             else if (m_Rails.Free(l.Edge, l.AtStart, out float free, out _) && !Site.IsBent(free))
             {

@@ -7,6 +7,7 @@ using Game.Tools;
 using StationStudio;
 using Unity.Collections;
 using Unity.Entities;
+using Unity.Mathematics;
 
 namespace StationDisplayProto
 {
@@ -49,7 +50,7 @@ namespace StationDisplayProto
             StationShape over = null;
             foreach (StationShape s in stations)
             {
-                bool through = (over?.Cross?.Lower == s ? over : s).Dress?.Through ?? false;
+                bool through = !s.Ends && ((over?.Cross?.Lower == s ? over : s).Dress?.Through ?? false);
                 over = s;
                 void Know(Entity e, bool stops)
                 {
@@ -88,6 +89,8 @@ namespace StationDisplayProto
                         wanted[e] = marks;
                     }
             }
+            int more = GoOn(tracks, wide, wanted);
+            if (more != m_More) Mod.Log.Info($"{m_More = more} short pieces of track behind island platforms are usable both ways too; trains change over behind them");
             var left = new List<Entity>();
             using (NativeArray<Entity> marked = m_Marked.ToEntityArray(Allocator.Temp))
             {
@@ -104,6 +107,7 @@ namespace StationDisplayProto
                 Refresh(e);
                 added++;
             }
+            Again = left.Exists(m_Unclear.Contains);
             foreach (Entity e in left)
             {
                 Upgraded u = m_Entities.GetComponentData<Upgraded>(e);
@@ -113,6 +117,65 @@ namespace StationDisplayProto
                 Refresh(e);
                 removed++;
             }
+        }
+
+        private int m_More;
+        private readonly HashSet<Entity> m_Unclear = new HashSet<Entity>();
+
+        /// <summary>Behind a platform lay only tracks that carried the mark of a station that is gone by now, which hides the ways of their trains. It is off now: to be looked at once more.</summary>
+        public bool Again { get; private set; }
+
+        /// <summary>
+        /// The game puts a node on elevated tracks every 60 to 80 m, and others lie where players stopped laying. Where one comes soon behind the end of an island platform, there is no room for rails to its other
+        /// side. The short piece up to that node counts as a track of the station then, and trains change over at its other end. Returns how many there are.
+        /// </summary>
+        private int GoOn(Dictionary<Entity, TrackEnd> tracks, Dictionary<Entity, WideTrack> wide, Dictionary<Entity, (CompositionFlags.Side Left, CompositionFlags.Side Right)> wanted)
+        {
+            const int most = 3;
+            var rails = m_Entities.World.GetOrCreateSystemManaged<RailLaneSystem>();
+            var joints = m_Entities.World.GetOrCreateSystemManaged<JointShapeSystem>();
+            int n = 0; m_Unclear.Clear();
+            foreach (Entity under in new List<Entity>(wide.Keys))
+                foreach (bool atStart in new[] { true, false })
+                {
+                    TrackEnd its = tracks[under];
+                    float free = atStart ? its.Free.x : its.Free.y;
+                    if (!its.Stops || !its.Turning || float.IsNaN(free) || Site.IsBent(free)) continue;
+                    // the pieces of the same net behind it that are laid out as it is, one by one; "First": it begins with its start
+                    var pieces = new List<(Entity Edge, bool First, float Length)>();
+                    Entity at = under, node = Ends(under)[atStart ? 0 : 1];
+                    while (pieces.Count <= most && !joints.IsSwitch(node) && Next(at, node) is Entity next && next != Entity.Null && !tracks.ContainsKey(next))
+                    {
+                        Entity[] ends = Ends(next);
+                        if (!rails.Alike(under, atStart, next, ends[0] == node)) break;
+                        pieces.Add((next, ends[0] == node, m_Entities.GetComponentData<Curve>(next).m_Length));
+                        at = next; node = ends[ends[0] == node ? 1 : 0];
+                    }
+                    // those that count already can be used both ways: what they were like, the first one behind them tells
+                    int plain = pieces.FindIndex(p => !IsMarked(m_Entities, p.Edge));
+                    if (plain < 0) { foreach (var p in pieces) m_Unclear.Add(p.Edge); continue; }
+                    float aside = rails.PastPlatform(wide[under], under, atStart, pieces[plain].Edge, pieces[plain].First);
+                    if (aside <= 0f) continue;
+                    int further = WideTrack.Further(free, pieces.ConvertAll(p => p.Length), aside);
+                    for (int i = 0; i < further; i++)
+                    {
+                        (Entity e, bool first, float length) = pieces[i];
+                        tracks[e] = new TrackEnd { Stops = true, Turning = true, Free = first ? new float2(0f, length) : new float2(length, 0f) };
+                        wide[e] = wide[under].For(first == atStart);
+                        wanted[e] = (Mark | LowParapet.Ours, Mark | LowParapet.Ours);
+                        n++;
+                    }
+                }
+            return n;
+        }
+
+        /// <summary>The one piece of the same net that goes on behind a node, as the player laid it; none where anything else is joined to that.</summary>
+        private Entity Next(Entity track, Entity node)
+        {
+            List<Entity> there = Joined(node);
+            Entity next = there.Count == 2 && there.Contains(track) ? there[there[0] == track ? 1 : 0] : Entity.Null;
+            if (next == Entity.Null || next == track || System.Array.IndexOf(Ends(next), node) < 0 || Ends(next)[0] == Ends(next)[1] || DisplaySystem.OfOther(m_Entities, next) || !m_Entities.HasComponent<Curve>(next) || !m_Entities.HasComponent<PrefabRef>(next)) return Entity.Null;
+            return m_Entities.GetComponentData<PrefabRef>(next).m_Prefab == m_Entities.GetComponentData<PrefabRef>(track).m_Prefab ? next : Entity.Null;
         }
 
         /// <summary>Tracks marked by an older version still have their footpaths and twisted links; the game makes their lanes anew, and RailLaneSystem sorts them out.</summary>
@@ -220,9 +283,10 @@ namespace StationDisplayProto
             foreach (Entity n in ends)
             {
                 Count(n, out int links, out _);
-                int straight = int.MaxValue;
-                foreach (Entity e in Joined(n)) { Count(e, out int lanes, out _); straight = System.Math.Min(straight, lanes); }
-                text += $"\n  end {n.Index}: {links} links between tracks ({(links > straight ? "trains can change over" : "trains can only go straight on")})";
+                var rails = m_Entities.World.GetOrCreateSystemManaged<RailLaneSystem>();
+                int across = rails.Changing(n);
+                string here = across > 0 ? "trains can change over" : Joined(n).TrueForAll(rails.AtStation) ? "the tracks go on both ways to the next node" : "trains can only go straight on";
+                text += $"\n  end {n.Index} at {m_Entities.GetComponentData<Node>(n).m_Position}: {links} links between tracks, {across} of them to another one ({here})";
             }
             return text;
         }

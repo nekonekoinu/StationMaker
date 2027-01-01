@@ -25,7 +25,7 @@ namespace StationDisplayProto
     /// ballast. What such a net is like stands in its name (TrackKind), so before a city is read all of
     /// them that it knows can be made again.
     /// </summary>
-    public class TrackKinds
+    public partial class TrackKinds
     {
         private const string Strip = "StationDisplay Strip ";
         private static readonly NetPieceRequirements[] s_None = Array.Empty<NetPieceRequirements>();
@@ -45,7 +45,7 @@ namespace StationDisplayProto
         /// <summary>The net for these tracks once the game has set it up; until then null, and it is made as soon as can be.</summary>
         public TrackPrefab Get(TrackKind kind)
         {
-            if (m_Made.TryGetValue(kind.Name, out TrackPrefab p)) return Ready(p) && Whole(p) ? p : null;
+            if (m_Made.TryGetValue(kind.Name, out TrackPrefab p)) { if (!Ready(p) || !Whole(p)) return null; SettleBeams(); return p; }
             if (!m_Bad.Contains(kind.Name)) m_Wanted = kind;
             return null;
         }
@@ -104,6 +104,8 @@ namespace StationDisplayProto
             using NewPrefabs.Aside others = kinds.Count > 0 ? NewPrefabs.OthersAside(m_Entities) : null;
             List<TrackKind> made = kinds.Where(Try).ToList();
             if (made.Count > 0) NewPrefabs.SetUp(m_Entities, m_Prefabs);
+            SettleBeams();
+            m_BeamsDue = true;
             foreach (TrackKind k in made) if (!Ready(m_Made[k.Name])) Mod.Log.Error("The game did not set this track up: " + k.Name);
             m_Late = made.Select(k => m_Made[k.Name]).ToList();
             foreach (TrackKind k in made) Remember(k.Name);
@@ -172,6 +174,7 @@ namespace StationDisplayProto
             if (own.Length < 5 || own[0].m_Section.name != rail + " Side 0" || !own[1].m_Section.name.StartsWith(rail + " Shoulder")) throw new Exception(like.name + " is not built as it was");
             NetSectionPrefab one = Find<NetSectionPrefab>(rail + " Track Section 4"), both = Find<NetSectionPrefab>(rail + " Track Twoway Section 4"), nothing = null;
             var parts = new List<NetSectionInfo> { Like(own[0]), Like(own[1]) };
+            if (BeamsOf(kind) is NetSectionInfo beams) parts.Add(beams);
             bool left = true;
             foreach (TrackKind.Part p in kind.Parts())
             {

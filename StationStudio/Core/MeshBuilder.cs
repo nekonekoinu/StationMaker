@@ -20,12 +20,13 @@ namespace StationStudio
         Own2, Own3, Own4,       // further pictures of a plugin
         TrimTile, TrimTileHead, TrimClay, TrimClayHead, TrimStone, TrimStoneHead, TrimZinc, TrimZincHead, FrameLight, FrameDark, Spandrel, Soffit,      // the walls over a hall, see Trims
         Print,      // brands, posters, and what stands on shelves, see Prints
+        TrackWall,  // concrete beside a track, brown with iron dust; a band of Trims
         Count
     }
 
-    public struct Vtx { public Vector3 P, N; public Vector2 UV; }
+    public struct Vtx { public Vector3 P, N; public Vector2 UV; /* another one for every part, see Scatter */ public int Seed; }
 
-    /// <summary>A real light: where it hangs (it shines straight down), how strong beside the others, and whether it is a room lamp.</summary>
+    /// <summary>A real light: where it hangs, how strong beside the others (it shines straight down; less than 0: up), and whether it is a room lamp.</summary>
     public struct Lamp { public Vector3 P; public float Power; public bool Room; }
 
     /// <summary>A part of the game's own that stands somewhere in a model (its names are in Walkways): where its foot is, and which way its front looks. The model itself does not show it.</summary>
@@ -45,13 +46,15 @@ namespace StationStudio
         public int Triangles => M.Count;
     }
 
-    public sealed class MeshBuilder
+    public sealed partial class MeshBuilder
     {
         public readonly Mesh Mesh = new Mesh();
         public readonly Alignment A;
         public Matrix4x4 X = Matrix4x4.Identity;    // part placement inside track space
         public Vector2 UVOrigin;                    // metres; where the texture starts
         public bool SwapUV;
+        /// <summary>How many times larger than drawn X makes things: their pictures keep the size they have elsewhere.</summary>
+        public float Grown = 1f;
         /// <summary>Boards stand upright on all upright sides of what is built next.</summary>
         public bool Upright;
         /// <summary>Where the storeys over a station go when they are a building of their own; null = nowhere.</summary>
@@ -60,8 +63,15 @@ namespace StationStudio
 
         /// <summary>0 = full model, 1 = middle distance, 2 = far away. Parts too small to see at that distance are left out.</summary>
         public readonly int Lod;
-        readonly float _step;
+        float _step;
         float? _held; bool _free;
+
+        /// <summary>Set for what is built where the track is straight, and all of it in one frame: long faces are not cut along the track.</summary>
+        public bool Solid { set => _step = value ? 1000f : _usual; }
+        readonly float _usual;
+
+        /// <summary>For a classic station: footbridges and stairs are of boards and windows, not of glass.</summary>
+        public bool Classic;
 
         /// <summary>Set for the roof of an island: see Layout.Stray.</summary>
         public bool Even;
@@ -76,13 +86,15 @@ namespace StationStudio
         /// <summary>What is built next lies where it would with the other one.</summary>
         public void PlaceAs(MeshBuilder o) { X = o.X; Level = o.Level; Even = o.Even; SwapUV = o.SwapUV; Upright = o.Upright; UVOrigin = o.UVOrigin; _held = o._held; }
 
+        /// <summary>Is what is made now bent along the track? Then nothing may be long in one piece.</summary>
+        internal bool Bending => !_free;
         Vector3 Placed(Vector3 p) => _free ? p : Bend(Level ? p - new Vector3(0f, A.Rise(p.Z), 0f) : p);
         Vector3 Bend(Vector3 p) => _held == null ? A.Map(p, Even) : A.Plain(p + new Vector3(_held.Value, 0f, 0f));
 
         /// <summary>Paving is not stretched with the platform: more or fewer slabs instead.</summary>
         Vector3 Laid(Vector3 p, Vector3 n, Mat m) => A.Strays && _held == null && (m == Mat.Paver || m == Mat.FloorTile) && MathF.Abs(n.Y) > 0.7f && MathF.Abs(X.M11) == 1f ? p + new Vector3(A.Stray(Vector3.Transform(p, X)) * X.M11, 0f, 0f) : p;
 
-        public MeshBuilder(Alignment a, int lod = 0) { A = a; Lod = lod; _step = a.Straight ? 1000f : a.Step * (lod == 0 ? 1f : lod == 1 ? 2f : 4f); }
+        public MeshBuilder(Alignment a, int lod = 0) { A = a; Lod = lod; _usual = _step = a.Straight ? 1000f : a.Step * (lod == 0 ? 1f : lod == 1 ? 2f : 4f); }
 
         // section = the thicker side of a bar, size = its longest side
         bool TooSmall(float section, float size) => Lod == 1 ? section < 0.056f || size < 0.36f : Lod == 2 && (section < 0.14f || size < 1.3f);
@@ -91,12 +103,20 @@ namespace StationStudio
 
         static Vector3 V3(float x, float y, float z) => new Vector3(x, y, z);
 
+        /// <summary>From where the part and its pictures begin: two platforms side by side do not get the same stains at the same places.</summary>
+        int Seed()
+        {
+            var at = new Vector3(X.M41, X.M42, X.M43); if (_seeded == at && _origin == UVOrigin && _side == X.M11) return _seed; _seeded = at; _origin = UVOrigin; _side = X.M11; int R(float v) => (int)MathF.Round(v * 20f);
+            unchecked { return _seed = ((((R(at.X) * 397 ^ R(at.Y)) * 397 ^ R(at.Z)) * 397 ^ R(UVOrigin.X)) * 397 ^ R(UVOrigin.Y)) * 2 + (X.M11 < 0f ? 1 : 0); }
+        }
+        Vector3 _seeded = new Vector3(float.NaN); Vector2 _origin; float _side; int _seed;
+
         void Emit(Vector3 a, Vector3 b, Vector3 c, Vector3 na, Vector3 nb, Vector3 nc, Vector2 ua, Vector2 ub, Vector2 uc, Mat m)
         {
-            Vtx F(Vector3 p, Vector3 n, Vector2 u)
+            int seed = Seed(); Vtx F(Vector3 p, Vector3 n, Vector2 u)
             {
                 p = Vector3.Transform(p, X); n = Vector3.Normalize(Vector3.TransformNormal(n, X));
-                return new Vtx { P = Placed(p), N = _free ? n : _held == null ? A.MapNormal(n, p, Even) : A.MapNormal(n, p.Z), UV = u };
+                return new Vtx { P = Placed(p), N = _free ? n : _held == null ? A.MapNormal(n, p, Even) : A.MapNormal(n, p.Z), UV = u, Seed = seed };
             }
             Vtx va = F(a, na, ua), vb = F(b, nb, ub), vc = F(c, nc, uc);
             Vector3 g = Vector3.Cross(vb.P - va.P, vc.P - va.P);
@@ -108,6 +128,8 @@ namespace StationStudio
             Mesh.M.Add(m);
         }
 
+        /// <summary>A lamp; one with a power of FarLamp or more, up or down, is for a room so high that its light has to go farther than that of others.</summary>
+        public const float FarLamp = 5f;
         public void Lamp(Vector3 p, float power = 1f, bool room = false) => Mesh.Lamps.Add(new Lamp { P = Placed(Vector3.Transform(p, X)), Power = power, Room = room });
 
         /// <summary>Something of the game's own: a tree, a bench. It is put there with the building, see the mod's Working.Put.</summary>
@@ -158,7 +180,7 @@ namespace StationStudio
             if (Trims.Is(m)) return TrimUV(p, n, m);
             float ax = MathF.Abs(n.X), ay = MathF.Abs(n.Y), az = MathF.Abs(n.Z);
             Vector2 uv = ay >= ax && ay >= az ? new Vector2(p.X, p.Z) : ax >= az ? new Vector2(p.Z, p.Y) : new Vector2(p.X, p.Y);
-            uv -= UVOrigin;
+            uv = (uv - UVOrigin) * Grown;
             // boards run lengthwise on the sides of beams too
             if (Upright && m == Mat.Wood && (ay < ax || ay < az)) return uv; bool swap = SwapUV ^ (m == Mat.Wood && ax > ay && ax >= az);
             return swap ? new Vector2(uv.Y, uv.X) : uv;
@@ -201,6 +223,9 @@ namespace StationStudio
                 Emit(p0, p1, p2, n0, n1, n2, T(u0, v0), T(u1, v0), T(u1, v1), m); Emit(p0, p2, p3, n0, n2, n3, T(u0, v0), T(u1, v1), T(u0, v1), m);
             }
         }
+
+        /// <summary>A three-sided face with its own texture coordinates.</summary>
+        public void Tri(Vector3 a, Vector3 b, Vector3 c, Vector3 na, Vector3 nb, Vector3 nc, Vector2 ta, Vector2 tb, Vector2 tc, Mat m) => Emit(a, b, c, na, nb, nc, ta, tb, tc, m);
 
         public void Tri(Vector3 a, Vector3 b, Vector3 c, Vector3 n, Mat m) =>
             Emit(a, b, c, n, n, n, AutoUV(a, n, m), AutoUV(b, n, m), AutoUV(c, n, m), m);
@@ -434,20 +459,30 @@ namespace StationStudio
         }
 
         /// <summary>A flat picture from the sign atlas. region = x, y, width, height in atlas pixels (SignArt.AtlasW wide, origin top left).</summary>
-        public void SignFace(Vector3 c, Vector3 n, float w, float h, Vector4 region) =>
+        public void SignFace(Vector3 c, Vector3 n, float w, float h, Vector4 region)
+        {
+            if (Classic && SignArt.ToTablet(ref region.X, ref region.Y)) { TabletFace(c, n, w, h, region); return; }
             Face(c, n, w, h, region.X / 2048f, (region.X + region.Z) / 2048f, region.Y / SignArt.AtlasH, (region.Y + region.W) / SignArt.AtlasH, Mat.Sign);
+        }
 
         /// <summary>A square of the sign atlas at x, y, turned clockwise by so many quarters.</summary>
         public void TurnedFace(Vector3 c, Vector3 n, float w, float h, int x, int y, int side, int quarters)
+        {
+            float px = x, py = y; if (Classic && SignArt.ToTablet(ref px, ref py)) Turned(c, n, w, h, px / SignArt.PlateW, py / SignArt.TabletH, side / (float)SignArt.PlateW, side / (float)SignArt.TabletH, quarters, Mat.Name); else Turned(c, n, w, h, x / 2048f, y / (float)SignArt.AtlasH, side / 2048f, side / (float)SignArt.AtlasH, quarters, Mat.Sign);
+        }
+
+        public void TurnedTablet(Vector3 c, Vector3 n, float w, Vector4 r, int quarters) => Turned(c, n, w, w, r.X / SignArt.PlateW, r.Y / SignArt.TabletH, r.Z / SignArt.PlateW, r.W / SignArt.TabletH, quarters, Mat.Name);
+
+        void Turned(Vector3 c, Vector3 n, float w, float h, float x, float y, float wide, float high, int quarters, Mat mat)
         {
             if (w < (Lod == 0 ? 0f : Lod == 1 ? 0.35f : 1.5f)) return;
             Vector3 up = V3(0, 1, 0), r = Vector3.Normalize(Vector3.Cross(up, -n)) * (w / 2f), u = up * (h / 2f); bool m = Mirrored;
             Vector2 At(int corner)      // of the face, clockwise from the top left as it is read
             {
-                int k = (corner - quarters) & 3; return new Vector2((x + (k == 1 || k == 2 ? side : 0)) / 2048f, (y + (k >= 2 ? side : 0)) / (float)SignArt.AtlasH);
+                int k = (corner - quarters) & 3; return new Vector2(x + (k == 1 || k == 2 ? wide : 0f), y + (k >= 2 ? high : 0f));
             }
             Vector2 ta = At(m ? 2 : 3), tb = At(m ? 3 : 2), te = At(m ? 0 : 1), tf = At(m ? 1 : 0); Vector3 a = c - r - u, b = c + r - u, e = c + r + u, f = c - r + u;
-            Emit(a, b, e, n, n, n, ta, tb, te, Mat.Sign); Emit(a, e, f, n, n, n, ta, te, tf, Mat.Sign);
+            Emit(a, b, e, n, n, n, ta, tb, te, mat); Emit(a, e, f, n, n, n, ta, te, tf, mat);
         }
 
         /// <summary>A flat picture out of Prints, seen from outside of n.</summary>
@@ -457,8 +492,8 @@ namespace StationStudio
         /// <summary>The station's name, from its own picture (SignArt.Plate): the long sign, 8 : 1, or the platform board, 8 : 3.</summary>
         public void NameFace(Vector3 c, Vector3 n, float w, float h, bool board)
         {
-            const float split = SignArt.LongH / (float)SignArt.PlateH;
-            Face(c, n, w, h, 0f, 1f, board ? split : 0f, board ? 1f : split, Mat.Name);
+            float high = SignArt.High(Classic), split = SignArt.LongH / high;
+            Face(c, n, w, h, 0f, 1f, board ? split : 0f, board ? SignArt.PlateH / high : split, Mat.Name);
         }
 
         void Face(Vector3 c, Vector3 n, float w, float h, float u0, float u1, float v0, float v1, Mat mat)

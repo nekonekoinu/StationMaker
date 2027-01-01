@@ -63,21 +63,70 @@ namespace StationDisplayProto
         /// </summary>
         private void EndAtNodes(TrackPath.Point a, TrackPath.Point b, bool deep)
         {
+            m_Joints.Clear();
             if (m_Way.Count == 0) return;
             float2 Own(TrackPath.Point p) => MathUtils.Tangent(EntityManager.GetComponentData<Curve>(p.Edge).m_Bezier, p.T).xz;
-            Func<Entity, bool> only = deep ? null : (Func<Entity, bool>)GoesAside;
-            TrackPath.Point from = m_Path.AtNode(a, math.dot(Own(a), MathUtils.StartTangent(m_Way[0]).xz) > 0f, only), to = m_Path.AtNode(b, math.dot(Own(b), MathUtils.EndTangent(m_Way[m_Way.Count - 1]).xz) < 0f, only);
+            bool fromStart = math.dot(Own(a), MathUtils.StartTangent(m_Way[0]).xz) > 0f, toStart = math.dot(Own(b), MathUtils.EndTangent(m_Way[m_Way.Count - 1]).xz) < 0f;
+            if (deep) { EndInCutting(a, b, fromStart, toStart); return; }
+            TrackPath.Point from = m_Path.AtNode(a, fromStart, GoesAside), to = m_Path.AtNode(b, toStart, GoesAside);
             float moved = math.max(math.distance(from.Position.xz, a.Position.xz), math.distance(to.Position.xz, b.Position.xz));
             if (moved < 0.02f) return;
-            var before = new List<Bezier4x3>(m_Way);
-            float was = 0f, now = 0f;
-            foreach (Bezier4x3 c in before) was += MathUtils.Length(c.xz);
-            bool found = m_Path.Find(from, to, m_Way, out _, out _);
-            foreach (Bezier4x3 c in m_Way) now += MathUtils.Length(c.xz);
+            float was = WayLength();
             // not when the two ends would pass each other
-            if (!found || now < 5f || math.abs(now - was) > 4f * TrackPath.NearNode) { m_Path.Find(a, b, m_Way, out _, out _); return; }
-            if (moved > 1f && !deep) TellAtJoint();
-            else if (moved > 1f) Tell("掘割の駅なので、駅の端を近くの線路のつなぎ目に合わせました", En("As the station is in a trench, its ends were moved to nearby nodes of the track"));
+            if (!m_Path.Find(from, to, m_Way, out _, out _) || WayLength() < 5f || math.abs(WayLength() - was) > 4f * TrackPath.NearNode) { m_Path.Find(a, b, m_Way, out _, out _); return; }
+            if (moved > 1f) TellAtJoint();
+        }
+
+        private float WayLength() { float sum = 0f; foreach (Bezier4x3 c in m_Way) sum += MathUtils.Length(c.xz); return sum; }
+
+        /// <summary>The two places nearest to those wanted where there is a node behind both ends, or room for one; if there are none, behind one of them.</summary>
+        private void EndInCutting(TrackPath.Point a, TrackPath.Point b, bool fromStart, bool toStart)
+        {
+            var before = new List<Bezier4x3>(m_Way);
+            float was = WayLength(), most = 4f * math.max(m_Path.Near(a.Edge), m_Path.Near(b.Edge));
+            List<TrackPath.Point> starts = m_Path.Places(a, fromStart), ends = m_Path.Places(b, toStart);
+            // to a node that is as close as it always had to be rather than a little aside, where a short piece of track would be left over
+            float Cost(List<TrackPath.Point> all, int i, TrackPath.Point wanted) { float far = math.distance(all[i].Position.xz, wanted.Position.xz); return i == 0 && far < TrackPath.NearNode + 0.2f ? 0f : far; }
+            var pairs = new List<(float Cost, int Start, int End)>();
+            for (int i = 0; i < starts.Count; i++) for (int j = 0; j < ends.Count; j++) pairs.Add((Cost(starts, i, a) + Cost(ends, j, b), i, j));
+            pairs.Sort();
+            int best = -1;
+            (int Start, int End) chosen = (-1, -1), last = (-1, -1);
+            foreach (var (_, i, j) in pairs)
+            {
+                last = (i, j);
+                // not when the two ends would pass each other, or come too near
+                if (!m_Path.Find(starts[i], ends[j], m_Way, out _, out _) || WayLength() < (was >= TrackRules.MinLength ? TrackRules.MinLength : was - 0.1f) || math.abs(WayLength() - was) > most || On(before, starts[i].Position) >= On(before, ends[j].Position)) continue;
+                m_Path.Around(starts[i], ends[j], m_Way, m_Joints);
+                int fine = (TrackPath.Room(m_Joints, 0f, false) ? 1 : 0) + (TrackPath.Room(m_Joints, WayLength(), true) ? 1 : 0);
+                if (fine > best) { best = fine; chosen = last; }
+                if (fine == 2) break;
+            }
+            TrackPath.Point from = chosen.Start < 0 ? a : starts[chosen.Start], to = chosen.End < 0 ? b : ends[chosen.End];
+            if (chosen != last || chosen.Start < 0) { m_Path.Find(from, to, m_Way, out _, out _); m_Path.Around(from, to, m_Way, m_Joints); }
+            if (math.max(math.distance(from.Position.xz, a.Position.xz), math.distance(to.Position.xz, b.Position.xz)) > 1f) Tell("掘割の駅なので、駅の端を近くの線路のつなぎ目に合わせました", En("As the station is in a trench, its ends were moved to nearby nodes of the track"));
+        }
+
+        private readonly List<TrackPath.Joint> m_Joints = new List<TrackPath.Joint>();      // of the way looked at, in a cutting
+
+        /// <summary>How far along the way the place nearest to this one is.</summary>
+        private static float On(List<Bezier4x3> way, float3 place)
+        {
+            float best = float.MaxValue, at = 0f, sum = 0f;
+            foreach (Bezier4x3 c in way)
+            {
+                float far = MathUtils.Distance(c.xz, place.xz, out float t);
+                if (far < best) { best = far; at = sum + MathUtils.Length(c.xz, new Bounds1(0f, t)); }
+                sum += MathUtils.Length(c.xz);
+            }
+            return at;
+        }
+
+        /// <summary>Told when there will be no node behind an end of this station in a cutting, on one of its tracks: the game leaves out its walls and the opening in the ground up to the next one.</summary>
+        private void TellOfGap(StationShape shape)
+        {
+            float near = math.ceil(m_Cuts.NoRoom(shape));
+            if (near > 0f) Tell($"注意：駅の端が線路のつなぎ目に近すぎるので、駅の先の掘割の壁と地面が欠けます。つなぎ目から {near:0} m 以上離してください", En($"Note: an end of the station is too close to a track node, so the trench walls and ground beyond the station will be missing. Keep that end at least {near:0} m from the node"), TooltipColor.Warning);
         }
 
         private bool GoesAside(Entity node) { RailLaneSystem rails = World.GetOrCreateSystemManaged<RailLaneSystem>(); return rails.GoesAside(node) && rails.GivesWay(node, Entity.Null); }
@@ -103,18 +152,14 @@ namespace StationDisplayProto
         /// <summary>The longest a station on m_Way may be to end at a node of the track or far enough from one.</summary>
         private float LongestToNode(float longest)
         {
-            var nodes = new List<float>();
-            float sum = 0f;
-            foreach (Bezier4x3 c in m_Way) nodes.Add(sum += MathUtils.Length(c.xz));
+            float sum = 0f, best = 0f;
+            foreach (Bezier4x3 c in m_Way) sum += MathUtils.Length(c.xz);
             if (sum <= longest) return longest;
-            nodes[nodes.Count - 1] += TrackPath.BeforeNode;     // the last one ends that far before it
-            foreach (float n in nodes)
-            {
-                if (math.abs(n - longest) >= TrackPath.NearNode) continue;
-                float to = n - TrackPath.BeforeNode <= longest ? n - TrackPath.BeforeNode : n - TrackPath.NearNode - 0.1f;
-                return to >= TrackRules.MinLength ? to : longest;
-            }
-            return longest;
+            // as long as can be: as it is, up to one of the nodes, or up to the last place before one that is far enough from it and from the others
+            void Try(float to) { if (to > best && to <= longest && TrackPath.Room(m_Joints, to, true)) best = to; }
+            Try(longest); Try(math.min(longest, TrackRules.MinLength + 0.05f));
+            foreach (TrackPath.Joint j in m_Joints) { float last = j.At - TrackPath.Needs(j.Before) - TrackPath.BeforeNode; Try(j.At - TrackPath.BeforeNode); Try(last - 0.05f); Try(last - 0.001f); }
+            return best >= TrackRules.MinLength ? best : longest;
         }
 
         /// <summary>The ground behind the wall on one side, from the track at the same place.</summary>
@@ -161,7 +206,11 @@ namespace StationDisplayProto
         {
             m_Seen += $", in a cutting {m_Lowest:0.0} to {m_Deepest:0.0} m deep";
             if (Working.Pit == null) Refuse("掘割の駅に使う部品が、このゲームの版にありません", En("This version of the game lacks the parts for a station in a trench"));
+#if UNDERGROUND
+            else if (!Under && m_Site.InTunnel(m_Shape))
+#else
             else if (m_Site.InTunnel(m_Shape))
+#endif
                 Refuse("線路がトンネルの中を通っています。地下の駅にはまだ対応していません（掘割にするには、線路を地面から 4〜11 m 下に）", En("The track is in a tunnel; underground stations are not supported yet (for a trench, lay the track 4 to 11 m below the ground)"));
             else if (m_Lowest < -MaxOffGround)
                 Refuse($"駅の範囲に、地面より低い所と高い所（{-m_Lowest:0.0} m）の両方があります。全体が掘割になる場所を選んでください", En($"The track is below the ground in one place and {-m_Lowest:0.0} m above it in another; choose a place where the whole station can be in a trench"));
@@ -194,13 +243,14 @@ namespace StationDisplayProto
         }
 
         /// <summary>The first hall and the walls: m_Banks and m_CutFloor.</summary>
-        private void PrepareCut(Alignment line, Layout plan, int front, bool back)
+        private void PrepareCut(Survey survey, Alignment line, Layout plan, int front, bool back)
         {
             TerrainHeightData heights = m_Terrain.GetHeightData();
             HallInCut(line, plan, front, back, true, out float street, out float streetBack, out m_CutFloor);
             m_CutFloor = math.min(m_CutFloor, 19f);
             float Fit(float y) => math.clamp(y, -3f, math.min(StationStudio.Cut.Deepest, m_CutFloor - 0.05f));
-            m_Banks = new Cut(Fit(street), Fit(streetBack), Bank(ref heights, line, plan, 1), Bank(ref heights, line, plan, -1), line.Length);
+            (ulong near, ulong far) = survey.Together(plan);
+            m_Banks = new Cut(Fit(street), Fit(streetBack), Bank(ref heights, line, plan, 1), Bank(ref heights, line, plan, -1), line.Length, near: near, far: far);
         }
 
         /// <summary>
@@ -242,13 +292,14 @@ namespace StationDisplayProto
             foreach (StationShape.Section o in shape.Sections)
             {
                 float need = math.ceil(ModernStation.LeastSide(o.Spec)), room = math.min(-o.Spec.Z0, o.Spec.Z1);
-                bool middle = shape.Sections.Count == 1 && o.At == 0f;
+                bool middle = shape.Sections.Count == 1 && o.At == 0f && o.Spec.Grand == null;
                 if (middle ? shape.Line.Length >= ModernStation.Least(o.Spec) : room >= need - 1f) continue;
                 m_TooLong = m_Site.Extra > 0f;
                 if (middle) Refuse($"この深さの駅舎には {math.ceil(ModernStation.Least(o.Spec)):0} m 以上の駅が必要です（今は {shape.Line.Length:0} m）", En($"A hall over a trench this deep needs a station at least {math.ceil(ModernStation.Least(o.Spec)):0} m long (now {shape.Line.Length:0} m)"));
                 else Refuse($"駅舎の階段が収まりません（ホームの端やほかの駅舎まで {need:0} m 以上必要、今は {room:0} m）", En($"The hall's stairs won't fit. They need at least {need:0} m of clearance to the end of the platforms or the next hall, but only {room:0} m is available"));
                 break;
             }
+            TellOfGap(shape);
             Site.OverCut over = m_Site.RoadsInCut(shape);
             if (over == Site.OverCut.Hall) Refuse("駅舎の場所に道路があります。駅舎の場所を選び直すか、道路をずらしてください", En("There is a road where the hall would go; choose another place for the hall or move the road"));
             else if (over == Site.OverCut.Walls) Tell("注意：掘割の壁の内側になる場所に、地面の高さの道路があります。道路の下の地面が無くなるので、離すか、橋にしてください", En("Note: a road at ground level is inside the walls of the trench, and the ground under it will be removed; move the road away or make it a bridge"), TooltipColor.Warning);
@@ -306,7 +357,7 @@ namespace StationDisplayProto
                     foreach (StationShape.Section o in shape.Sections)
                     {
                         float at = o.At - shape.At;
-                        if (math.abs(z - at) < o.Spec.HallEnd + half && math.abs(x) < o.Plan.HallX + half - 0.5f && up > 3f && up < o.Floor + 5f) return OverCut.Hall;
+                        if (o.Spec.Grand == null /* see DugFits */ && math.abs(z - at) < o.Spec.HallEnd + half && math.abs(x) < o.Plan.HallX + half - 0.5f && up > 3f && up < o.Floor + 5f) return OverCut.Hall;
                     }
                     if (!bridge && up > 2f && x > -left - half + 0.5f && x < right + half - 0.5f && z > line.Z0 && z < line.Z1) r = OverCut.Walls;
                 }

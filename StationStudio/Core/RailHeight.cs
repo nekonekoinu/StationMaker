@@ -41,7 +41,7 @@ namespace StationStudio
         }
 
         /// <summary>The same survey once more, to change it.</summary>
-        public Survey Again() => new Survey(Line, _lanes) { Extra = Extra };
+        public Survey Again() => new Survey(Line, _lanes) { Extra = Extra, Laid = Laid };
 
         /// <summary>The same tracks seen from a line that lies on the rails, and that line; null when they lie on this one already.</summary>
         public Survey OnRails(float own, out List<Vector3> curves)
@@ -61,7 +61,7 @@ namespace StationStudio
                 float sa = (High(a + d) - High(a - d)) / (2f * d) * piece / 3f, sb = (High(b + d) - High(b - d)) / (2f * d) * piece / 3f;
                 float[] at = { ya, ya + sa, yb - sb, yb }; for (int k = 0; k < 4; k++) { Vector3 p = curves[c + k]; p.Y = at[k]; curves[c + k] = p; }
             }
-            return new Survey(new Alignment(curves), _lanes) { Extra = Extra };
+            return new Survey(new Alignment(curves), _lanes) { Extra = Extra, Laid = Laid };
         }
 
         /// <summary>

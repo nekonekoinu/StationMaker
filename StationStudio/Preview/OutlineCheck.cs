@@ -18,7 +18,7 @@ static class OutlineCheck
         {
             StationShape s; try { s = StationShape.Parse(File.ReadAllText(file)); } catch (Exception e) { lock (key) lines.Add("cannot be read " + Path.GetFileName(file) + " " + e.Message); return; }
             if (!s.Works) return; var clock = Stopwatch.StartNew(); var foot = new Crossing.Footing(s); long a = clock.ElapsedMilliseconds; Vector2[] r = Outline.Of(s); long b = clock.ElapsedMilliseconds - a;
-            int missed = foot.High.Keys.Count(c => !Near(r, new Vector2(c.Item1 + 0.5f, c.Item2 + 0.5f))); bool simple = Outline.Simple(r); float area = Outline.Area(r); int below = 0, under = 0;
+            int missed = foot.Cells().Count(c => !Near(r, new Vector2(c.Item1 + 0.5f, c.Item2 + 0.5f))); bool simple = Outline.Simple(r); float area = Outline.Area(r); int below = 0, under = 0;
             if (s.Cross != null) foreach (var o in s.Cross.Lower.Bent is Alignment l ? Enumerable.Range(0, 40).Select(i => StationShape.ToMap(l, l.Map(new Vector3(0f, 0f, l.Z0 + (l.Z1 - l.Z0) * (i + 0.5f) / 40f)))) : null) { under++; if (Near(r, new Vector2(o.X, o.Z))) below++; }
             if (s.Cross != null)
             {

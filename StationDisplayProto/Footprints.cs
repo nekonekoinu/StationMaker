@@ -96,7 +96,7 @@ namespace StationDisplayProto
                 float c = math.cos(ways.Heading), n = math.sin(ways.Heading);
                 float2[] Own(System.Numerics.Vector2[] r) => r == null || r.Length < 3 ? null : Array.ConvertAll(r, p => { float x = p.X - ways.Origin.X, z = p.Y - ways.Origin.Z; return new float2(x * c - z * n, x * n + z * c); });
                 float2[] all = Own(ring);
-                return (shape.Name, all, shape.Cross != null ? Own(Outline.Of(shape.Cross.Lower)) : shape.AnyElevated || shape.Over != null ? null : all, null);
+                return (shape.Name, all, shape.Cross != null ? shape.Cross.Lower.Raised != null ? null : Own(Outline.Of(shape.Cross.Lower)) : shape.AnyElevated || shape.Over != null ? null : all, null);
             }
             catch (Exception e) { return (shape.Name, null, null, e.GetType().Name + ": " + e.Message); }
         }

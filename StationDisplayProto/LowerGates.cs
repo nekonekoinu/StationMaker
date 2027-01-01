@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Threading.Tasks;
 using Game.Common;
 using Game.Rendering;
 using Game.Simulation;
@@ -30,6 +31,8 @@ namespace StationDisplayProto
         private string m_GateKey = "";
         private int m_GateSeen = -1000;
         private Crossing.Footing m_GateFoot;
+        private Task<Crossing.Footing> m_GateWork;                          // that for m_GateFor, made beside the game
+        private string m_GateFor = "";
         private (string Ja, string En) m_GateLost;                          // why a chosen one is left out
         private GatePlace m_GateAim;                                        // at the cursor
 
@@ -39,6 +42,16 @@ namespace StationDisplayProto
             m_GatesAt.Clear();
             m_GateLost = default;
             m_GateAim = null;
+        }
+
+        /// <summary>The places as well.</summary>
+        private void NoGates()
+        {
+            if (m_GatesAt.Count == 0 && m_GatePlaces.Count == 0) return;
+            ForgetGates();
+            m_GatePlaces.Clear();
+            m_GateKey = "";
+            m_GateFoot = null;
         }
 
         /// <summary>The right button: the last ones go first.</summary>
@@ -51,19 +64,33 @@ namespace StationDisplayProto
         }
 
         /// <summary>Looks at every place at the backs of the lower platforms. "s": with or without gates, that makes no difference.</summary>
-        private void FindGatePlaces(StationShape s)
+        private void FindGatePlaces(StationShape s, bool now = false)
         {
             Cross c = s.Cross;
             string text = c.ToLines()[0];
+            int wrap = text.IndexOf(" wrap", StringComparison.Ordinal);
+            string round = wrap > 0 ? text.Substring(wrap) : "";
+            if (wrap > 0) text = text.Substring(0, wrap);
             int cut = text.IndexOf(" gates ", StringComparison.Ordinal);
             if (cut > 0) text = text.Substring(0, cut);     // with the footbridges
-            string key = $"{text}|{c.Lower.Key}|{s.Line.Origin}|{s.Line.Heading}|{s.At}|{s.Extra}|{s.Floor}";
+            string key = $"{text}{round}|{c.Lower.Key}|{s.Line.Origin}|{s.Line.Heading}|{s.At}|{s.Extra}|{s.Floor}";
             bool same = key == m_GateKey;
             if (same && UnityEngine.Time.frameCount - m_GateSeen < 300) return;
             TerrainHeightData heights = m_Terrain.GetHeightData();
             if (!heights.isCreated) { m_GatePlaces.Clear(); m_GateKey = ""; return; }
             // what of the upper station comes down to where people walk: its hall, its columns, its squares
-            if (!same || m_GateFoot == null) m_GateFoot = new Crossing.Footing(s, c.Lower.Line.Origin.Y + 5f);
+            if (!same || m_GateFoot == null)
+            {
+                if (m_GateWork == null || m_GateWork.IsCompleted && m_GateFor != key)
+                {
+                    float below = c.Lower.Line.Origin.Y + 5f;
+                    m_GateFor = key;
+                    m_GateWork = Task.Run(() => new Crossing.Footing(s, below));
+                }
+                if (now && m_GateFor != key) m_GateFoot = new Crossing.Footing(s, c.Lower.Line.Origin.Y + 5f);
+                else if (now || m_GateWork.IsCompleted && m_GateFor == key) { m_GateFoot = m_GateWork.GetAwaiter().GetResult(); m_GateWork = null; }
+                else { m_GatePlaces.Clear(); m_GateKey = ""; return; }
+            }
             var r = new List<GatePlace>();
             StationSpec low = c.Lower.Spec;
             foreach (var (side, z, room) in c.EntryPlaces())
@@ -85,7 +112,7 @@ namespace StationDisplayProto
                 if (top - bottom > 1f) { p.Ja = $"地面に {top - bottom:0.0} m の高低差があります（1.0 m まで）"; p.En = En($"the ground differs in height by {top - bottom:0.0} m (at most 1.0 m)"); continue; }
                 p.Entry = new Cross.Entry(side, z, street);
                 p.Ground = c.EntryGround(p.Entry);
-                if (p.Ground.Exists(q => m_GateFoot.Covers(q, 0.3f))) { p.Ja = "上の線路の柱か駅舎とぶつかります"; p.En = En("a column or the station hall for the upper track is in the way"); continue; }
+                if (p.Ground.Exists(q => m_GateFoot.Covers(q, 0.3f) || c.InLobby(q, 0.3f))) { p.Ja = "上の線路の柱か駅舎とぶつかります"; p.En = En("a column or the station hall for the upper track is in the way"); continue; }
                 Site.Thing there = m_Site.At(p.Ground.ConvertAll(F));
                 if (there == Site.Thing.Building) { p.Ja = "建物があります"; p.En = En("a building is in the way"); }
                 else if (there == Site.Thing.Track) { p.Ja = $"線路が近すぎます（ホームの裏に {Cross.Deep(low, street):0.0} m ほど必要）"; p.En = En($"a track is too close ({Cross.Deep(low, street):0.0} m of space is needed behind the platform)"); }
@@ -130,7 +157,7 @@ namespace StationDisplayProto
         {
             m_GateLost = default;
             if (m_GatesAt.Count == 0) return;
-            FindGatePlaces(make(r));
+            FindGatePlaces(make(r), true);
             foreach (float3 at in m_GatesAt)
             {
                 GatePlace p = GateNear(at);
@@ -228,9 +255,9 @@ namespace StationDisplayProto
         }
 
         /// <summary>White at the backs of the lower platforms where gates can be, red where something is in the way, and those chosen.</summary>
-        private void DrawGates(OverlayRenderSystem.Buffer buffer, Cross c)
+        private void DrawGates(Paint buffer, Cross c)
         {
-            if (!m_Fixed || m_GatePlaces.Count == 0) return;
+            if (!m_Fixed || m_GatePlaces.Count == 0 || c.Lower.Raised != null) return;
             Alignment low = c.Lower.Bent;
             Layout plan = c.Lower.Plan;
             float right = plan.RightSide ? plan.Platforms[plan.Platforms.Length - 1].X1 : 0f, left = plan.LeftSide ? plan.Platforms[0].X0 : 0f;

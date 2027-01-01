@@ -127,7 +127,7 @@ namespace StationStudio
                 if (b.Lod < 2) Ring(b, foot, y + TowerStorey - 0.06f, y + TowerStorey + 0.06f, 0.12f, 0.34f, t.Bright ? Mat.SteelWhite : Mat.SteelDark);
             }
             if (b.Lod == 0) Posts(b, foot, first, y, 1, 0.030f, -0.08f, 0.11f, Mat.SteelDark); Posts(b, foot, first, y, t == Style.Upright ? 2 : 4, t == Style.Upright ? 0.10f : 0.34f, -0.08f, 0.40f, t.Foot, t.Round < 1.5f);
-            Band(b, foot, y, y + 0.42f, 0.10f, Mat.GlowBand); Ring(b, foot, y + 0.42f, y + 0.60f, -0.3f, 0.46f, t.Bright ? Mat.SteelWhite : Mat.SteelDark); Ring(b, foot, y - 0.05f, y, 0.09f, 0.46f, t.Bright ? Mat.SteelWhite : Mat.SteelDark); y += 0.60f; foot.Level(b, y - 0.03f, -0.29f, true, Mat.Paver);
+            Band(b, foot, y, y + 0.42f, 0.10f, Mat.GlowBand); Ring(b, foot, y + 0.42f, y + 0.60f, -0.3f, 0.46f, t.Bright ? Mat.SteelWhite : Mat.SteelDark); Ring(b, foot, y - 0.05f, y - 0.004f, 0.09f, 0.46f, t.Bright ? Mat.SteelWhite : Mat.SteelDark); y += 0.60f; foot.Level(b, y - 0.03f, -0.29f, true, Mat.Paver);
             Offices(b, t, foot, y, rest, storeys, seed);
         }
 
@@ -152,7 +152,7 @@ namespace StationStudio
             void Set(float at, float by, int salt)
             {
                 // a storey of glass set back, with columns before it
-                Outline line = tall.Grown(-by, b.Lod); Ring(b, line, at, at + 0.25f, -0.05f, 0.06f, Mat.SteelDark, true, false); Band(b, line, at + 0.25f, at + TowerStorey, 0f, Mat.Display, salt * 2); if (b.Lod < 2) { Posts(b, line, at, at + TowerStorey, 1, 0.03f, 0f, 0.09f, Mat.SteelDark); Posts(b, tall, at, at + TowerStorey, 4, 0.16f, -0.55f, -0.23f, t.Bright ? Mat.SteelWhite : Mat.SteelDark, false); }
+                Outline line = tall.Grown(-by, b.Lod); Ring(b, line, at, at + 0.25f, -0.05f, 0.06f, Mat.SteelDark, true, false); Band(b, line, at + 0.25f, at + TowerStorey, -0.004f, Mat.Display, salt * 2); if (b.Lod < 2) { Posts(b, line, at, at + TowerStorey, 1, 0.03f, 0f, 0.09f, Mat.SteelDark); Posts(b, tall, at, at + TowerStorey, 4, 0.16f, -0.55f, -0.23f, t.Bright ? Mat.SteelWhite : Mat.SteelDark, false); }
             }
             if (neck) { Set(y, 1.0f, 1); y += TowerStorey; n--; tall.Level(b, y - 0.02f, t.SillOut, false, soffit); Ring(b, tall, y - 0.16f, y, -0.12f, t.SillOut + 0.10f, t.Bright ? Mat.SteelWhite : Mat.SteelDark); }
             if (crown) n--; float start = y; Floors(b, tall, t, y, n, seed); y += n * TowerStorey; if (n > 5 && t != Style.Upright && two) Core(b, tall, alongZ, t, start, y + 2.6f, n, seed);
@@ -181,7 +181,7 @@ namespace StationStudio
         static void Lining(MeshBuilder b, Side w, float a0, float a1, float y0, float y1, float d0 = 0f, float d1 = 0f, float over = 0f)
         {
             if (d1 <= d0) { w.Box(b, a0, a1, y0, y1, -0.22f, -0.10f, Mat.Panel); return; }
-            w.Box(b, a0, d0, y0, y1, -0.22f, -0.10f, Mat.Panel); w.Box(b, d1, a1, y0, y1, -0.22f, -0.10f, Mat.Panel); w.Box(b, d0, d1, over, y1, -0.22f, -0.10f, Mat.Panel);
+            w.Box(b, a0, d0 - 0.004f, y0, y1, -0.216f, -0.104f, Mat.Panel); w.Box(b, d1 + 0.004f, a1, y0, y1, -0.216f, -0.104f, Mat.Panel); w.Box(b, d0 - 0.004f, d1 + 0.004f, over + 0.004f, y1, -0.216f, -0.104f, Mat.Panel);
         }
 
         /// <summary>A way in from d0 to d1: a dark frame, and a flat roof with lamps before it. floor: where people walk, over: its height, top: the band above it ends there.</summary>

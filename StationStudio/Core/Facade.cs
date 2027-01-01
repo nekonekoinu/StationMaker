@@ -135,7 +135,7 @@ namespace StationStudio
                 Ring(b, line, head, y + TowerStorey, back, t.SillOut, t.Sill == Mat.CladGlass ? Mat.SteelDark : t.Bright ? Mat.SteelWhite : Mat.SteelDark, false, true);
                 if (t.Reach > 0f && (b.Lod < 2 || t.Reach > 0.3f)) { bool deep = t == Style.Upright && i % 4 == 0; Ring(b, line, y - t.Thick * 0.5f, y + t.Thick * (deep ? 1.6f : 0.5f), t.SillOut - 0.02f, deep ? 0.52f : t.Reach, t.Ledge); }
             }
-            if (b.Lod == 0) Posts(b, line, y0, top, 1, 0.028f, back, MathF.Max(0.075f, t.SillOut + 0.02f), Mat.SteelDark);
+            float slim = MathF.Max(0.075f, t.SillOut + 0.02f); if (MathF.Abs(slim - t.FinOut) < 0.003f) slim = t.FinOut - 0.004f; if (b.Lod == 0) Posts(b, line, y0, top, 1, 0.028f, back, slim, Mat.SteelDark);
             if (t.Every > 0 && (b.Lod < 2 || t.FinHalf > 0.1f)) Posts(b, line, y0, top, t.Every * (b.Lod == 1 && t.Every == 1 ? 2 : 1), t.FinHalf * (b.Lod == 1 ? 1.4f : 1f), back, t.FinOut, t.Fin, t.Round < 1.5f);
         }
 

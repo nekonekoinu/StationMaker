@@ -27,7 +27,7 @@ namespace StationStudio
         /// <summary>What a station has built, what is paved for it, and all from the first platform or track to the last one.</summary>
         static void Add(StationShape s, HashSet<(int, int)> cells)
         {
-            var foot = new Crossing.Footing(s); cells.UnionWith(foot.High.Keys); foreach (Vector3[] a in foot.Squares) Cover(a, cells);
+            var foot = new Crossing.Footing(s); cells.UnionWith(foot.Cells()); foreach (Vector3[] a in foot.Squares) Cover(a, cells);
             foreach (StationShape.Section o in s.Sections) { Alignment line = o.Bent; for (float z = line.Z0; z <= line.Z1; z += 0.7f) { float half = Survey.Half(o.Plan, z); for (float x = -half; x <= half; x += 0.7f) { Vector3 p = StationShape.ToMap(line, line.Map(new Vector3(x, 0f, z))); cells.Add(((int)MathF.Floor(p.X), (int)MathF.Floor(p.Z))); } } }
         }
 

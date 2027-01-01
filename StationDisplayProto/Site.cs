@@ -133,7 +133,7 @@ namespace StationDisplayProto
                     if (!IsRoad(nets[i], out Bezier4x3 c, out float half)) continue;
                     for (int j = 0; j < points.Length; j++)
                     {
-                        if (MathUtils.Distance(c.xz, points[j].xz, out float t) < half && math.abs(MathUtils.Position(c, t).y - points[j].y) < Over) return Thing.Road;
+                        if (!Far(c, half, points[j]) && MathUtils.Distance(c.xz, points[j].xz, out float t) < half && math.abs(MathUtils.Position(c, t).y - points[j].y) < Over) return Thing.Road;
                     }
                 }
             }
@@ -141,7 +141,7 @@ namespace StationDisplayProto
         }
 
         /// <summary>What stands at these places. A track that ends just before them is not in the way.</summary>
-        public Thing At(List<float3> places)
+        public Thing At(List<float3> places, float above = Over, float below = Over)
         {
             using var points = new NativeList<float3>(places.Count, Allocator.Temp);
             var area = new Bounds2(float.MaxValue, float.MinValue);
@@ -154,14 +154,33 @@ namespace StationDisplayProto
                     bool track = OnTrainTrack(nets[i]);
                     for (int j = 0; j < points.Length; j++)
                     {
+                        if (Far(c, math.max(half, 1f), points[j])) continue;
                         float d = MathUtils.Distance(c.xz, points[j].xz, out float t);
-                        if (d >= (track && (t < 0.001f || t > 0.999f) ? 1f : half) || math.abs(MathUtils.Position(c, t).y - points[j].y) >= Over) continue;
+                        float up = MathUtils.Position(c, t).y - points[j].y;
+                        if (d >= (track && (t < 0.001f || t > 0.999f) ? 1f : half) || up >= above || up <= -below) continue;
                         if (track) return Thing.Track;
                         r = Thing.Road;
                         break;
                     }
                 }
-            return r != Thing.Nothing ? r : Stands(points, area) ? Thing.Building : Thing.Nothing;
+            return r != Thing.Nothing || below < Over /* not from the ground */ ? r : Stands(points, area) ? Thing.Building : Thing.Nothing;
+        }
+
+        /// <summary>The street or track at each of these places. What nobody walks along or gets to from there (a motorway, a bridge) counts as a track.</summary>
+        public Thing[] Streets(List<float3> places)
+        {
+            var r = new Thing[places.Count];
+            var area = new Bounds2(float.MaxValue, float.MinValue);
+            foreach (float3 p in places) area |= p.xz;
+            using NativeList<Entity> nets = Find(true, area);
+            for (int i = 0; i < nets.Length; i++)
+            {
+                if (!IsStreet(nets[i], out Bezier4x3 c, out float half)) continue;
+                Entity prefab = m_Entities.GetComponentData<PrefabRef>(nets[i]).m_Prefab;
+                bool shut = OnTrainTrack(nets[i]) || m_Entities.HasComponent<RoadData>(prefab) && (m_Entities.GetComponentData<RoadData>(prefab).m_Flags & Game.Prefabs.RoadFlags.UseHighwayRules) != 0;
+                for (int j = 0; j < r.Length; j++) if (r[j] != Thing.Track && Covers(c, half, places[j], out float y)) r[j] = shut || math.abs(y - places[j].y) > 1.5f ? Thing.Track : Thing.Road;
+            }
+            return r;
         }
 
         /// <summary>
@@ -184,7 +203,7 @@ namespace StationDisplayProto
                     for (float x = 0f; x < free + (street ? pavement : 0f) && x <= Walkways.FullDepth; x += step)
                     {
                         float3 p = Low(line, side * (plan.SquareX0 + Out + x), z);
-                        if (MathUtils.Distance(c.xz, p.xz, out float t) >= half || math.abs(MathUtils.Position(c, t).y - p.y) >= Over) continue;
+                        if (Far(c, half, p) || MathUtils.Distance(c.xz, p.xz, out float t) >= half || math.abs(MathUtils.Position(c, t).y - p.y) >= Over) continue;
                         float room = x - step;
                         if (street && room < Walkways.LeastDepth) room = math.min(Walkways.LeastDepth, room + pavement);
                         free = math.min(free, room);
@@ -204,10 +223,11 @@ namespace StationDisplayProto
         /// <summary>A building stands where the platforms or the concourse would.</summary>
         public bool UnderStation(Alignment line, Layout plan, bool hall = true)
         {
-            using NativeList<float3> points = Points(line, -9f - plan.Shift, 9f + plan.Shift, line.Z0, line.Z1, 4f, out Bounds2 area);
+            float wide = plan.Shift - plan.Broad;
+            using NativeList<float3> points = Points(line, -9f - wide, 9f + wide, line.Z0, line.Z1, 4f, out Bounds2 area);
             if (Stands(points, area)) return true;
             if (Floor != null || !hall) return false;    // InHall, At
-            using NativeList<float3> around = Points(line, -13f - plan.Shift, 13f + plan.Shift, -7f - Extra, 7f + Extra, 3f, out Bounds2 under);
+            using NativeList<float3> around = Points(line, -13f - wide, 13f + wide, -7f - Extra, 7f + Extra, 3f, out Bounds2 under);
             return Stands(around, under);
         }
 
@@ -270,11 +290,19 @@ namespace StationDisplayProto
 
         internal const float UnderTrack = 4.4f;      // less than Viaduct.Least: the station's own tracks are above this
 
-        private static bool Covers(Bezier4x3 street, float half, float3 p) => MathUtils.Distance(street.xz, p.xz, out float t) < half && math.abs(MathUtils.Position(street, t).y - p.y) < UnderTrack;
+        private static bool Covers(Bezier4x3 street, float half, float3 p) => !Far(street, half, p) && MathUtils.Distance(street.xz, p.xz, out float t) < half && math.abs(MathUtils.Position(street, t).y - p.y) < UnderTrack;
+
+        /// <summary>Outside the box round the street's four points, in which all of it lies: the distance itself takes far longer to work out, and it is asked for at thousands of places.</summary>
+        private static bool Far(in Bezier4x3 c, float half, float3 p)
+        {
+            float2 low = math.min(math.min(c.a.xz, c.b.xz), math.min(c.c.xz, c.d.xz)) - half, high = math.max(math.max(c.a.xz, c.b.xz), math.max(c.c.xz, c.d.xz)) + half;
+            return math.any(p.xz < low - 0.01f) || math.any(p.xz > high + 0.01f);
+        }
 
         /// <summary>Is the place on the map within the street, however high that is there?</summary>
         public static bool Under(Bezier4x3 street, float half, float3 p, out float y)
         {
+            if (Far(street, half, p)) { y = street.a.y; return false; }
             float d = MathUtils.Distance(street.xz, p.xz, out float t);
             y = MathUtils.Position(street, t).y;
             return d < half;
@@ -282,6 +310,7 @@ namespace StationDisplayProto
 
         public static bool Covers(Bezier4x3 street, float half, float3 p, out float y)
         {
+            if (Far(street, half, p)) { y = street.a.y; return false; }
             float d = MathUtils.Distance(street.xz, p.xz, out float t);
             y = MathUtils.Position(street, t).y;
             return d < half && math.abs(y - p.y) < UnderTrack;
@@ -525,11 +554,14 @@ namespace StationDisplayProto
             nets = new List<Entity>();
             var lanes = new List<Survey.Lane>();
             using NativeList<float3> points = Points(line, -reach, reach, line.Z0, line.Z1, 31f, out Bounds2 area);
+            // what begins right behind the ends, too: along an axis of the map the area ends with the platforms
+            if (planned) { area.min -= 5f; area.max += 5f; }
             using NativeList<Entity> found = Find(true, area);
             Dictionary<Entity, List<Bezier4x3>> unjoined = null;
             if (planned)
                 try { unjoined = Unjoined(line, found, plan); }
                 catch (System.Exception e) { if (!s_UnjoinedFailed) Mod.Log.Error(e, "Could not tell what the tracks are like without their joints"); s_UnjoinedFailed = true; }
+            List<Survey.Lane> laid = unjoined == null ? null : new List<Survey.Lane>();
             for (int i = 0; i < found.Length; i++)
             {
                 Entity net = found[i];
@@ -539,18 +571,26 @@ namespace StationDisplayProto
                 if (unjoined != null && unjoined.TryGetValue(net, out List<Bezier4x3> rails))
                 {
                     foreach (Bezier4x3 c in rails) lanes.Add(new Survey.Lane { A = N(c.a), B = N(c.b), C = N(c.c), D = N(c.d), Id = id });
+                    AsLaid(net, id, laid);
                     continue;
                 }
-                DynamicBuffer<SubLane> l = m_Entities.GetBuffer<SubLane>(net, true);
-                for (int j = 0; j < l.Length; j++)
-                {
-                    Entity lane = l[j].m_SubLane;
-                    if (!m_Entities.HasComponent<TrackLane>(lane) || !m_Entities.HasComponent<Curve>(lane)) continue;
-                    Bezier4x3 c = m_Entities.GetComponentData<Curve>(lane).m_Bezier;
-                    lanes.Add(new Survey.Lane { A = N(c.a), B = N(c.b), C = N(c.c), D = N(c.d), Id = id });
-                }
+                int from = lanes.Count;
+                AsLaid(net, id, lanes);
+                for (int j = from; laid != null && j < lanes.Count; j++) laid.Add(lanes[j]);
             }
-            return new Survey(line, lanes);
+            return new Survey(line, lanes) { Laid = laid };
+        }
+
+        private void AsLaid(Entity net, int id, List<Survey.Lane> to)
+        {
+            DynamicBuffer<SubLane> l = m_Entities.GetBuffer<SubLane>(net, true);
+            for (int j = 0; j < l.Length; j++)
+            {
+                Entity lane = l[j].m_SubLane;
+                if (!m_Entities.HasComponent<TrackLane>(lane) || !m_Entities.HasComponent<Curve>(lane)) continue;
+                Bezier4x3 c = m_Entities.GetComponentData<Curve>(lane).m_Bezier;
+                to.Add(new Survey.Lane { A = N(c.a), B = N(c.b), C = N(c.c), D = N(c.d), Id = id });
+            }
         }
 
         private static bool s_UnjoinedFailed;

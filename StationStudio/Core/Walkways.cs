@@ -50,7 +50,7 @@ namespace StationStudio
         public readonly List<Ground> Paths = new List<Ground>();            // from the squares to their front edges
         public readonly List<Vector3[]> Pits = new List<Vector3[]>();       // where the ground has to go, on it: between the walls of a cutting
 
-        readonly float SquareX, SquareX0, SquareX1, GateX;
+        readonly float SquareX, SquareX0, SquareX1, GateX, _aside /* what is in these for a hall on the front side only */;
         readonly Alignment _line; readonly Vector3 _origin; readonly float _turn;   // of the building in the model's frame
         int _nodes;
 
@@ -58,7 +58,7 @@ namespace StationStudio
 
         public Walkways(StationShape s) : this(s.Spec, s.Front, s.Back, s.Depth)
         {
-            if (s.Cross != null) { StationShape o = s.Cross.Lower; Take(new Walkways(o.Spec, o.Front, false)); CrossWays(s); } if (s.Sections.Count == 1) { Joined(s.Links); return; }
+            if (s.Cross != null) { StationShape o = s.Cross.Lower; Take(new Walkways(o.Spec, o.Front, false)); CrossWays(s); } if (s.Sections.Count == 1) { Joined(s.Links); WingWays(s.Spec); return; }
             var all = new List<Walkways> { this }; for (int i = 1; i < s.Sections.Count; i++) { StationShape.Section o = s.Sections[i]; all.Add(new Walkways(o.Spec, o.Front, o.Back, o.Depth)); }
             for (int i = 1; i < all.Count; i++) Take(all[i]);
             // from each section's platforms to those of the next
@@ -73,7 +73,7 @@ namespace StationStudio
                     Ways.Add(new Way { A = a, B = Vector3.Lerp(a, d, 1f / 3f), C = Vector3.Lerp(a, d, 2f / 3f), D = d, From = Node(), To = Node() });
                 }
             }
-            Joined(s.Links);
+            Joined(s.Links); WingWays(s.Spec);
         }
 
         /// <summary>Everything of another section, in this one's building.</summary>
@@ -81,7 +81,7 @@ namespace StationStudio
         {
             Vector3 To(Vector3 p) => FromMap(w.ToMap(p)); float turn = w.Heading - Heading; int first = _nodes; Place Set(Place p) => new Place { P = To(p.P), Heading = p.Heading + turn, Subway = p.Subway };
             foreach (Place p in w.Stops) Stops.Add(Set(p));
-            foreach (Vector3[] a in w.Waiting) Waiting.Add(Array.ConvertAll(a, To)); foreach (Vector3[] a in w.Pits) Pits.Add(Array.ConvertAll(a, To)); foreach (Vector3[] a in w.Squares) { Squares.Add(Array.ConvertAll(a, To)); if (Floors.Count > 0) Floors.Add(Array.ConvertAll(a, To)); }
+            foreach (Vector3[] a in w.Waiting) Waiting.Add(Array.ConvertAll(a, To)); foreach (Vector3[] a in w.Pits) Pits.Add(Array.ConvertAll(a, To)); foreach (Vector3[] a in w.Lifts) Lifts.Add(Array.ConvertAll(a, To)); foreach (Vector3[] a in w.Squares) { Squares.Add(Array.ConvertAll(a, To)); if (Floors.Count > 0) Floors.Add(Array.ConvertAll(a, To)); }
             foreach (Way q in w.Ways) Ways.Add(new Way { A = To(q.A), B = To(q.B), C = To(q.C), D = To(q.D), From = first + q.From, To = first + q.To }); _nodes += w._nodes;
             foreach (Ground p in w.Paths) Paths.Add(new Ground { A = To(p.A), B = To(p.B), C = To(p.C), D = To(p.D), Level = w._level != null && !w._gate && w.Pits.Count == 0 });
         }
@@ -91,24 +91,29 @@ namespace StationStudio
             if (!(depth >= LeastDepth && depth <= FullDepth)) throw new ArgumentException("depth"); _depth = depth;
             if (front != 1 && front != -1) throw new ArgumentException("front");
             Front = front; Back = back; _line = s.Line; Layout plan = s.Plan;
-            if (s.Head) { LotW = ModernStation.HeadWidth(plan); LotD = ModernStation.HeadLot; }
+            if (s.Head) { LotW = ModernStation.HeadWidth(plan, s.Dress.Classic); LotD = ModernStation.HeadCells(s.Dress.Classic); }
             _mall = _gate ? null : s.Mall; if (_mall != null) { LotW += _mall.Cells; if (!s.Head) LotD = _mall.Deep; }
-            _gate = s.Gate; SquareZ = _gate ? 0f : MiddleZ(s.Elevated, s.Extra); HallZ = s.HallEnd; _level = _gate || s.Cut != null ? s.Street : s.Elevated ? s.Floor : (float?)null; _back = s.Cut != null ? s.StreetBack : _level;
+            _gate = s.Gate; SquareZ = _gate || s.Grand != null ? 0f : MiddleZ(s.Elevated, s.Extra); HallZ = s.HallEnd; _level = _gate || s.Cut != null ? s.Street : s.Elevated ? s.Floor : (float?)null; _back = s.Cut != null ? s.StreetBack : _level;
             SquareX = plan.SquareX; SquareX0 = plan.SquareX0; SquareX1 = plan.SquareX1; GateX = PlainGateX + plan.Shift;
             if (_gate && ModernStation.HouseOn(s, front)) { float aside = ModernStation.OutOf(s); SquareX += aside; SquareX0 += aside; SquareX1 += aside; }
+            if (s.Flank != null) { _aside = s.Aside(front); SquareX += _aside; SquareX0 += _aside; SquareX1 += _aside; }
             if (s.Over != null) { SquareX = s.Over.SquareX(front); SquareX0 = SquareX - LotDepth * 4f; SquareX1 = SquareX + LotDepth * 4f; SquareZ = s.Guest != null ? Guest.SquareZ(s.Guest.On(front)[0]) : Over.SquareZ(s.Floor, s.Over.Street); _level = s.Over.Street; }
             Vector3 middle = _line.Map(new Vector3(front * SquareX, 0f, SquareZ)), track = _line.Map(new Vector3(0f, 0f, SquareZ));
-            _origin = new Vector3(middle.X, _level ?? _line.Map(new Vector3(0f, 0f, StreetFoot(s))).Y, middle.Z);  // level with the last step
+            _origin = new Vector3(middle.X, _level ?? _line.Map(new Vector3(0f, 0f, s.Grand != null ? 0f : StreetFoot(s))).Y, middle.Z);  // level with the last step
             _turn = s.Over != null ? MathF.Atan2(track.X - middle.X, track.Z - middle.Z) /* it looks at the road, under the tracks */ : MathF.Atan2(middle.X - track.X, middle.Z - track.Z);
             if (s.Head)
             {
-                ModernStation.HeadHalf(plan, out float centre); float down = s.Street - s.PlatformTop; _level = _line.Rise(s.PlatformEnd) + s.Street;
+                ModernStation.HeadHalf(plan, out float centre, s.Dress.Classic); float down = s.Street - s.PlatformTop; _level = _line.Rise(s.PlatformEnd) + s.Street;
                 _origin = InHead(s, centre, down, LotD * 4f); Vector3 ahead = InHead(s, centre, down, LotD * 4f + 1f) - _origin; _turn = MathF.Atan2(ahead.X, ahead.Z);
             }
             if (s.Toward != 0)
             {
                 _end = new EndDoor(s); float far = _end.Side * (_end.End + EndDoor.Gap + LotDepth * 4f); Vector3 At(float z) => _line.Map(new Vector3(_end.X, 0f, z)); Vector3 here = At(far), on = At(far + _end.Side) - here;
                 _origin = new Vector3(here.X, _level.Value, here.Z); _turn = MathF.Atan2(on.X, on.Z);
+            }
+            if (ModernStation.IsTurned(s, front))
+            {
+                _turned = ModernStation.Turned(s, front, _line); Vector3 lot = _turned.At(0f, s.Dress.Classic.LotZ); _origin = new Vector3(lot.X, _gate ? lot.Y - s.PlatformTop + s.Street : _level.Value, lot.Z); _turn = MathF.Atan2(_turned.Front.X, _turned.Front.Z);
             }
             if (_mall != null)
             {
@@ -122,8 +127,9 @@ namespace StationStudio
             var gates = new int[2];
             if (_gate) { Gate(s); return; }
             if (s.Head) { Head(s); Turn(s); return; }
-            if (s.Bare) { Along(s); return; }
-            if (s.Elevated) FromBelow(s);
+            if (s.Bare) { Along(s); HighEndWays(s); return; }
+            if (s.Elevated) { FromBelow(s); HighEndWays(s); }
+            else if (s.Grand != null) GrandWays(s);
             else if (!plan.Classic) General(s, gates);
             else for (int i = 0; i < 2; i++)
             {
@@ -134,7 +140,7 @@ namespace StationStudio
                 if (i == 0 || back) { Outside(s, side, gates[i]); Square(side); }
             }
             if (plan.Classic && !s.Elevated) Link(gates[0], gates[1], new Vector3(front * GateX, s.Floor, GateZ), new Vector3(-front * GateX, s.Floor, GateZ));
-            if (_end != null) return; if (s.Over != null) { OverDoors(s); return; }
+            if (_end != null || _turned != null) return; if (s.Over != null) { OverDoors(s); return; }
             if (_mall != null) { Turn(s); float x = -_mall.Side * _mall.Cells * 4f; foreach (float o in new[] { -3f, 3f }) Doors.Add(new Place { P = new Vector3(x + o, 0f, LotD * 4f - 1.2f), Heading = 0f }); return; }
             Doors.Add(At(front * (SquareX - 1f), Street(SquareZ + 1f), SquareZ + 1f, front)); Doors.Add(At(front * (SquareX - 1f), Street(SquareZ + 6f), SquareZ + 6f, front));
         }
@@ -223,6 +229,7 @@ namespace StationStudio
         }
 
         Vector3 M(float x, float y, float z) => ToBuilding(_line.Map(new Vector3(x, y, z)));
+        Vector3 M(Vector3 p) => M(p.X, p.Y, p.Z);
 
         /// <summary>
         /// x of a stop that keeps its distance from its track halfway along the station. Things farther from a track do not go all the way with it
@@ -312,7 +319,7 @@ namespace StationStudio
             {
                 if (g > 0 ? s.To != null : s.From != null) return; float z = g > 0 ? z1 : z0, l = s.Cut.Beside(s, -1, z), r = s.Cut.Beside(s, 1, z);
                 void Put(float x, float d) => p.Add(M(x, l + (r - l) * (x - left) / (right - left), z + g * d));
-                List<(float A, float B)> walls = Cut.Across(s.Plan); if (g > 0) walls.Reverse(); float at = g > 0 ? right : left; const float wall = 0.2f, open = 0.5f;
+                List<(float A, float B)> walls = s.Cut.Across(s.Plan, g); if (g > 0) walls.Reverse(); float at = g > 0 ? right : left; const float wall = 0.2f, open = Cut.Behind;
                 foreach (var (a, b) in walls)
                 {
                     float from = Math.Clamp(g > 0 ? b : a, left, right), to = Math.Clamp(g > 0 ? a : b, left, right); if (from <= -Cut.Wall(s.Plan, -1) + 0.01f) from = left; if (from >= Cut.Wall(s.Plan, 1) - 0.01f) from = right; if (to <= -Cut.Wall(s.Plan, -1) + 0.01f) to = left; if (to >= Cut.Wall(s.Plan, 1) - 0.01f) to = right;
@@ -333,14 +340,28 @@ namespace StationStudio
             return gate;
         }
 
+        /// <summary>From the lifts to the street (ModernStation.OutsideStair), which no way leads to, and from the doors in front of a cutting to the squares: only for the paving, see OnlyEntrances. The height says nothing.</summary>
+        public readonly List<Vector3[]> Lifts = new List<Vector3[]>();
+        const float LiftZ = -3.6f;
+
         /// <summary>Through the gates and down to the street.</summary>
         void Outside(StationSpec s, int side, int gate)
         {
             float shift = s.Plan.Shift, x = side * ((s.Outer + 0.95f + 13.6f - 0.35f) / 2f + shift), y = s.Floor;
             var a = new Vector3(side * GateX, y, GateZ); var b = new Vector3(side * (10.7f + shift), y, GateZ); var c = new Vector3(x, y, -0.6f);
-            if (s.FrontDoor(side)) { DoorWay(s, side, gate); return; }
+            if (s.FrontDoor(side)) 
+            {
+                DoorWay(s, side, gate);
+                // the street may be higher at the door than at the square: its way alone does not tell that it is on the ground
+                float foot = s.HallX + FrontDoor.Foot(FrontDoor.Rise(s, side)) - 0.5f, walk = FrontDoor.WalkX(s, side) + 1f, end = SquareZ - LotWidth * 4f + 1f;
+                if (end > GateZ - 2.5f) Lifts.Add(new[] { M(side * foot, 0f, GateZ - 2.5f), M(side * foot, 0f, end), M(side * walk, 0f, end), M(side * walk, 0f, GateZ - 2.5f) });
+                return;
+            }
             int past = Node(), turn = Node(), top = Node();
             Link(gate, past, a, b); Link(past, turn, b, c); Link(turn, top, c, new Vector3(x, y, HallZ)); if (s.Cut != null) Exit(s, side, top, x); else Stair(top, x, 1, s.Floor, 0f);
+            if (s.Cut != null && s.Floor - s.Foot(side) <= 2.95f) return;       // it has no lift, see ModernStation.CutExit
+            float x0 = side * (s.Outer + shift + 1.4f), x1 = side * (s.Outer + shift + 3.6f), z0 = LiftZ - 1.6f, z1 = SquareZ - LotWidth * 4f + 1f;
+            Lifts.Add(new[] { M(x0, 0f, z0), M(x0, 0f, z1), M(x1, 0f, z1), M(x1, 0f, z0) });
         }
 
         // ---------------------------------------------------------------- areas
@@ -395,7 +416,7 @@ namespace StationStudio
 
         void Square(int side)
         {
-            const float inset = 0.3f; float x0 = side * (SquareX0 + inset), end = side == Front && _end == null ? SquareX1 : SquareX0 + _depth, x1 = side * (end - inset), z0 = SquareZ - LotWidth * 4f + inset, z1 = SquareZ + LotWidth * 4f - inset, y0 = Street(z0, side), y1 = Street(z1, side), y = Street(SquareZ + 3.5f, side);
+            const float inset = 0.3f; float near = side == Front ? SquareX0 : SquareX0 - _aside, x0 = side * (near + inset), end = side == Front && _end == null ? SquareX1 : near + _depth, x1 = side * (end - inset), z0 = SquareZ - LotWidth * 4f + inset, z1 = SquareZ + LotWidth * 4f - inset, y0 = Street(z0, side), y1 = Street(z1, side), y = Street(SquareZ + 3.5f, side);
             var area = new[] { M(x0, y0, z0), M(x0, y1, z1), M(x1, y1, z1), M(x1, y0, z0) }; Squares.Add(area);
             if (_mall != null && side == Front)
             {
@@ -404,7 +425,7 @@ namespace StationStudio
                 foreach (int i in new[] { 2, 3 }) area[i] = new Vector3(area[i].X < middle ? middle - wide : middle + wide, 0f, deep - inset);
                 Vector3 e = new Vector3(middle, 0f, deep - 2.4f), t = new Vector3(middle, 0f, deep + _mall.Beyond); Paths.Add(new Ground { A = e, B = Vector3.Lerp(e, t, 1f / 3f), C = Vector3.Lerp(e, t, 2f / 3f), D = t, Level = _level != null }); return;
             }
-            Vector3 a = M(side * MathF.Min(SquareX - 1.6f, end - 2.4f), y, SquareZ + 3.5f), d = M(side * end, y, SquareZ + 3.5f); a.Y = d.Y = side == Front ? 0f : a.Y;
+            Vector3 a = M(side * MathF.Min(near + SquareX - SquareX0 - 1.6f, end - 2.4f), y, SquareZ + 3.5f), d = M(side * end, y, SquareZ + 3.5f); a.Y = d.Y = side == Front ? 0f : a.Y;
             Paths.Add(new Ground { A = a, B = Vector3.Lerp(a, d, 1f / 3f), C = Vector3.Lerp(a, d, 2f / 3f), D = d, Level = _level != null });
         }
     }

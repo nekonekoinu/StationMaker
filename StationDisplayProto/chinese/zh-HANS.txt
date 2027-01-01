@@ -10,6 +10,7 @@ Columns of the station above stand here; move this station, or build the lower s
 Covered walkway ({0:0} m) to the nearby station. To leave it out, turn off "Connect to nearby stations" under "Buildings & extras"	站间通道：将修建一条长 {0:0} m、带顶棚的通道，连接本站与附近车站。如不需要，请关闭“建筑与装饰”中的“与附近车站相连”
 No covered walkway to the nearby station: there is a road, track, building or steep slope in between	无法设置通往附近车站的通道：中间有道路、轨道、建筑或陡坡
 As the station is in a trench, its ends were moved to nearby nodes of the track	因为是下沉式车站，已将车站两端对齐到附近的轨道节点
+Note: an end of the station is too close to a track node, so the trench walls and ground beyond the station will be missing. Keep that end at least {0:0} m from the node	注意：车站的一端离轨道节点太近，站外下沉式轨道两侧的墙体和地面会出现缺口。请让这一端与节点至少相距 {0:0} m
 The end of the station was moved to the node where the track layout changes	已将车站端部对齐到轨道排列发生变化的节点
 This version of the game lacks the parts for a station in a trench	此游戏版本缺少下沉式车站所需的部件
 The track is in a tunnel; underground stations are not supported yet (for a trench, lay the track 4 to 11 m below the ground)	轨道位于隧道中，目前还不支持地下车站（若要建造下沉式车站，请将轨道铺设在地面以下 4～11 m）
@@ -24,7 +25,6 @@ There is a road where the hall would go; choose another place for the hall or mo
 Note: a road at ground level is inside the walls of the trench, and the ground under it will be removed; move the road away or make it a bridge	注意：将要挖开的区域内有地面道路。道路下方的地面会消失，请将道路移开或改为桥梁
 A station in a trench cannot have an arched roof; it will be built without one	下沉式车站无法加装大型拱顶，建造时将跳过此项
 A small station with ticket gates only cannot have an arched roof	仅设检票口的小站无法加装大型拱顶
-A station with a footbridge cannot have an arched roof; it will be built without one (turning off "Footbridge" may allow it)	设有跨线天桥的车站无法加装大型拱顶，建造时将跳过此项（关闭“跨线天桥”后或许就能加装拱顶）
 An elevated station cannot have both "Building above the station" and an arched roof; it will be built without the arched roof	高架车站无法同时使用大型拱顶和“车站上方大楼”，建造时将省略拱顶
 At {0:0} m the station is too wide for an arched roof (at most {1:0} m)	车站宽度为 {0:0} m，无法加装大型拱顶（最大 {1:0} m）
 A road or track over the station would block the arched roof. The station will be built without one	车站上方的道路或轨道会与大型拱顶重叠，建造时将省略拱顶
@@ -76,7 +76,6 @@ This station has no stairs to a hall, so no escalators are added	此车站没有
 This hall is too short for escalators running straight to the platforms. Increase "Hall length" or turn off "Stairs inside the station hall"	站房太短，无法设置直达站台的自动扶梯。请增加“站房长度”，或关闭“楼梯设在站房内”
 No columns, as "Column spacing" is set to "None"	“柱间距”为“无”，因此不会设置柱子
 Not for a small station with ticket gates only	不适用于仅设检票口的小站
-Not with a footbridge; turn off "Footbridge" under "Platforms" to use this	不适用于设有跨线天桥的车站。关闭“站台”中的“跨线天桥”后即可使用
 Not with "Building above the station" on an elevated station	高架车站中无法与“车站上方大楼”同时使用
 The station is wider than {0:0} m (now {1:0} m)	车站宽度超过上限，无法使用（当前 {1:0} m，最大 {0:0} m）
 Length: {0:0} m, fixed\nHeight: {1:0.0} to {2:0.0} m above the ground\n	长度：{0:0} m（固定）\n高度：高出地面 {1:0.0}～{2:0.0} m\n
@@ -138,9 +137,7 @@ straight	直线
 tightest radius {0:0} m	最小半径 {0:0} m
 Length {0:0} m{1}, {2}, slope {3:0.0}%	长度 {0:0} m{1}　{2}　坡度 {3:0.0}%
  (the length of this station design)	（此设计的车站长度）
-Elevated station{0} (height {1:0.0} m){2}	高架车站{0}（高 {1:0.0} m）{2}
  over a road	·道路上方
- (subway)	（地铁）
 Platforms: {0}, tracks: 2	{0} 台 2 线
 Original hall shape	按站房原有形状
 Curve too tight (radius {0:0} m, at least {1:0} m for this station)	弯道过急（半径 {0:0} m，此设计的车站需要 {1:0} m 以上）
@@ -176,6 +173,29 @@ Station Forecourt (small)	站前环岛（小）
 Station Forecourt	站前环岛
 Bus and taxi stops, a waiting room and a plaza. Needs {0} along a road.	包含公交与出租车停靠区、候车室和广场。需要一块临街的 {0} 场地。
 UI.Title	Station Maker
+UI.NewsKey	更新内容
+UI.NewsTitle	Station Maker {0} 更新内容
+UI.News1	新增“古典站房”
+UI.News1Text	石砌大厅，配有成排的立柱和修长的窗户。共有 5 种尺寸，7 种车站类型均可选用。
+UI.News2	交叉车站功能扩充
+UI.News2Text	下层轨道现在也可以设为高架。使用“现代站房”时，可将上下两层站台纳入同一座站房。上层轨道还可以加装“大型拱顶”。
+UI.NewsMore	其他新增与改进
+UI.NewsMore1	铺设轨道时，“高度”新增“保持水平”选项
+UI.NewsMore2	预览车站时，车站旁边会显示高度和长度等信息；无法建造时，还会显示原因
+UI.NewsMore3	地面车站现在可以同时使用“跨线天桥”和“大型拱顶”
+UI.NewsMore4	在对向轨道之间设有岛式站台的车站，现在也会建造折返用渡线（适用于“合并为一条”的轨道，已建车站也会自动加上）
+UI.NewsMore5	“铺设轨道”会显示轨道总宽度
+UI.NewsMore6	新增设置，可关闭“车站两侧的铺装”
+UI.NewsMore7	大幅减少预览交叉车站时的卡顿
+UI.NewsFixed	已修复的问题
+UI.NewsFixed1	与模组“Metro Train Through Service”同时使用时，建在铁路轨道上的车站会变成地铁站（已受影响的车站请重新建造）
+UI.NewsFixed2	将 3 条以上轨道“合并为一条”时，中间轨道的接触网会错位
+UI.NewsFixed3	从远处看时，高架车站的立柱会比其他部分先消失
+UI.NewsFixed4	高架轨道较低时，地面会盖住站房的地板
+UI.NewsFixed5	使用其他模组的轨道时，车站会给没有接触网的轨道加上接触网横梁，或只在站内改变轨道的外观
+UI.NewsFixed6	在“合并为一条”的轨道上建造下沉式车站时，站台尽头之外会出现孤立的墙（重新建造后即可消除）
+UI.NewsFixed7	极少数情况下，居民无法前往其中一个站台
+UI.NewsKept	用旧版本建造的车站仍可正常使用（上述变成地铁站的车站除外）。
 UI.GuideKey	使用指南
 UI.GuideBack	上一页
 UI.GuideNext	下一页
@@ -382,6 +402,7 @@ UI.OverRoad	在道路上方建造站房
 UI.OverRoadNote	适用于轨道有一半以上沿着下方道路延伸的情况（高度约 12 m 以上）。
 UI.GreatRoof	大型拱顶
 UI.GreatRoofNote	用一个拱形屋顶覆盖所有轨道和站台（最大宽度 70 m）。
+UI.GreatRoofCross	对于交叉车站，仅覆盖上层轨道和站台。
 UI.Shops	高架下的商店
 UI.ShopsNote	在高架车站的轨道下方建造一排带拱门的商店（低密度商业）。有道路经过的地方会留空。
 UI.Posts	柱间距
@@ -407,6 +428,46 @@ UI.PostSizeNote0	外观简洁的细柱（约 0.4 m）。
 UI.PostSizeNote1	标准粗细的柱子（约 0.6 m）。
 UI.PostSizeNote2	比标准稍粗的柱子（约 0.9 m）。
 UI.PostSizeNote3	与游戏自带高架轨道的柱子一样粗（约 2.3 m）。
+UI.Paving	车站两侧的铺装
+UI.PavingNoteOn	沿车站全长铺装两侧的地面。
+UI.PavingNoteOff	只铺装出入口前的地面，其余地面保持原样。
+UI.ClassicSize	站房大小
+UI.ClassicSize0	小
+UI.ClassicSize1	标准
+UI.ClassicSize2	大
+UI.ClassicSize3	特大
+UI.ClassicSize4	宏伟
+UI.ClassicSizeNote0	宽约 50 m，加上两侧附楼约 80 m。
+UI.ClassicSizeNote1	宽约 62 m，加上两侧附楼约 92 m。
+UI.ClassicSizeNote2	宽约 99 m，加上两侧附楼约 129 m。
+UI.ClassicSizeNote3	宽约 136 m，加上两侧附楼约 208 m。
+UI.ClassicSizeNote4	比“特大”窄，但更高，进深也更大。高约 36 m，进深约 100 m，宽约 47 m，含两侧附楼则约 152 m。需要宽阔平坦的场地。不能建在轨道上方。如果距附楼外端约 24 m 以内有道路，乘客也可以从那里的门进出。
+UI.ClassicWings	两侧附楼
+UI.ClassicWingsNoteOn	在主大厅两侧各加一座较低的附楼。
+UI.ClassicWingsNoteOff	只建主大厅。
+UI.ClassicQuarter	轨道旁站房的朝向
+UI.ClassicQuarter0	标准
+UI.ClassicQuarter1	右转 90°
+UI.ClassicQuarter2	左转 90°
+UI.ClassicQuarterNote0	站房正面（有立柱的一侧）背向轨道。
+UI.ClassicQuarterNote1	从上方看，站房顺时针旋转 90°，正面（有立柱的一侧）朝向轨道延伸的方向。检票口位于站房靠轨道的一端。站房正面一侧需要有道路。
+UI.ClassicQuarterNote2	从上方看，站房逆时针旋转 90°，正面（有立柱的一侧）朝向轨道延伸的方向。检票口位于站房靠轨道的一端。站房正面一侧需要有道路。
+UI.ClassicTurn	轨道上方站房的朝向
+UI.ClassicTurn0	与轨道平行
+UI.ClassicTurn1	与轨道垂直
+UI.ClassicTurnNote0	柱廊正面朝向轨道旁的道路，站房沿轨道延伸。轨道总宽度不超过 60 m 时可用。
+UI.ClassicTurnNote1	站房横跨轨道，柱廊正面朝向轨道延伸的方向。长度由轨道总宽度决定。
+UI.ClassicRear	站房背面
+UI.ClassicRear0	柱廊
+UI.ClassicRear1	简洁
+UI.ClassicRearNote0	背面也设有与正面相同的柱廊。
+UI.ClassicRearNote1	背面为开有一排竖长窗户的平整墙面。
+UI.PlatformHeight	站台高度
+UI.PlatformHeight0	0.85 m
+UI.PlatformHeight1	1.10 m
+UI.PlatformHeightNote0	与游戏自带客车的地板齐平（标准）。
+UI.PlatformHeightNote1	适合地板较高的列车。
+UI.GreatRoofNoteClassic	用绿色钢架和长条玻璃天窗的屋顶覆盖所有轨道和站台。
 UI.FootBridge	跨线天桥
 UI.FootBridgeNote	可从站房或检票口跨越轨道，前往其他站台。
 UI.Doors	站台门
@@ -526,11 +587,21 @@ UI.OneAll	全部
 UI.OneMixed	不一致
 UI.OneRoom	灰色区域可以设置岛式站台。
 UI.OneRoomLow	建造地面车站时，可以在灰色区域设置岛式站台。若要建高架车站，请将间距设为 9.9 m 以上。
-UI.OneFull	间距总和不得超过 60 m。
-UI.OneHigh	铺设高架轨道时，建议间距总和不超过 40 m。否则，轨道会从桥墩两侧向外伸出很远。
+UI.Overall	轨道总宽度
+UI.OverallLines	最左侧与最右侧|轨道的中心间距
+UI.OverallNote	最左侧与最右侧轨道的中心间距
+UI.OneFull	最大 60 m
+UI.OneHighShort	高架时建议不超过 40 m
+UI.OneHigh	铺设高架轨道时，建议轨道总宽度不超过 40 m。否则，轨道会从桥墩两侧向外伸出很远。
 UI.OneWait	正在准备轨道……
 UI.OneFailed	无法按此排列铺设轨道。请通过“报告问题”告诉我们。
 UI.OneNoRoom	若要在中间设置岛式站台，请将间距设为 9.6 m 以上（高架为 9.9 m 以上）。
+UI.Level	高度
+UI.Level0	随地形起伏
+UI.Level1	保持水平
+UI.LevelHint	选择“保持水平”后，即使途中有山丘或谷地，轨道也会保持与起点相同的高度。
+UI.LevelNote	请先在游戏左侧面板中设置高度，再放置起点。轨道会保持与起点相同的高度。若终点接入现有轨道，则从起点到终点以均匀坡度铺设。
+UI.LevelFirst	请先在游戏左侧面板中设置高度，再放置起点。
 UI.TrackNote	高度、弯曲方式和对齐可在左侧面板中更改。
 UI.ToStations	建造车站
 UI.NewLine	新建路线
@@ -589,12 +660,13 @@ UI.Off	关
 Shops under the Tracks	高架下的商店
 Shops under the tracks of a station.	位于车站轨道下方的商店。
 Station Column	站台支柱
+Ground under a Station Hall	站房下方的地面
+Keeps the ground level under the station hall.	使站房下方的地面保持平整。
 A column under an elevated platform.	支撑高架站台的柱子。
 Store Building	车站商店
 A commercial building made with the station.	与车站一同建造的商业楼。
 Building above the Station	车站上方大楼
 A commercial building over the station.	建在车站上方的商业楼。
-Train Station	火车站
 A station made along a track.	沿着轨道建造的车站。
 ticket gates	检票口
 a hall beside the tracks	地面站房
@@ -613,7 +685,7 @@ the ground at the plaza site varies in height by {0:0.0} m (maximum allowed 1.2 
 the outdoor stairs won't fit. Move the entrance farther away from other halls and the end of the platforms, or turn on "Stairs inside the station hall"	室外楼梯放不下。请将站房移到离其他站房和站台两端较远的位置，或开启“楼梯设在站房内”
 a road or building is in the way of the plaza in front of it (16 m × 8 m)	前方广场（16 m × 8 m）的位置有道路或建筑
 Ticket gates cannot be placed: 	无法设置检票口：
-This hall cannot be built: 	无法建造此站房：
+. Alternatively, reduce "Building size" or turn off "Include crossing track"	。也可以调小“站房大小”，或关闭“将交叉轨道纳入车站”
 Only ticket gates will be built because a hall cannot be built beside the tracks: 	无法建造地面站房，将只设检票口：
 there is no platform on that side	那一侧没有站台
 the track curves too sharply for a hall {0:0} m long (a radius of about {1:0} m is needed); place it where the curve is gentler	此处弯道过急，无法建造宽 {0:0} m 的站房（所需的曲线半径约为 {1:0} m）。请选择弯道较缓的位置
@@ -629,9 +701,6 @@ both sidewalks	两侧人行道
 the sidewalk on one side	一侧人行道
 A hall over a road cannot have a "Building above the station"	站房位于道路上方时，无法加建“车站上方大楼”
 A hall over a road cannot have a store building or plaza in front of it	道路上方的站房无法附设站前大楼或广场
-If the hall is over a road, you cannot add a second entrance with a hall or ticket gates (right-click to undo)	道路上方的站房还不能增设第 2 处站房或检票口（可用右键取消）
-If the track were {0:0.0} m higher, the hall could be built over the road	轨道再高 {0:0.0} m，就可以在道路上方建造站房
-A hall over the road needs a sidewalk at least 3.3 m wide, or a flat, empty strip of land about 9 m wide beside the road (plus room for columns on the other side)	若要在道路上方建造站房，需要至少 3.3 m 宽的人行道，或路旁约 9 m 宽的平坦空地（道路另一侧还需留出空间设置柱子）
 Note: on one side, the stairs do not fit on the sidewalk, so they go beside the road (no buildings can be placed there)	注意：有一侧的人行道容不下楼梯，因此楼梯将建在路旁（该处无法再建造其他建筑）
 Note: the stairs do not fit on the sidewalk, so they go beside the road (no buildings can be placed there)	注意：人行道容不下楼梯，因此楼梯将建在路旁（该处无法再建造其他建筑）
 a station cannot be built on the lower track	下层轨道上无法建造车站
@@ -657,12 +726,15 @@ With a height difference of {0:0.0} m or more between the tracks, a transfer flo
 There is no room here for a transfer floor between the upper and lower platforms (the tracks cross at too shallow an angle, or the station is too short)	此处无法在上下站台之间设置换乘层（交叉角度太小，或车站太短）
 PlanKind\tElevated station	PlanKind\t高架车站（高
 PlanKind\tCrossing station, upper track	PlanKind\t交叉车站（上层轨道高
-Lower level: {0:0} m long, {1} platform(s), {2} track(s)	下层车站长 {0:0} m，{1} 台 {2} 线
+{0:0} m long, {1} platform(s), {2} track(s)	长 {0:0} m，{1} 台 {2} 线
+Lower level: 	下层：
+Lower level (elevated): 	下层（高架）：
 , {0} set(s) of ticket gates	、检票口 {0} 处
 the lower track: 	下层轨道：
 the upper track: 	上层轨道：
 a station cannot be placed there	无法建造车站
-the lower track is not at ground level (crossing over an elevated track or a trench is not supported yet)	下层轨道不在地面上（目前还不支持下层为高架或下沉式轨道的交叉车站）
+the lower track is neither at ground level nor elevated (crossing over a trench is not supported yet)	下层轨道既不在地面上，也不是高架轨道（目前还不支持下层为下沉式轨道的交叉车站）
+the track within the station is partly at ground level and partly elevated (it must be entirely one or the other)	车站范围内的轨道一部分在地面上，一部分是高架（必须全部在地面上，或全部为高架）
 the upper and lower platforms cannot be joined by stairs or a passage	无法用楼梯或通道连接上下站台
 Ground along the track is {0:0.0} m higher than the track; level it or choose another place	沿线有一处地面比轨道高 {0:0.0} m。请平整地面或调整位置
 On a slope: the hall is on the side at ground level, and the platforms stand on columns where the ground falls away (up to {0:0.0} m)	坡地车站：站房设在与地面齐平的一侧，地势较低处的站台由立柱支撑（最大落差 {0:0.0} m）
@@ -672,6 +744,7 @@ In a trench, the hall is built over the tracks	因为是下沉式车站，站房
 This hall cannot be built here: 	无法建造此站房：
 Your selection for "Ground station hall" is not available here, so the hall will be built over the tracks: 	无法按所选方案建站，将改在轨道上方建造站房：
 there are no platforms outside the outermost tracks (turn on "Add outer platforms" to add them)	最外侧轨道的外面没有站台（开启“外侧也设站台”后可以建造）
+there are no platforms outside the outermost tracks, because these already have a platform on the inside. To get one outside, place the outermost track less than 9.6 m from its neighbor	最外侧轨道的外面没有站台（因为最外侧轨道使用内侧的站台）。如需在外侧设置站台，请将最外侧轨道与相邻轨道的间距设为小于 9.6 m
 the station is shorter than the hall (a hall {0:0} m long needs a station of at least {1:0} m; now {2:0} m)	车站长度小于站房宽度（站房宽 {0:0} m，车站长度至少应为 {1:0} m，当前为 {2:0} m）
 it is too close to the end of the platforms	离站台端部太近
 there is no room behind the platforms	站台后方没有空间
@@ -723,7 +796,7 @@ This design needs at least {0} tracks (now {1})	此设计的车站需要 {0} 条
 a crossing station	交叉车站
 a station of this design	此设计的车站
 There are {0} tracks side by side here; {1} can have at most {2}, with at most {3:0} m between the outer tracks	这段线路上有 {0} 条并排的轨道。{1}最多可有 {2} 条，且最外侧两条轨道的间距不得超过 {3:0} m
-There is no room for a platform (the tracks are too close together or too far apart, or there are too many)	没有设置站台的空间（轨道间距过窄或过宽，或轨道数量过多）
+There is no room for a platform. A station can have up to {0} tracks, at most {1:0.0} m apart. To fit a platform between two tracks, space them at least {2:0.0} m apart	没有设置站台的空间。一座车站最多可容纳 {0} 条轨道，轨道间距最大为 {1} m。若要在轨道之间设置站台，间距需在 {2} m 以上
 the tracks are in a trench	轨道位于下沉式路段
 Too close to the end of the platforms for a hall over the tracks; choose a place nearer the middle	离站台端部太近，无法在轨道上方建造站房。请选择更靠近中央的位置
 A hall this long needs a station of at least {0:0} m (now {1:0} m)	要建造这么长的站房，车站长度至少应为 {0:0} m（当前为 {1:0} m）
@@ -739,8 +812,7 @@ Elevated station{0}, {1:0.0} m high	高架车站{0}（高 {1:0.0} m）
 In a trench, up to {0:0.0} m deep	下沉式车站（最深 {0:0.0} m）
 On a slope, hall on the ground-level side, up to {0:0.0} m high	坡地车站（站房设在与地面齐平的一侧，最高处离地 {0:0.0} m）
 On the ground	地面车站
- (railway and subway)	（铁路和地铁）
-{0} for {1} track(s)	{0} 台 {1} 线
+{0} (tracks: {1})	{0} 台 {1} 线
 Beyond the track ends (terminus)	轨道尽头
 , {0}-story building above{1}	＋上方大楼 {0} 层{1}
 , {0}	＋{0}
@@ -984,3 +1056,109 @@ Disabled game features: {0} (the mod responsible is unknown)	已停用的游戏�
 Other mods that affect the same features, likely with less impact: {0}. See the zip file created by "Report a problem" for details.	同样涉及这些功能、但影响可能较小的模组：{0} 个。详情请查看“报告问题”生成的 zip 文件。
 Some checks could not be completed.	部分内容未能检查。
 Other mods	其他模组
+UI.Wrap	站房形式
+UI.WrapOn	上下层一体
+UI.WrapOff	仅高架桥下
+UI.WrapNoteOn	将站房延伸至下层站台上方，使上下层站台和楼梯都在同一座建筑内。如有空间，还会在下层轨道的另一侧，以及在此终止的下层轨道末端前方增设检票口。若上层轨道在此终止，上层各站台会在轨道末端前方相连。若同时开启“高架下的商店”，且下层轨道对面就是商店，站房会一直延伸到这家商店旁。
+UI.WrapNoteOff	设有检票口的站房只建在高架桥下。下层站台只设普通雨棚。
+Not available here: 	此处无法使用：
+The station building can't extend over the lower platforms, so it is built only under the elevated track: 	站房无法延伸至下层站台上方，因此只建在高架桥下：
+no stairs directly connect the upper and lower platforms	没有直接连接上下层站台的楼梯
+the upper track is too low	上层轨道过低
+the lower track is too low	下层轨道过低
+the lower platforms are too short	下层站台长度不足
+the tracks cross at too shallow an angle or too close to the end of the platforms	轨道交叉角度太小，或交叉处离站台端部太近
+the height of the ground is not known yet	尚无法获取地面高度
+the ground beside the lower platforms is too high	下层站台旁的地面过高
+the ground beside the lower platforms is too low	下层站台旁的地面过低
+the ground under the lower platforms is {0:0.0} m above the station's ground floor; level the ground to use this	下层站台下方的地面比站房一层地板高 {0:0.0} m，平整地面后即可使用
+the ground under the lower platforms is {0:0.0} m below the station's ground floor; level the ground to use this	下层站台下方的地面比站房一层地板低 {0:0.0} m，平整地面后即可使用
+the ground under the lower platforms is underwater	下层站台下方的地面被水淹没
+the ground between the station building and the lower platforms is {0:0.0} m above the station's ground floor; level the ground to use this	站房与下层站台之间的地面比站房一层地板高 {0:0.0} m，平整地面后即可使用
+the ground between the station building and the lower platforms is {0:0.0} m below the station's ground floor; level the ground to use this	站房与下层站台之间的地面比站房一层地板低 {0:0.0} m，平整地面后即可使用
+a road is too close	离道路太近
+another track is too close	离其他轨道太近
+a building is too close	离建筑太近
+, one building for both levels	，上下层共用一座站房
+, one building for both levels (ticket gates on both sides of the tracks)	，上下层共用一座站房（轨道两侧均设检票口）
+the tracks end too far from the crossing	轨道末端离交叉处太远
+the tracks end directly under the upper level	轨道末端位于车站上层正下方
+the gates would be too close to the station hall	离站房太近
+the gates would be too close to the edge of the map	离地图边缘太近
+the ground beyond the tracks is underwater	轨道末端前方的地面被水淹没
+the ground beyond the tracks is not level	轨道末端前方的地面不平整
+, one building for both levels (with stairs from the lower platforms straight down to the ground floor)	，上下层共用一座站房（设有从下层站台直通一楼的楼梯）
+, one building for both levels (no room for stairs from the lower platforms straight down to the ground floor, so passengers there leave via the upper level)	，上下层共用一座站房（空间不足，无法设置从下层站台到一楼的楼梯，下层乘客需经上层出站）
+, one building for both levels (plus ticket gates beyond the end of the lower tracks)	，上下层共用一座站房（轨道末端前方也设检票口）
+No ticket gates can be built beyond the end of the lower tracks: 	下层轨道末端前方无法设置检票口：
+the edge of the map is too close	离地图边缘太近
+the ground beyond the tracks is too high	轨道末端前方的地面过高
+Can't connect the upper platforms beyond the end of the tracks: 	上层站台无法在轨道末端前方相连：
+ (joined beyond the end of the tracks)	（在轨道末端前方相连）
+it would be right above the lower station	会位于下层车站的正上方
+Only for a hall over the tracks	仅适用于建在轨道上方的站房
+For a hall across the tracks, the size depends on the width of the tracks	与轨道垂直时，站房大小由轨道总宽度决定
+Not for a hall over the tracks	不适用于轨道上方的站房
+The total width of the tracks is more than {0:0} m, so this is set to "Across tracks" automatically	轨道总宽度超过 {0} m，将自动设为“与轨道垂直”
+The stairs in this hall double back halfway, so no escalators are added	此站房的楼梯中途折返，因此不设自动扶梯
+it is too close to the end of the platforms ({0:0} m of platform is needed on each side)	离站台端部太近（两侧各需要 {0:0} m 站台）
+the track curves too sharply for a hall {0:0} m long	轨道弯道过急，无法建造长 {0:0} m 的站房
+the track is too steep for a hall {0:0} m long	轨道坡度过大，无法建造长 {0:0} m 的站房
+the ground there is {0:0.0} m {1} the track (at most 2 m)	站房处的地面比轨道{1} {0:0.0} m（最多 2 m）
+above	高
+below	低
+The hall cannot be built over the tracks: 	无法在轨道上方建造站房：
+the track curves too sharply for a hall {0:0} m wide	轨道弯道过急，无法建造宽 {0:0} m 的站房
+it is too close to the platforms of the lower station	离下层车站的站台太近
+the ground there differs in height from the hall floor by {0:0.0} m (at most 2 m)	站房处的地面与站房地板的高度相差 {0:0.0} m（最多 2 m）
+Elevated stations in the Classic style can have only one hall	古典风格的高架车站只能有一座站房
+A hall over the tracks cannot be placed here: 	此处无法设置轨道上方的站房：
+the track is too steep for a hall {0:0} m wide	轨道坡度过大，无法建造宽 {0:0} m 的站房
+the ground there is {0:0.0} m {1} the plaza in front (at most 2 m)	站房所在处的地面比站前广场{1} {0:0.0} m（最多 2 m）
+The total width of the tracks is too large for a classic hall over a trench. Reduce it to {0:0} m or less (now {1:0.0} m), or choose "Modern station"	轨道总宽度过大，无法在下沉式车站的轨道上方建造古典站房。请将宽度控制在 {0} m 以内（目前为 {1} m），或选择“现代站房”
+the ground there is {0:0.0} m higher or lower than at the front (at most {1:0.0} m)	该侧与站房正面一侧的地面高差为 {0:0.0} m（最多 {1:0.0} m）
+a building is in the way of the steps	台阶的位置有建筑物
+a road or track is in the way of the steps	台阶的位置有道路或轨道
+The trench is too shallow for a classic hall (the ground in front is {0:0.0} m above the track; at least {1:0.0} m is needed). Lower the track or choose "Modern station"	下沉深度不足，无法建造古典站房（站前地面比轨道高 {0:0.0} m，至少需要 {1:0.0} m）。请降低轨道或选择“现代站房”
+the ground is too high there	该侧地面过高
+the ground there is too low for the steps	该侧地面过低，无法修建台阶
+Where the platforms stand on columns, the tracks are too close together for a platform to fit. Move them further apart or choose another place	在站台由立柱支撑的路段，轨道间距过窄，无法容纳站台。请加大间距，或另选位置
+The direction of a hall beyond the track ends cannot be changed	建在轨道尽头的站房无法改变朝向
+Only for a hall beside the tracks	仅适用于建在轨道旁的站房
+Can only be changed when "Hall direction (beside tracks)" is set to "Standard"	仅当“轨道旁站房的朝向”为“标准”时才能更改
+a station can have only one hall turned by 90°	每座车站只能有一座旋转 90° 的站房
+the ground under the tracks beside the hall is uneven; level the ground first	站房旁轨道下方的地面不平整，请先平整地面
+too close to the end of the platforms for a hall of this size	离站台端部太近，无法设置此尺寸的站房
+it is too close to the end of the platforms ({0:0} m of platform is needed on the side the hall faces, and {1:0} m on the other)	离站台端部太近（站房正面一侧需要 {0:0} m 站台，另一侧需要 {1:0} m）
+Elevated station{0} (height {1:0.0} m)	高架车站{0}（高 {1:0.0} m）
+Station	车站
+ If the hall is over the road, you cannot add another hall or ticket gates (right-click to undo).	在道路上方建造站房时，不能再增设一处站房或检票口（可用右键取消）。
+ To build the hall over the road, at least half of the station must run along it.	要在道路上方建造站房，车站至少一半的长度须沿道路延伸。
+ The track must also be {0:0.0} m higher.	轨道也需要再抬高 {0:0.0} m。
+ Raise the track by {0:0.0} m to build the hall over the road.	将轨道再抬高 {0:0.0} m，就可以在道路上方建造站房。
+ To build the hall over the road, you need a sidewalk at least 3.3 m wide or a flat, empty strip of land about 9 m wide beside the road (plus room for columns on the other side).	要在道路上方建造站房，需要至少 3.3 m 宽的人行道，或路旁约 9 m 宽的平坦空地（道路另一侧还需留出空间设置柱子）。
+ Turn on "Station hall over a road".	请开启“在道路上方建造站房”。
+ Also turn on "Station hall over a road".	另外，请开启“在道路上方建造站房”。
+A road or track runs under the station hall.	站房下方有道路或轨道通过。
+ Alternatively, move the station or reduce "Hall length"	也可以移动车站，或缩短“站房长度”
+ Alternatively, move the station	也可以移动车站
+there is no place near the crossing for a hall {0:0} m wide: 	交叉处附近没有合适的位置建造宽 {0:0} m 的站房：
+the selected section of the upper track is too short for a hall {0:0} m wide. Extend the selection so that one end is at least {1:0} m from the crossing	在上层轨道上选定的区段太短，无法设置宽 {0:0} m 的站房。请延长所选区段，使其中一端距交叉处至少 {1:0} m
+. Reduce "Building size" or turn off "Include crossing track"	。请调小“站房大小”，或关闭“将交叉轨道纳入车站”
+the station must be at least {0:0} m long (now {1:0} m)	车站长度至少应为 {0:0} m（当前为 {1:0} m）
+A "Grand" hall cannot be built over the tracks. Set "Building size" to "Huge" or smaller, or have the hall built beside the tracks	“宏伟”站房不能建在轨道上方。请将“站房大小”设为“特大”或更小，或将站房设在轨道旁
+A hall {0:0} m wide does not fit here: 	此处无法设置宽 {0:0} m 的站房：
+. Reduce "Building size" or choose another place	。请调小“站房大小”，或更换位置
+This hall cannot be built: 	无法建造此站房：
+ Lower the track by {0:0.0} m to build the hall over the road.	将轨道降低 {0:0.0} m，就可以在道路上方建造站房。
+Working out the station with the crossing track…	正在计算包含交叉轨道的车站…
+Length {0}, platforms {1}	长 {0}，站台 {1}
+Trains that fit: {0}	可容纳的列车：{0}
+a "Grand" hall turned sideways can only be built where its back wall fits against the lower platform	横向的“宏伟”站房只能建在其背面紧贴下层站台的位置
+The back wall of the hall will fit against the lower platform, with doors opening directly onto it	站房背面将紧贴下层站台，并设有直通站台的出入口
+a "Grand" hall turned sideways needs tracks that cross at nearly a right angle (90° ± {0:0}°; now {1:0.0}°)	横向的“宏伟”站房只能建在上下两层轨道近乎垂直相交（90° ± {0:0}°）的地方（目前为 {1:0.0}°）
+the lower platform does not reach the back of the hall. Extend the lower track or the selected section	下层站台没有延伸到站房背面。请延长下层轨道或所选区段
+the tracks behind the hall curve or change spacing. Make them cross where they are straight and the spacing is constant	站房后方的轨道不直，或轨道间距有变化。请让上下两层轨道在笔直且间距不变的路段相交
+, {0} door{1} at the back of the hall	、站房背面出入口 {0} 处
+the lower platform is {0:0.0} m below ground level at the hall site. Lower the ground under the hall or raise the lower track	下层站台比站房所在的地面低 {0:0.0} m。请降低站房处的地面，或抬高下层轨道
+the lower platform is {0:0.0} m above ground level at the hall site (limit: {1:0.0} m). Raise the ground under the hall or move the lower track down	下层站台比站房所在的地面高 {0:0.0} m（上限为 {1:0.0} m）。请抬高站房处的地面，或降低下层轨道

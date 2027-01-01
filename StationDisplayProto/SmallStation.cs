@@ -39,7 +39,7 @@ namespace StationDisplayProto
             TerrainHeightData heights = m_Terrain.GetHeightData();
             if (!heights.isCreated) return;
             Profile(ref heights, line, plan, out float off, out _, out _, out bool ground);
-            if (math.abs(off) <= MaxOffGround) m_Entry = entry;
+            if (math.abs(off) <= MaxOffGround || m_Role == Role.Lower) m_Entry = entry;       // the lower one of two has no hall, wherever it is
             else if (m_Role == Role.None && off < 0f && ground) { m_Slope = true; m_SlopeEntry = entry; }
         }
 
@@ -56,11 +56,23 @@ namespace StationDisplayProto
                 if (OwnHouse) Refuse("この駅舎を建てられません：" + ja, En("This hall cannot be built here: ") + en);
                 else Tell((m_Entry == 1 ? "地上駅舎を建てられない" : "改札口だけの駅にできない") + "ので、線路の上に駅舎を建てます：" + ja, En("Your selection for \"Ground station hall\" is not available here, so the hall will be built over the tracks: ") + en, TooltipColor.Warning);
             }
+            if (!plan.LeftSide && !plan.RightSide && Settings.Outside)
+            {
+                // it is on, but islands serve the outermost tracks already
+                Not("一番外側の線路の外に、ホームがありません（一番外側の線路は、内側のホームを使うためです。外側に付けるには、となりの線路との間隔を 9.6 m 未満にしてください）", En("there are no platforms outside the outermost tracks, because these already have a platform on the inside. To get one outside, place the outermost track less than 9.6 m from its neighbor"));
+                return null;
+            }
             if (!plan.LeftSide && !plan.RightSide) { Not("一番外側の線路の外に、ホームがありません（「外側にもホームを置く」をオンにすると作れます）", En("there are no platforms outside the outermost tracks (turn on \"Add outer platforms\" to add them)")); return null; }
             float side = math.min(-line.Z0, line.Z1);
+            if (m_Classic != null && m_Entry == 1) m_Ahead = m_Classic.Ahead;
             if (side < ModernStation.GateSide || m_Entry == 1 && side < ModernStation.SideOf(m_Ahead))
             {
                 float needs = 2f * ModernStation.SideOf(m_Ahead);
+                if (m_Classic != null && m_Entry == 1)
+                {
+                    NoClassicHouse(bent, plan, line.Length < needs ? ($"{needs:0} m 以上の駅が必要です（今は {line.Length:0} m）", En($"the station must be at least {needs:0} m long (now {line.Length:0} m)")) : ("ホームの端に近すぎます", En("it is too close to the end of the platforms")));
+                    return null;
+                }
                 if (m_Entry == 1 && m_Ahead != null && line.Length < needs) Not($"駅が駅舎より短いです（長さ {m_Ahead.Half * 2f:0} m の駅舎には {needs:0} m 以上の駅が必要。今は {line.Length:0} m）", En($"the station is shorter than the hall (a hall {m_Ahead.Half * 2f:0} m long needs a station of at least {needs:0} m; now {line.Length:0} m)"));
                 else Not("ホームの端に近すぎます", En("it is too close to the end of the platforms"));
                 return null;
@@ -75,7 +87,7 @@ namespace StationDisplayProto
             bool refused = !m_Allowed;
             m_Allowed = allowed;
             for (int i = first; refused && i < m_Lines.Count; i++) { Line l = m_Lines[i]; l.Color = TooltipColor.Warning; m_Lines[i] = l; }
-            if (refused && OwnHouse) { m_Allowed = false; for (int i = first; i < m_Lines.Count; i++) { Line l = m_Lines[i]; l.Color = TooltipColor.Error; m_Lines[i] = l; } return null; }      // told already
+            if (refused && (OwnHouse || m_NoHouse)) { m_Allowed = false; for (int i = first; i < m_Lines.Count; i++) { Line l = m_Lines[i]; l.Color = TooltipColor.Error; m_Lines[i] = l; } return null; }      // told already
             if (refused) { Not("ホームの裏に場所がありません", En("there is no room behind the platforms")); return null; }
 
             // the bridge: on the side where there is room for the longer kind, which leaves room for further ways in

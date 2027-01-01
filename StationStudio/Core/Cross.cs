@@ -15,7 +15,7 @@ namespace StationStudio
     public sealed partial class Cross
     {
         /// <summary>What is kept of it: the lower platforms, which stairs there are (lower platform, side of the upper station), and at which aisle of the hall the way to the near platform begins (1 right, -1 left, 0 = there is none).</summary>
-        public sealed class Record { public StationShape Lower; public List<(int Platform, int Side)> Stairs = new List<(int, int)>(); public int Door; /* the floor between, over the lower track; 0 = none. And those of its legs that are left out */ public float Mid; public List<int> Without = new List<int>(); /* its own ways in from the street */ public List<Entry> Gates = new List<Entry>(); /* over the lower tracks, beside these */ public List<Span> Bridges = new List<Span>(); }
+        public sealed class Record { /* the hall across the end of the lower tracks */ public EndHall? Ending; /* the building goes on up to the shops there, see Lobby.cs */ public Lobby? Lobby; public StationShape Lower; public List<(int Platform, int Side)> Stairs = new List<(int, int)>(); public int Door; /* the floor between, over the lower track; 0 = none. And those of its legs that are left out */ public float Mid; public List<int> Without = new List<int>(); /* its own ways in from the street */ public List<Entry> Gates = new List<Entry>(); /* over the lower tracks, beside these */ public List<Span> Bridges = new List<Span>(); /* one building round both, see CrossWrap.cs, and its hall on the other side */ public bool Wrap; public Entry? Far; /* the building carries the viaducts: no columns in it or in its walls */ public bool Clear; /* and stairs from the lower platforms to the ground in it, see CrossDown.cs */ public Descent? Down; /* the back of a grand hall along the nearer lower platform: how much it is turned for that, see CrossRear.cs */ public float? Rear; }
 
         /// <summary>A covered stair, in the frame of the lower station: x across it, z along it. t: metres along the stair from its top.</summary>
         public sealed class Stair
@@ -66,12 +66,13 @@ namespace StationStudio
 
         public Cross(StationShape upper, Record kept)
         {
-            StationShape own = kept.Lower; if (!own.Shut || !upper.Elevated || !upper.Inside || upper.Sections.Count != 1 || upper.Over != null || upper.Tower != 0 || own.Bridge != 0f && kept.Stairs.Count > 0) throw new ArgumentException("cross");
-            Kept = new Record { Lower = StationShape.Parse(own.ToText()), Door = kept.Door, Mid = kept.Mid }; Kept.Stairs.AddRange(kept.Stairs); Kept.Without.AddRange(kept.Without); Kept.Gates.AddRange(kept.Gates); Kept.Bridges.AddRange(kept.Bridges); CheckEntries(); CheckBridges(); _upper = upper; _up = upper.Bent; _low = Lower.Bent; _above = new Survey(upper.Line); _under = new Survey(Lower.Line);
+            StationShape own = kept.Lower; if (!own.Shut || own.Raised != null && (kept.Door != 0 || kept.Far != null || kept.Ending != null || kept.Gates.Count > 0 || kept.Bridges.Count > 0) || !upper.Elevated || !upper.Inside || upper.Sections.Count != 1 || upper.Over != null || upper.Tower != 0 || own.Bridge != 0f && kept.Stairs.Count > 0) throw new ArgumentException("cross");
+            Kept = new Record { Lower = StationShape.Parse(own.ToText()), Door = kept.Door, Mid = kept.Mid, Wrap = kept.Wrap, Far = kept.Far, Ending = kept.Ending, Lobby = kept.Lobby, Clear = kept.Clear, Down = kept.Down, Rear = kept.Rear }; Kept.Stairs.AddRange(kept.Stairs); Kept.Without.AddRange(kept.Without); Kept.Gates.AddRange(kept.Gates); Kept.Bridges.AddRange(kept.Bridges); CheckEntries(); CheckBridges(); _upper = upper; _up = upper.Bent; _low = Lower.Bent; _above = new Survey(upper.Line); _under = new Survey(Lower.Line);
             if (kept.Mid != 0f) { Middle = RoomOf(kept.Mid) ?? throw new ArgumentException("cross: no floor between"); if (kept.Without.Exists(i => i < 0 || i >= Middle.Legs.Count)) throw new ArgumentException("cross: legs"); } else if (kept.Without.Count > 0) throw new ArgumentException("cross: legs");
             if (kept.Stairs.Distinct().Count() != kept.Stairs.Count) throw new ArgumentException("cross: twice the same stair");
             Stairs = kept.Stairs.Select(p => StairOf(p.Platform, p.Side) ?? throw new ArgumentException("cross: a stair does not fit")).ToArray(); if (kept.Door != 0) Door = DoorOf(kept.Door) ?? throw new ArgumentException("cross: no way to the near platform");
             if (!Reached(Lower, Stairs.Select(t => t.Platform), Door?.Platform ?? -1)) throw new ArgumentException("cross: a platform without a way in");
+            if (Kept.Lobby is Lobby l && Middle != null) Middle.To = l.To; if (Kept.Wrap) Around = WrapOf(out string why, Give) ?? throw new ArgumentException("cross: no building round it, " + why); CheckLobby(Give); CheckDown(Give); CheckRear(Give);
         }
 
         static bool Reached(StationShape lower, IEnumerable<int> stairs, int door)
@@ -110,13 +111,21 @@ namespace StationStudio
         /// <summary>How far a place in the map is beyond the outer edge of the upper platform on that side.</summary>
         float BeyondUpper(Vector3 p, int side, out float z) { _above.Locate(p, out float x, out _, out z, 500f); if (Middle != null) return side * x - (side > 0 ? Middle.X1 : -Middle.X0); Layout plan = _upper.Plan; return side * (x - plan.At(side > 0 ? plan.Platforms[plan.Platforms.Length - 1].X1 : plan.Platforms[0].X0, Math.Clamp(z, _up.Z0, _up.Z1))); }
 
+        readonly Dictionary<int, float> _meets = new Dictionary<int, float>();
+        /// <summary>Where the middle of the upper track passes over the stairs of a lower platform: asked for on both sides, with and without a floor between.</summary>
+        float Meets(int platform, float stair, StationSpec low)
+        {
+            if (_meets.TryGetValue(platform, out float from)) return from; from = float.NaN; float best = float.MaxValue;
+            for (float z = low.Z0; z <= low.Z1; z += 1f) if (_above.Locate(Low(stair, 0f, z), out float x, out _, out float at, 0f, 12f) && at > _up.Z0 && at < _up.Z1 && MathF.Abs(x) < best) { best = MathF.Abs(x); from = z; }
+            return _meets[platform] = best > 1f ? float.NaN : from;
+        }
+
         Stair StairOf(int platform, int side)
         {
             Layout plan = _upper.Plan; if (platform < 0 || platform >= Lower.Plan.Platforms.Length || side != 1 && side != -1 || Middle == null && !(side > 0 ? plan.RightSide : plan.LeftSide)) return null;
             Layout.Platform o = Lower.Plan.Platforms[platform]; StationSpec low = Lower.Spec, up = _upper.Spec; var s = new Stair { Platform = platform, Side = side, X0 = o.StairX - Half, X1 = o.StairX + Half };
             // the lower platform goes on under the edge of the upper one: from the place under its middle outwards
-            float from = float.NaN, best = float.MaxValue; for (float z = low.Z0; z <= low.Z1; z += 1f) { _above.Locate(Low(o.StairX, 0f, z), out float x, out _, out float at, 500f); if (at > _up.Z0 && at < _up.Z1 && MathF.Abs(x) < best) { best = MathF.Abs(x); from = z; } }
-            if (float.IsNaN(from) || best > 1f) return null; s.Dir = BeyondUpper(Low(o.StairX, 0f, from + 1f), side, out _) > BeyondUpper(Low(o.StairX, 0f, from - 1f), side, out _) ? 1 : -1;
+            float from = Meets(platform, o.StairX, low); if (float.IsNaN(from)) return null; s.Dir = BeyondUpper(Low(o.StairX, 0f, from + 1f), side, out _) > BeyondUpper(Low(o.StairX, 0f, from - 1f), side, out _) ? 1 : -1;
             float Where(float x, float beyond)
             {
                 float z = from; int i = 0; for (; i < 400 && BeyondUpper(Low(x, 0f, z), side, out _) < beyond; i++) z += s.Dir * 0.25f; if (i == 400) return float.NaN;
@@ -141,7 +150,7 @@ namespace StationStudio
 
         Way DoorOf(int side)
         {
-            Layout plan = _upper.Plan, under = Lower.Plan; StationSpec up = _upper.Spec, low = Lower.Spec; if (side != _upper.Front && !_upper.Back) return null;
+            Layout plan = _upper.Plan, under = Lower.Plan; StationSpec up = _upper.Spec, low = Lower.Spec; if (side != _upper.Front && !_upper.Back || Lower.Raised != null) return null;
             if (!_under.Locate(Up(0f, 0f, 0f), out float near, out _, out _, 500f)) return null; int to = MathF.Sign(near); if (to == 0 || !(to > 0 ? under.RightSide : under.LeftSide)) return null;
             var w = new Way { Side = side, Platform = to > 0 ? under.Platforms.Length - 1 : 0, Floor = up.Floor }; Layout.Platform o = under.Platforms[w.Platform]; float edge = to > 0 ? o.X1 : o.X0;
             float Before(float x, float z, out float at) { _under.Locate(Up(x, 0f, z), out float across, out _, out at, 500f); return to * (across - under.At(edge, Math.Clamp(at, _low.Z0, _low.Z1))); }
@@ -164,14 +173,14 @@ namespace StationStudio
 
         public string[] ToLines()
         {
-            string[] own = Lower.ToText().Split(new[] { '\n' }, StringSplitOptions.RemoveEmptyEntries); return new[] { string.Format(CultureInfo.InvariantCulture, "cross {0} door {1} stairs {2}", own.Length, Kept.Door > 0 ? "right" : Kept.Door < 0 ? "left" : "none", Kept.Stairs.Count == 0 ? "none" : string.Join(" ", Kept.Stairs.Select(p => string.Format(CultureInfo.InvariantCulture, "{0}:{1}", p.Platform, p.Side > 0 ? "right" : "left")))) + (Kept.Mid == 0f ? "" : string.Format(CultureInfo.InvariantCulture, " mid {0}", Kept.Mid) + string.Concat(Kept.Without.Select(i => string.Format(CultureInfo.InvariantCulture, " {0}", i)))) + EntriesText() + BridgesText() }.Concat(own).ToArray();
+            string[] own = Lower.ToText().Split(new[] { '\n' }, StringSplitOptions.RemoveEmptyEntries); return new[] { string.Format(CultureInfo.InvariantCulture, "cross {0} door {1} stairs {2}", own.Length, Kept.Door > 0 ? "right" : Kept.Door < 0 ? "left" : "none", Kept.Stairs.Count == 0 ? "none" : string.Join(" ", Kept.Stairs.Select(p => string.Format(CultureInfo.InvariantCulture, "{0}:{1}", p.Platform, p.Side > 0 ? "right" : "left")))) + (Kept.Mid == 0f ? "" : string.Format(CultureInfo.InvariantCulture, " mid {0}", Kept.Mid) + string.Concat(Kept.Without.Select(i => string.Format(CultureInfo.InvariantCulture, " {0}", i)))) + EntriesText() + BridgesText() + RearText() + WrapText() }.Concat(own).ToArray();
         }
 
         public static Record Parse(string[] lines, ref int at)
         {
             string[] w = lines[at++].Split(' '); if (w.Length < 6 || w[0] != "cross" || w[2] != "door" || w[4] != "stairs" || !int.TryParse(w[1], NumberStyles.None, CultureInfo.InvariantCulture, out int count) || count < 6 || at + count > lines.Length) throw new InvalidDataException("cross");
             int Hand(string s) => s == "right" ? 1 : s == "left" ? -1 : throw new InvalidDataException("cross"); var r = new Record { Door = w[3] == "none" ? 0 : Hand(w[3]) };
-            ParseBridges(r, ref w); ParseEntries(r, ref w); int mid = Array.IndexOf(w, "mid"); if (mid > 0) { if (mid + 1 >= w.Length || !float.TryParse(w[mid + 1], NumberStyles.Float, CultureInfo.InvariantCulture, out r.Mid) || !(r.Mid > 1f)) throw new InvalidDataException("cross"); foreach (string p in w.Skip(mid + 2)) r.Without.Add(int.Parse(p, NumberStyles.None, CultureInfo.InvariantCulture)); w = w.Take(mid).ToArray(); if (w.Length < 6) throw new InvalidDataException("cross"); }
+            ParseWrap(r, ref w); ParseRear(r, ref w); ParseBridges(r, ref w); ParseEntries(r, ref w); int mid = Array.IndexOf(w, "mid"); if (mid > 0) { if (mid + 1 >= w.Length || !float.TryParse(w[mid + 1], NumberStyles.Float, CultureInfo.InvariantCulture, out r.Mid) || !(r.Mid > 1f)) throw new InvalidDataException("cross"); foreach (string p in w.Skip(mid + 2)) r.Without.Add(int.Parse(p, NumberStyles.None, CultureInfo.InvariantCulture)); w = w.Take(mid).ToArray(); if (w.Length < 6) throw new InvalidDataException("cross"); }
             if (w[5] != "none") foreach (string p in w.Skip(5)) { string[] q = p.Split(':'); if (q.Length != 2) throw new InvalidDataException("cross"); r.Stairs.Add((int.Parse(q[0], NumberStyles.None, CultureInfo.InvariantCulture), Hand(q[1]))); }
             if (lines.Skip(at).Take(count).Any(l => l.StartsWith("cross ", StringComparison.Ordinal))) throw new InvalidDataException("cross");      // the lower one has none of its own
             r.Lower = StationShape.Parse(string.Join("\n", lines.Skip(at).Take(count))); at += count; return r;

@@ -126,6 +126,7 @@ namespace StationDisplayProto
                 if (!EntityManager.HasComponent<CollisionVolumeData>(e)) EntityManager.AddComponentData(e, new CollisionVolumeData { m_Size = inRoad ? new float3(1f, 4f, 1f) : new float3(station.m_LotWidth * 8f - 0.4f, 4f, station.m_LotDepth * 8f - 0.4f) });
                 var parts = new HashSet<Entity> { e };
                 foreach (var (post, _) in info.Posts) if (m_Prefabs.TryGetEntity(post, out Entity p)) parts.Add(p);
+                foreach (var (ground, _) in info.Grounds) if (m_Prefabs.TryGetEntity(ground, out Entity p)) parts.Add(p);
                 if (!m_Joined.TryGetValue(e, out HashSet<Entity> before) || !before.SetEquals(parts)) { m_Joined[e] = parts; m_AllJoined = null; }
             }
             catch (Exception x)

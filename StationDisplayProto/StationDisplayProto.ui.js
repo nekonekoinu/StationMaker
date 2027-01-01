@@ -3,7 +3,7 @@
  *
  * Id: StationDisplayProto
  * Author: nekonekoinu
- * Version: 0.86.6
+ * Version: 0.99.19
  * Dependencies:
  *
  * (The game reads the lines above up to the first one without a colon; "Dependencies:" must be there, even empty.)
@@ -30,6 +30,8 @@ const active$ = bindValue(GROUP, "active", false);
 const topIcon$ = bindValue(GROUP, "topIcon", true);
 const barIcon$ = bindValue(GROUP, "barIcon", true);
 const guide$ = bindValue(GROUP, "guide", false);
+const news$ = bindValue(GROUP, "news", false);
+const version$ = bindValue(GROUP, "version", "");
 const guideAgain$ = bindValue(GROUP, "guideAgain", false);
 const longest$ = bindValue(GROUP, "longest", LONGEST);
 const cars$ = bindValue(GROUP, "cars", "");
@@ -61,6 +63,7 @@ const canAbreast$ = bindValue(GROUP, "canAbreast", false);
 const count$ = bindValue(GROUP, "count", 1);
 const gap$ = bindValue(GROUP, "gap", 8);
 const one$ = bindValue(GROUP, "one", "");
+const level$ = bindValue(GROUP, "level", false);
 const crossing$ = bindValue(GROUP, "crossing", "");
 const chosen$ = bindValue(GROUP, "chosen", 0);
 const stage$ = bindValue(GROUP, "stage", 0);
@@ -71,12 +74,19 @@ const further$ = bindValue(GROUP, "further", 0);
 const atEnd$ = bindValue(GROUP, "atEnd", 0);
 const plan$ = bindValue(GROUP, "plan", "");
 const notes$ = bindValue(GROUP, "notes", "");
+const tagAt$ = bindValue(GROUP, "tagAt", "");
 const inside$ = bindValue(GROUP, "inside", true);
 
 const hall$ = bindValue(GROUP, "hall", 0);
 const posts$ = bindValue(GROUP, "posts", 0);
 const postSize$ = bindValue(GROUP, "postSize", 1);
 const postShape$ = bindValue(GROUP, "postShape", 0);
+const classicSize$ = bindValue(GROUP, "classicSize", 1);
+const classicWings$ = bindValue(GROUP, "classicWings", true);
+const classicTurn$ = bindValue(GROUP, "classicTurn", 0);
+const classicQuarter$ = bindValue(GROUP, "classicQuarter", 0);
+const classicRear$ = bindValue(GROUP, "classicRear", 0);
+const platformHeight$ = bindValue(GROUP, "platformHeight", 0);
 const tower$ = bindValue(GROUP, "tower", 0);
 const links$ = bindValue(GROUP, "links", false);
 const overRoad$ = bindValue(GROUP, "overRoad", true);
@@ -87,11 +97,13 @@ const single$ = bindValue(GROUP, "single", false);
 const singleSide$ = bindValue(GROUP, "singleSide", 0);
 const mall$ = bindValue(GROUP, "mall", 0);
 const greatRoof$ = bindValue(GROUP, "greatRoof", false);
+const paving$ = bindValue(GROUP, "paving", true);
 const doors$ = bindValue(GROUP, "doors", false);
 const turning$ = bindValue(GROUP, "turning", true);
 const joined$ = bindValue(GROUP, "joined", true);
 const escalators$ = bindValue(GROUP, "escalators", true);
 const footBridge$ = bindValue(GROUP, "footBridge", true);
+const wrap$ = bindValue(GROUP, "wrap", true);
 const shops$ = bindValue(GROUP, "shops", false);
 
 const send = (name, ...args) => {
@@ -162,10 +174,12 @@ const Card = ({ number, title, side, width, last, children }) => h("div", {
 }, title ? h("div", { style: row({ fontSize: "13rem", marginBottom: "7rem", paddingLeft: "2rem", color: HEAD, flexShrink: 0 }) },
     number ? h("div", { style: row({ justifyContent: "center", width: "18rem", height: "18rem", marginRight: "7rem", borderRadius: "9rem", fontSize: "12rem", fontWeight: "bold", color: INK, backgroundColor: ACCENT, flexShrink: 0 }) }, number) : null, h("div", { style: { flexGrow: 1 } }, title), side || null) : null, children);
 
-// why: it has no effect now, for this reason.
-const Field = ({ title, note, why, children, gap, tight }) => h("div", { style: { boxSizing: "border-box", marginBottom: gap || (tight ? "4rem" : "5rem"), paddingTop: tight ? "3rem" : "6rem", paddingBottom: tight ? "3rem" : "6rem", paddingLeft: "9rem", paddingRight: "8rem", borderRadius: "6rem", backgroundColor: FIELD, flexShrink: 0 } },
-    h("div", { style: row({ minHeight: "24rem" }) }, h("div", { style: { flexGrow: 1, flexShrink: 1, fontSize: "14rem", color: why ? "rgba(240, 251, 255, 0.4)" : TEXT } }, title), children),
-    why || note ? h("div", { style: { marginTop: tight ? "0" : "2rem", fontSize: "12rem", color: why ? "rgba(222, 190, 120, 0.9)" : SOFT } }, why || note) : null);
+// why: it has no effect now, for this reason. wrong: nothing can be built with it as it is now.
+const Field = ({ title, note, why, wrong, children, gap, tight }) => h("div", { style: { boxSizing: "border-box", marginBottom: gap || (tight ? "4rem" : "5rem"), paddingTop: tight ? "3rem" : "6rem", paddingBottom: tight ? "3rem" : "6rem", paddingLeft: "9rem", paddingRight: "8rem", borderRadius: "6rem", backgroundColor: FIELD, flexShrink: 0 } },
+    // where the title and the buttons do not fit side by side, the buttons go below it
+    h("div", { style: row({ minHeight: "24rem", flexWrap: "wrap" }) }, h("div", { style: { flexGrow: 1, flexShrink: 1, fontSize: "14rem", marginRight: "4rem", color: why ? "rgba(240, 251, 255, 0.4)" : TEXT } }, title),
+        h("div", { style: row({ flexGrow: 1, flexShrink: 0, justifyContent: "flex-end" }) }, children)),
+    why || wrong || note ? h("div", { style: { marginTop: tight ? "0" : "2rem", fontSize: "12rem", color: why ? "rgba(222, 190, 120, 0.9)" : wrong ? "rgba(255, 150, 135, 1)" : SOFT } }, why || wrong || note) : null);
 
 // ------------------------------------------------------------ choosing the track
 
@@ -292,10 +306,12 @@ const Options = ({ text, signs }) => {
     const language = useValue(language$);
     const names = useValue(names$);
     const values = {
-        Entry: useValue(entry$), Hall: useValue(hall$), Escalators: useValue(escalators$), Inside: useValue(inside$), OverRoad: useValue(overRoad$), Facing: useValue(facing$), SideDoors: useValue(sideDoors$),
+        Entry: useValue(entry$), Hall: useValue(hall$), Escalators: useValue(escalators$), Inside: useValue(inside$), Wrap: useValue(wrap$), OverRoad: useValue(overRoad$), Facing: useValue(facing$), SideDoors: useValue(sideDoors$),
         SingleSide: useValue(singleSide$), Outside: useValue(outside$), FootBridge: useValue(footBridge$), Doors: useValue(doors$), Turning: useValue(turning$), Joined: useValue(joined$),
-        Tower: useValue(tower$), GreatRoof: useValue(greatRoof$), Links: useValue(links$), Shops: useValue(shops$), Posts: useValue(posts$), PostSize: useValue(postSize$), PostShape: useValue(postShape$),
+        Tower: useValue(tower$), GreatRoof: useValue(greatRoof$), Links: useValue(links$), Shops: useValue(shops$), Paving: useValue(paving$), Posts: useValue(posts$), PostSize: useValue(postSize$), PostShape: useValue(postShape$),
+        ClassicSize: useValue(classicSize$), ClassicWings: useValue(classicWings$), ClassicTurn: useValue(classicTurn$), ClassicQuarter: useValue(classicQuarter$), ClassicRear: useValue(classicRear$), PlatformHeight: useValue(platformHeight$),
     };
+    const design = useValue(building$);
     const mall = useValue(mall$);
     const [wanted, setWanted] = React.useState("Hall");
     const width = 398, inner = width - 20;
@@ -307,17 +323,24 @@ const Options = ({ text, signs }) => {
             h(Key, { label: ">", onClick: () => send("stepLanguage", 1) })),
         h(Field, { title: text("Joined", "Make tracks part of the station"), note: text("JoinedNew", "Applies to stations you build from now on. Existing stations don't change.") + " " + text(values.Joined ? "JoinedNoteOn" : "JoinedNoteOff", "") }, h(Toggle, { on: values.Joined, onClick: () => send("toggleJoined") })));
 
-    const shown = {};
-    (fields || "").split("\n").filter((l) => l).forEach((l) => { const [key, why] = l.split("\t"); shown[key] = why || ""; });
+    const shown = {}, notice = {};
+    (fields || "").split("\n").filter((l) => l).forEach((l) => { const [key, why, told] = l.split("\t"); shown[key] = why || ""; notice[key] = told || ""; });
     const title = text(FORM_TITLES[form] || "Set", "This station");
     const card = (...inside) => h(Card, { number: "3", title, width }, ...inside);
     const only = (said) => card(h("div", { style: { marginTop: "78rem", paddingLeft: "10rem", paddingRight: "10rem", fontSize: "13rem", color: SOFT, textAlign: "center" } }, said));
-    if (!fields) return only(text("SetNone", "Choose a start point on a track, then move the cursor along it toward the end point. Once the station is long enough, its settings appear here."));
+    const none = text("SetNone", "Choose a start point on a track, then move the cursor along it toward the end point. Once the station is long enough, its settings appear here.");
+    // how large the building is, and whether it goes over the tracks or beside them, can be chosen before there is a station
+    const early = (key, name, count) => h(Field, { tight: true, key, title: text(key, key), note: text(key + "Note" + values[key], "") }, Array.from({ length: count }, (_, n) => h(Key, { key: n, label: text(key + n, "" + n), lit: n === values[key], onClick: () => send(name, n) })));
+    if (!fields && (design === "classic" || design === "modern")) return card(h(Scroll, { key: "early", width: inner, height: HEIGHT - 50 },
+        design === "classic" ? early("ClassicSize", "setClassicSize", 5) : null,
+        early("Entry", "setEntry", 3),
+        h("div", { style: { marginTop: "12rem", paddingLeft: "10rem", paddingRight: "10rem", fontSize: "13rem", color: SOFT, flexShrink: 0 } }, none)));
+    if (!fields) return only(none);
     if ("Nothing" in shown) return only(text("SetNothing", "Stations with this design retain their original shape. There are no settings to adjust."));
 
     // what is said below a setting is about the choice made there
-    const told = (key, value) => text(key + "Note" + value, text(key + "Note", "")) + (key === "Entry" && form === "slope" ? text("EntrySlope", " On a slope, this applies to the side at ground level.") : "");
-    const field = (key, ...inside) => h(Field, { tight: true, key, title: text(key, key), note: told(key, values[key] === true ? "On" : values[key] === false ? "Off" : values[key]), why: shown[key] }, ...inside);
+    const told = (key, value) => ((design === "classic" ? text(key + "NoteClassic", "") : "") || text(key + "Note" + value, text(key + "Note", ""))) + (key === "GreatRoof" && form === "cross" ? text("GreatRoofCross", " At a crossing station, it covers only the upper tracks and platforms.") : "") + (key === "Entry" && form === "slope" ? text("EntrySlope", " On a slope, this applies to the side at ground level.") : "");
+    const field = (key, ...inside) => h(Field, { tight: true, key, title: text(key, key), note: told(key, values[key] === true ? "On" : values[key] === false ? "Off" : values[key]), why: shown[key], wrong: notice[key] }, ...inside);
     // without an effect it is shown as off, but what the player chose stays
     const toggle = (key) => () => field(key, h(Toggle, { on: values[key] && !shown[key], off: !!shown[key], onClick: () => send("toggle" + key) }));
     const choice = (key, send_, options) => () => field(key, options.map(([n, label]) => h(Key, { key: n, label, lit: n === values[key] && !shown[key], off: !!shown[key], onClick: () => send(send_, n) })));
@@ -329,10 +352,10 @@ const Options = ({ text, signs }) => {
         h(Field, { tight: true, key: "m", title: text("Mall", "Building instead of plaza (stories)"), }, [3, 6, 10, 15].map((n) => h(Key, { key: n, label: "" + n, lit: n === mall && !shown.Beside, off: !!shown.Beside, onClick: () => send("setMall", n === mall ? 0 : n) }))),
     ];
     const pages = [
-        ["Hall", { Entry: choice("Entry", "setEntry", three("Entry")), Hall: choice("Hall", "setHall", [0, 1, 2, 3, 4].map((n) => [n, text("Hall" + n, "" + n)])), Facing: choice("Facing", "setFacing", [0, 1].map((n) => [n, text("Facing" + n, "" + n)])), SideDoors: choice("SideDoors", "setSideDoors", three("SideDoors")), Escalators: toggle("Escalators"), Inside: toggle("Inside"), OverRoad: toggle("OverRoad") }],
-        ["Platforms", { SingleSide: choice("SingleSide", "setSingle", three("SingleSide")), Outside: toggle("Outside"), FootBridge: toggle("FootBridge"), Doors: toggle("Doors"), Turning: toggle("Turning"), Joined: toggle("Joined") }],
+        ["Hall", { Wrap: choice("Wrap", "setWrap", [[true, text("WrapOn", "Both levels in one")], [false, text("WrapOff", "Under upper tracks")]]), ClassicSize: choice("ClassicSize", "setClassicSize", [0, 1, 2, 3, 4].map((n) => [n, text("ClassicSize" + n, "" + n)])), ClassicWings: toggle("ClassicWings"), Entry: choice("Entry", "setEntry", three("Entry")), ClassicQuarter: choice("ClassicQuarter", "setClassicQuarter", three("ClassicQuarter")), ClassicTurn: choice("ClassicTurn", "setClassicTurn", [0, 1].map((n) => [n, text("ClassicTurn" + n, "" + n)])), ClassicRear: choice("ClassicRear", "setClassicRear", [0, 1].map((n) => [n, text("ClassicRear" + n, "" + n)])), Hall: choice("Hall", "setHall", [0, 1, 2, 3, 4].map((n) => [n, text("Hall" + n, "" + n)])), Facing: choice("Facing", "setFacing", [0, 1].map((n) => [n, text("Facing" + n, "" + n)])), SideDoors: choice("SideDoors", "setSideDoors", three("SideDoors")), Escalators: toggle("Escalators"), Inside: toggle("Inside"), OverRoad: toggle("OverRoad") }],
+        ["Platforms", { PlatformHeight: choice("PlatformHeight", "setPlatformHeight", [0, 1].map((n) => [n, text("PlatformHeight" + n, "" + n)])), SingleSide: choice("SingleSide", "setSingle", three("SingleSide")), Outside: toggle("Outside"), FootBridge: toggle("FootBridge"), Doors: toggle("Doors"), Turning: toggle("Turning"), Joined: toggle("Joined") }],
         ["Posts", { Posts: choice("Posts", "setPosts", [0, 1, 2, 3].map((n) => [n, text("Posts" + n, "" + n)])), PostShape: choice("PostShape", "setPostShape", [0, 1].map((n) => [n, text("PostShape" + n, "" + n)])), PostSize: choice("PostSize", "setPostSize", [0, 1, 2, 3].map((n) => [n, text("PostSize" + n, "" + n)])) }],
-        ["Extras", { Tower: choice("Tower", "setTower", [0, 5, 10, 15, 20].map((n) => [n, n === 0 ? text("Tower0", "None") : "" + n])), GreatRoof: toggle("GreatRoof"), Links: toggle("Links"), Shops: toggle("Shops") }],
+        ["Extras", { Paving: toggle("Paving"), Tower: choice("Tower", "setTower", [0, 5, 10, 15, 20].map((n) => [n, n === 0 ? text("Tower0", "None") : "" + n])), GreatRoof: toggle("GreatRoof"), Links: toggle("Links"), Shops: toggle("Shops") }],
         ["Beside", { Beside: beside }],
     ].map(([name, all]) => [name, Object.keys(all).filter((key) => key in shown).map((key) => all[key])]).filter(([name, all]) => all.length);
     const page = pages.find(([name]) => name === wanted) || pages[0];
@@ -372,6 +395,7 @@ const Plan = ({ text }) => {
     const stage = useValue(stage$);
     const plan = (useValue(plan$) || "").split("\n").filter((l) => l).map((l) => l.split("\t"));
     const notes = (useValue(notes$) || "").split("\n").filter((l) => l);
+    const waits = notes.length > 0 && notes[0][0] === "?";        // not known yet
     const size = notes.join("").length > 60 ? 11 : 12, WIDE = 292;
     // what is said stays in sight; the list above it gets the rest: closer together when it is long, and it scrolls when even that is not enough
     const says = Math.min(118, notes.slice(0, 3).reduce((sum, n) => sum + tall(n.slice(1), WIDE, size) + 3, 0));
@@ -393,7 +417,7 @@ const Plan = ({ text }) => {
     if (scrolls) shown = list(12, 17, WIDE - 12);
     return h(Card, {
         number: "4", title: text("Plan", "Overview & build"), width: 322, last: true,
-        side: h("div", { style: { paddingRight: "4rem", color: stage === 2 ? TEXT : stage === 3 ? NOTE["!"] : SOFT } }, text("Stage" + stage, "")),
+        side: h("div", { style: { paddingRight: "4rem", color: stage === 2 ? TEXT : stage === 3 && !waits ? NOTE["!"] : SOFT } }, waits ? "…" : text("Stage" + stage, "")),
     },
         plan.length ? scrolls ? h(Scroll, { width: WIDE + 10, height: room }, shown.rows) : h("div", { style: { flexShrink: 0 } }, shown.rows)
             : notes.length ? null : h("div", { style: { marginTop: "78rem", paddingLeft: "6rem", paddingRight: "6rem", fontSize: "13rem", color: SOFT, textAlign: "center" } }, text("PlanNone", "Choose the start and end points on a track to see the details here.")),
@@ -543,10 +567,10 @@ const Remove = ({ text, gone, onDone }) => h("div", Object.assign(onRight(() => 
 const One = ({ text, own }) => {
     const [at, setAt] = React.useState(-1);       // which distance is changed; -1 = all
     const [gone, setGone] = React.useState(null);   // the one that is about to be taken out of the list
-    const metro = useValue(metro$);
+    const metro = useValue(metro$), level = useValue(level$);
     const { ways, gaps, pattern } = own, count = ways.length, which = at < gaps.length ? at : -1;
     const same = gaps.every((g) => g === gaps[0]), shown = which < 0 ? (same ? gaps[0] : null) : gaps[which], total = gaps.reduce((a, b) => a + b, 0);
-    const metre = Math.min(12.5, 540 / ((total + TRACK) / 10)), left = 2 * metre;
+    const metre = Math.min(12.5, 400 / ((total + TRACK) / 10)), left = 2 * metre;
     const change = (...w) => send("changeOne", w.join(" "));
     const called = (l) => { const i = READY.findIndex(([w, g]) => nameOf(w, g) === l.name); return Object.assign({ label: i >= 0 ? text("OneSet" + i, "") : l.gaps.map((g) => "" + g / 10).join(" · ") }, l); };
     const kept = own.saved.some((l) => l.name === own.name), whole = own.saved.length >= 30;
@@ -582,48 +606,51 @@ const One = ({ text, own }) => {
     let from = left;
     return [
         h(Card, { key: "a", title: text("OneTitle", "Track layout"), width: RIGHT - 348, side: h("div", { style: row({ marginTop: "-4rem", marginBottom: "-4rem" }) },
-            h("div", { style: { fontSize: "12rem", color: SOFT, marginRight: "10rem" } }, text("TrackNote", "Height, curves and snapping are in the panel on the left.")),
+            h("div", { style: { fontSize: "12rem", color: SOFT, marginRight: "10rem" } }, level ? text("LevelFirst", "") : text("TrackNote", "Height, curves and snapping are in the panel on the left.")),
             [false, true].map((m) => h(Key, { key: "" + m, label: text(m ? "Rail1" : "Rail0", m ? "Subway" : "Railway"), width: "78rem", lit: m === metro, onClick: () => send("setMetro", m) }))) },
-            h("div", { style: row({ alignItems: "flex-start", justifyContent: "space-between", height: "88rem", flexShrink: 0 }) },
+            h("div", { style: row({ alignItems: "flex-start", height: "88rem", flexShrink: 0 }) },
                 h("div", { style: { position: "relative", width: (total + TRACK) / 10 * metre + "rem", marginLeft: "4rem", flexShrink: 0 } },
                     h("div", { style: row({}) }, ways.split("").map((w, i) => [i ? h(Between, { key: "g" + i, gap: gaps[i - 1], metre, high: 52 }) : null, h(Bed, { key: i, way: w, wide: 4 * metre, high: 52, onClick: () => change("turn", i) })])),
                     h("div", { style: { position: "relative", height: "24rem", marginTop: "4rem" } }, gaps.map((g, i) => {
                         const x = from, w = g / 10 * metre; from += w;
                         return h(Reach, { key: i, gap: g, lit: which === i, left: x + 1.5, width: w - 3, onClick: () => setAt(which === i ? -1 : i) });
                     }))),
+                h("div", { style: { flexGrow: 1 } }),
+                h(Across, { text, metres: total / 10, warn: total >= 600 ? text("OneFull", "60 m at most") : total > 400 && (wide || !rooms) ? text("OneHighShort", "elevated: about 40 m") : null }),
                 h("div", { style: { width: "280rem", flexShrink: 0 } },
                     h("div", { style: row({ alignItems: "center", justifyContent: "space-between", height: "20rem", paddingLeft: "3rem", paddingRight: "4rem", marginBottom: "3rem" }) },
                         h("div", { style: { fontSize: "13rem", color: HEAD, flexShrink: 0 } }, text("OneWays", "Directions")), h("div", { style: { fontSize: "11rem", color: SOFT } }, text("OneTurn", "You can also click the arrows."))),
                     [[0, 1], [2, 3]].map((r) => h("div", { key: r[0], style: row({ marginBottom: "4rem" }) }, r.map((p) => h(Key, { key: p, label: text("OneWay" + p, ""), width: "134rem", lit: p === pattern, onClick: () => change("ways", p) })))))),
+            // both rows of the saved ones are to be seen at once: 144 is the least for that
             h(Scroll, { width: RIGHT - 362, height: 144 },
                 h("div", { style: row({ height: "24rem", paddingLeft: "2rem", marginBottom: "2rem" }) }, h("div", { style: { fontSize: "13rem", color: HEAD, marginRight: "14rem" } }, text("OneKept", "Saved layouts")), h("div", { style: { flexGrow: 1, fontSize: "11rem", color: SOFT } }, text("OneRemoveHint", "Drag to reorder, right-click to remove.")),
                     READY.some(([w, g]) => !own.saved.some((l) => l.name === nameOf(w, g))) ? h(Key, { label: text("OneRestore", "Restore built-in layouts"), onClick: () => change("ready") }) : null),
                 h("div", { style: { display: "flex", flexDirection: "row", flexWrap: "wrap" } }, saved.map((l) => h(Preset, { key: l.name, ways: l.ways, gaps: l.gaps, label: l.label, lit: l.name === own.name, taken: drag && drag.to >= 0 && drag.name === l.name, box: (el) => { boxes.current[l.name] = el; }, onRemove: () => setGone(Object.assign({ how: "remove" }, l)), onTake: (e) => take(l.name, e), onDrop: drop }))),
                 laid.length ? h("div", { style: { fontSize: "13rem", color: HEAD, paddingLeft: "2rem", marginTop: "2rem", marginBottom: "5rem" } }, text("OneLaid", "Previously laid")) : null,
                 laid.length ? h("div", { style: { display: "flex", flexDirection: "row", flexWrap: "wrap" } }, laid.map((l) => h(Preset, { key: l.name, ways: l.ways, gaps: l.gaps, label: l.label, lit: l.name === own.name, onRemove: () => setGone(Object.assign({ how: "forget" }, l)), onClick: () => { setAt(-1); change("kind", l.name); } }))) : null),
-            h("div", { style: row({ boxSizing: "border-box", height: "34rem", marginTop: "6rem", paddingLeft: "9rem", paddingRight: "6rem", borderRadius: "6rem", backgroundColor: FIELD, flexShrink: 0 }) },
-                h("div", { style: { fontSize: "14rem", color: TEXT, marginRight: "14rem", flexShrink: 0 } }, text("Joint", "Transition length")),
-                h("div", { style: { flexGrow: 1, flexShrink: 1, fontSize: "12rem", color: SOFT } }, text("JointNote", "The part where tracks with different layouts meet. The longer it is, the gentler the bend.")),
-                [0, 1, 2, 3].map((n) => h(Key, { key: n, label: text("Joint" + n, ""), width: n ? "56rem" : "96rem", lit: n === own.joint, onClick: () => change("joint", n) }))),
+            h("div", { style: row({ height: "34rem", marginTop: "6rem", flexShrink: 0 }) },
+                h(Half, { title: text("Level", "Height"), note: text(level ? "LevelNote" : "LevelHint", ""), last: false },
+                    [false, true].map((l) => h(Key, { key: "" + l, label: text(l ? "Level1" : "Level0", ""), width: "104rem", pad: "1rem", lit: l === level, onClick: () => send("setLevel", l) }))),
+                h(Half, { title: text("Joint", "Transition length"), note: text("JointNote", "The part where tracks with different layouts meet. The longer it is, the gentler the bend."), last: true },
+                    [0, 1, 2, 3].map((n) => h(Key, { key: n, label: text("Joint" + n, ""), width: n ? "66rem" : "96rem", lit: n === own.joint, onClick: () => change("joint", n) })))),
             // over everything while the button is down, so that it is let go here wherever that is
             drag ? h("div", Object.assign(onRight(() => {}), { onMouseMove: move, onMouseUp: drop, style: { position: "absolute", left: "-2000rem", top: "-2400rem", width: "6000rem", height: "3600rem", pointerEvents: "auto" } })) : null,
             gone ? h(Remove, { text, gone, onDone: (yes) => { if (yes) change(gone.how, gone.name); setGone(null); } }) : null),
-        h(Card, { key: "b", title: text("Abreast", "Arrangement"), width: 340, last: true },
+        h(Card, { key: "b", title: text("Abreast", "Arrangement"), width: 340, last: true, side: own.state === "1" ? h("div", { style: { fontSize: "12rem", color: SOFT } }, text("OneWait", "Getting the track ready…")) : null },
             h(HowLaid, { text, own }),
             h(Field, { tight: true, title: text("OneCount", "Number of tracks") }, [2, 3, 4, 5, 6].map((n) => h(Key, { key: n, label: "" + n, width: "32rem", lit: n === count, onClick: () => { setAt(-1); change("count", n); } }))),
-            h(Field, { tight: true, title: text("OneGaps", "Track spacing") },
+            h(Field, { tight: true, title: text("OneGaps", "Spacing") },
                 h(Key, { label: text("OneAll", "All"), width: each, pad: "1rem", lit: which < 0, onClick: () => setAt(-1) }),
                 gaps.map((g, i) => h(Key, { key: i, label: (g / 10).toFixed(1), width: each, pad: "1rem", lit: which === i, onClick: () => setAt(i) }))),
             h(Field, { tight: true, title: which < 0 ? text("OneGapAll", "All gaps") : text("OneGapOf", "Gap {0} from left").replace("{0}", which + 1) },
                 step("−1", "33rem", -10), step("−0.1", "39rem", -1),
                 h("div", { style: { width: "54rem", marginLeft: "3rem", fontSize: shown === null ? "13rem" : "15rem", fontWeight: "bold", textAlign: "center", flexShrink: 0 } }, shown === null ? text("OneMixed", "Mixed") : (shown / 10).toFixed(1) + " m"),
                 step("+0.1", "39rem", 1), step("+1", "33rem", 10)),
-            h("div", { style: row({ marginLeft: "-3rem", marginBottom: "6rem", flexShrink: 0 }) }, [4, 6, 8, 10, 12, 14].map((v) => h(Key, { key: v, label: v + ".0", width: "50rem", lit: shown === v * 10, onClick: () => change("gap", which, v * 10) }))),
-            h("div", { style: { fontSize: "12rem", paddingLeft: "2rem", paddingRight: "2rem", color: wide ? "rgba(222, 190, 120, 0.9)" : rooms ? TEXT : SOFT } }, wide ? text("GapWide", "Too far apart for one station (up to 19.3 m).") : rooms ? text(gaps.every((g) => g < PLATFORM || g >= 99) ? "OneRoom" : "OneRoomLow", "") : text("OneNoRoom", "To put an island platform between them, make the gap at least 9.6 m (9.9 m if elevated).")),
-            full && total >= 600 ? h("div", { style: { marginTop: "4rem", fontSize: "12rem", paddingLeft: "2rem", color: SOFT } }, text("OneFull", "The gaps can add up to 60 m at most.")) : null,
-            total > 400 ? h("div", { style: { marginTop: "4rem", fontSize: "12rem", paddingLeft: "2rem", color: "rgba(222, 190, 120, 0.9)" } }, text("OneHigh", "On an elevated track, about 40 m in total is a good limit. Any wider, and the tracks on both sides stick far out past the columns.")) : null,
+            // tenths of a metre; 96 and 99 are the least for a platform in between, on the ground and high up
+            h("div", { style: row({ marginLeft: "-3rem", marginBottom: "6rem", flexShrink: 0 }) }, [40, 60, 80, 96, 99, 100, 120].map((v) => h(Key, { key: v, label: (v / 10).toFixed(1), width: "42.5rem", pad: "1rem", lit: shown === v, onClick: () => change("gap", which, v) }))),
+            // there is room for one text only
+            h("div", { style: { fontSize: "12rem", paddingLeft: "2rem", paddingRight: "2rem", color: wide || rooms && total > 400 ? "rgba(222, 190, 120, 0.9)" : rooms ? TEXT : SOFT } }, wide ? text("GapWide", "Too far apart for one station (up to 19.3 m).") : rooms && total > 400 ? text("OneHigh", "If elevated, keep the total width to about 40 m. Otherwise, the tracks stick far out past the columns.") : rooms ? text(gaps.every((g) => g < PLATFORM || g >= 99) ? "OneRoom" : "OneRoomLow", "") : text("OneNoRoom", "To put an island platform between them, make the gap at least 9.6 m (9.9 m if elevated).")),
             h("div", { style: { flexGrow: 1 } }),
-            own.state === "1" ? h("div", { style: { fontSize: "12rem", color: SOFT, paddingLeft: "2rem", marginBottom: "5rem" } }, text("OneWait", "Getting the track ready…")) : null,
             h(Wide, { label: kept ? text("OneSaved", "This layout is saved") : whole ? text("OneFullList", "You can save up to 30") : text("OneSave", "Save this layout"), off: kept || whole, onClick: () => change("save") })),
     ];
 };
@@ -706,6 +733,34 @@ const Tracks = ({ text }) => {
     return crossing.on ? h(Crossing, { text, own: crossing, one: own }) : own.on ? h(One, { text, own }) : h(Apart, { text, own });
 };
 
+// Two settings side by side in one line; what they do is told at the cursor.
+const Half = ({ title, note, last, children }) => {
+    const box = h("div", { style: row({ boxSizing: "border-box", height: "34rem", marginRight: last ? "0" : "6rem", paddingLeft: "9rem", paddingRight: "6rem", borderRadius: "6rem", backgroundColor: FIELD, flexGrow: last ? 1 : 0, flexShrink: 0 }) },
+        h("div", { style: { fontSize: "14rem", color: TEXT, marginRight: "12rem", flexGrow: 1, flexShrink: 0 } }, title), children);
+    return ui.Tooltip && note ? h(ui.Tooltip, { tooltip: note, direction: "up" }, box) : box;
+};
+
+// Whether tracks go up and down with the ground.
+const Height = ({ text }) => {
+    const level = useValue(level$);
+    return h("div", { style: row({ boxSizing: "border-box", height: "34rem", marginTop: "6rem", paddingLeft: "9rem", paddingRight: "6rem", borderRadius: "6rem", backgroundColor: FIELD, flexShrink: 0 }) },
+        h("div", { style: { fontSize: "14rem", color: TEXT, marginRight: "14rem", flexShrink: 0 } }, text("Level", "Height")),
+        h("div", { style: { flexGrow: 1, flexShrink: 1, fontSize: "12rem", color: SOFT, marginRight: "6rem" } }, text(level ? "LevelNote" : "LevelHint", "")),
+        [false, true].map((l) => h(Key, { key: "" + l, label: text(l ? "Level1" : "Level0", ""), width: "104rem", pad: "1rem", lit: l === level, onClick: () => send("setLevel", l) })));
+};
+
+// The same beside the picture of the tracks.
+const Across = ({ text, metres, warn }) => h("div", { style: { boxSizing: "border-box", width: "132rem", height: "80rem", marginRight: "10rem", paddingTop: "7rem", borderRadius: "6rem", backgroundColor: FIELD, flexShrink: 0, display: "flex", flexDirection: "column", alignItems: "center" } },
+    h("div", { style: { fontSize: "12rem", color: TEXT } }, text("Overall", "Total width")),
+    h("div", { style: { fontSize: "17rem", lineHeight: "23rem", fontWeight: "bold" } }, metres.toFixed(1) + " m"),
+    h("div", { style: { width: "122rem", fontSize: "11rem", lineHeight: "14rem", textAlign: "center", color: warn ? "rgba(222, 190, 120, 0.9)" : SOFT } }, (warn || text("OverallLines", "between the outer|track centers")).split("|").map((l, i) => h("div", { key: i }, l.replace(/(\d) m/g, "$1\u00a0m")))));
+
+// How far the outermost tracks are apart (the middle of the one from the middle of the other), as all limits for stations are told.
+const Overall = ({ text, metres, color, note }) => h("div", { style: row({ justifyContent: "space-between", height: "26rem", marginBottom: "6rem", paddingLeft: "8rem", paddingRight: "8rem", borderRadius: "5rem", backgroundColor: FIELD, flexShrink: 0 }) },
+    h("div", { style: { fontSize: "13rem", color: TEXT, flexShrink: 0 } }, text("Overall", "Total width")),
+    h("div", { style: { fontSize: "11rem", color: SOFT } }, note || text("OverallNote", "between the outer track centers")),
+    h("div", { style: { fontSize: "15rem", fontWeight: "bold", color: color || TEXT, flexShrink: 0 } }, metres === null ? "－" : metres.toFixed(1) + " m"));
+
 const Apart = ({ text, own }) => {
     const list = table(useValue(tracks$));
     const chosen = useValue(chosen$), lit = useValue(way$), off = useValue(waysOff$), metro = useValue(metro$);
@@ -719,24 +774,26 @@ const Apart = ({ text, own }) => {
         h(Card, { key: "a", title: text("Ways", "Track type"), width: RIGHT - 348, side: h("div", { style: row({ marginTop: "-4rem", marginBottom: "-4rem" }) },
             h("div", { style: { fontSize: "12rem", color: SOFT, marginRight: "10rem" } }, text("WaysNote", "The icon changes when you change the number of tracks or the spacing on the right.")),
             [false, true].map((m) => h(Key, { key: "" + m, label: text(m ? "Rail1" : "Rail0", m ? "Subway" : "Railway"), width: "78rem", lit: m === metro, onClick: () => send("setMetro", m) }))) },
-            h(Scroll, { width: RIGHT - 362, height: 266 },
+            h(Scroll, { width: RIGHT - 362, height: 212 },
                 h("div", { style: wrap }, WAYS.map((w, i) => h(Way, Object.assign({ key: i, lit: i === lit, off: !!(off & (1 << i)), onClick: () => send("setWay", i) }, arranged(i, i === lit && several ? count : 1, gap, text))))),
                 list.length ? h("div", { style: { fontSize: "13rem", color: HEAD, paddingLeft: "2rem", marginTop: "4rem", marginBottom: "6rem" } }, text("OtherTracks", "Other tracks")) : null,
-                h("div", { style: wrap }, list.map((t) => h(Kind, { key: t[0], item: t, lit: Number(t[0]) === chosen, text, width: 267 }))))),
+                h("div", { style: wrap }, list.map((t) => h(Kind, { key: t[0], item: t, lit: Number(t[0]) === chosen, text, width: 267 })))),
+            h("div", { style: { height: "20rem", paddingLeft: "2rem", fontSize: "12rem", color: SOFT, flexShrink: 0 } }, text("TrackNote", "Height, curves and snapping are in the panel on the left.")),
+            h(Height, { text })),
         h(Card, { key: "b", title: text("Abreast", "Arrangement"), width: 340, last: true },
             h(HowLaid, { text, own }),
             own.state === "2" ? h("div", { style: { fontSize: "12rem", color: "rgba(222, 190, 120, 0.9)", paddingLeft: "2rem", marginBottom: "5rem" } }, text("OneFailed", "Tracks with this layout could not be made. Please let us know via \"Report a problem\".")) : null,
             h(Field, { tight: true, title: text("Count", "Number of tracks"), note: doubles }, [1, 2, 3, 4].map((n) => h(Key, { key: n, label: "" + n, width: "32rem", lit: can && n === count, off: !can, onClick: () => send("setCount", n) }))),
-            h(Field, { tight: true, title: text("Gap", "Track spacing") },
+            h(Field, { tight: true, title: text("Gap", "Spacing") },
                 h(Key, { label: "−1", width: "33rem", off: !several || gap <= 8, onClick: () => send("setGap", gap - 1) }),
                 h(Key, { label: "−0.1", width: "39rem", off: !several || gap <= 8, onClick: () => send("setGap", gap - 0.1) }),
                 h("div", { style: { width: "58rem", marginLeft: "3rem", fontSize: "15rem", fontWeight: "bold", textAlign: "center", flexShrink: 0, color: several ? TEXT : SOFT } }, several ? gap.toFixed(1) + " m" : "－"),
                 h(Key, { label: "+0.1", width: "39rem", off: !several || gap >= 40, onClick: () => send("setGap", gap + 0.1) }),
                 h(Key, { label: "+1", width: "33rem", off: !several || gap >= 40, onClick: () => send("setGap", gap + 1) })),
-            h("div", { style: row({ marginLeft: "-3rem", marginBottom: "7rem", flexShrink: 0 }) }, [8, 10, 12, 14, 16, 19].map((v) => h(Key, { key: v, label: v + ".0", width: "50rem", lit: several && Math.abs(v - gap) < 0.05, off: !several, onClick: () => send("setGap", v) }))),
+            h("div", { style: row({ marginLeft: "-3rem", marginBottom: "7rem", flexShrink: 0 }) }, [8, 9.6, 9.9, 10, 12, 14, 16, 19].map((v) => h(Key, { key: v, label: v.toFixed(1), width: "36.5rem", pad: "1rem", lit: several && Math.abs(v - gap) < 0.05, off: !several, onClick: () => send("setGap", v) }))),
+            lit < 0 ? null : h(Overall, { text, metres: several || WAYS[lit] === "d" ? total : null, color: several && total > 140 ? NOTE["!"] : null }),
             h("div", { style: { fontSize: "12rem", paddingLeft: "2rem", paddingRight: "2rem", color: tooWide ? NOTE["!"] : several && gap >= 9.6 ? TEXT : SOFT } }, note),
             h("div", { style: { flexGrow: 1 } }),
-            h("div", { style: { fontSize: "12rem", color: SOFT, paddingLeft: "2rem", paddingRight: "2rem", marginBottom: "7rem" } }, text("TrackNote", "Height, curves and snapping are in the panel on the left.")),
             h(Wide, { label: text("ToStations", "Build a station"), onClick: () => send("turn", 0) })),
     ];
 };
@@ -833,17 +890,179 @@ const Guide = ({ text, start, onClose }) => {
         h("div", { style: row({ height: "30rem", flexShrink: 0 }) },
             h("div", { style: { width: "56rem", fontSize: "13rem", color: SOFT } }, (n + 1) + " / " + GUIDE.length),
             h(Check, { on: again, label: text("GuideAgain", "Show this next time"), onClick: () => send("toggleGuide") }),
+            h(Key, { plain: true, label: text("NewsKey", "What's new"), onClick: () => send("askNews") }),
             h("div", { style: { flexGrow: 1 } }),
             last ? null : h(Key, { label: text("GuideClose", "Close"), width: "110rem", onClick: onClose }),
             n > 0 ? h(Key, { label: text("GuideBack", "Back"), width: "110rem", onClick: () => setN(n - 1) }) : null,
             h(Key, { label: last ? text("GuideStart", "Start") : text("GuideNext", "Next"), lit: true, width: "150rem", onClick: last ? onClose : () => setN(n + 1) })));
 };
 
+// What is new: opens by itself once after an update, in the main menu or in the city, whichever is there first (Settings.cs).
+const NEWS = { cards: [["News1", "air-classic-ground-classic.png"], ["News2", "air-modern-cross-modern.png"]], lists: [["NewsMore", 7], ["NewsFixed", 7]] };
+const News = () => {
+    const text = useText();
+    const shown = useValue(news$), version = useValue(version$);
+    if (!shown) return null;
+    const close = () => send("newsDone"), right = onRight(close), k = Math.min(1, fit() * 1.2, window.innerHeight / (860 * unit()));        // the longest, in English, is some 835 high
+    const dot = h("div", { style: { width: "6rem", height: "6rem", marginTop: "7rem", marginRight: "9rem", borderRadius: "3rem", backgroundColor: HEAD, flexShrink: 0 } });
+    const half = (i) => ({ width: "450rem", marginRight: i ? "0" : "24rem", flexShrink: 0, display: "flex", flexDirection: "column" });
+    return h("div", { style: { position: "absolute", left: "0", top: "0", right: "0", bottom: "0", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", pointerEvents: "none" } },
+        h("div", { onMouseDown: right.onMouseDown, onContextMenu: right.onContextMenu, style: { boxSizing: "border-box", width: "972rem", padding: "20rem 24rem 18rem 24rem", pointerEvents: "auto", borderRadius: "10rem", backgroundColor: "rgba(17, 25, 39, 1)", color: TEXT, flexShrink: 0, display: "flex", flexDirection: "column", transform: k < 0.999 ? "scale(" + k + ")" : "none" } },
+            h("div", { style: row({ height: "28rem", marginBottom: "14rem", flexShrink: 0 }) },
+                h("img", { src: ICON, style: { width: "26rem", height: "26rem", marginRight: "10rem" } }),
+                h("div", { style: { fontSize: "22rem", fontWeight: "bold", whiteSpace: "nowrap" } }, text("NewsTitle", "What's new in Station Maker {0}").replace("{0}", version)),
+                h("div", { style: { flexGrow: 1 } }),
+                h(Key, { plain: true, label: "×", onClick: close })),
+            h("div", { style: { display: "flex", flexDirection: "row", marginBottom: "18rem", flexShrink: 0 } }, NEWS.cards.map(([key, picture], i) => h("div", { key, style: half(i) },
+                h("div", { style: cover(picture, { width: "450rem", height: "224rem", marginBottom: "10rem" }) }),
+                h("div", { style: { fontSize: "18rem", fontWeight: "bold", marginBottom: "4rem" } }, text(key, "")),
+                h("div", { style: { fontSize: "14rem", lineHeight: "20rem", color: FAINT } }, text(key + "Text", ""))))),
+            h("div", { style: { display: "flex", flexDirection: "row", flexShrink: 0 } }, NEWS.lists.map(([key, many], i) => h("div", { key, style: half(i) },
+                h("div", { style: { fontSize: "15rem", fontWeight: "bold", color: HEAD, marginBottom: "7rem" } }, text(key, "")),
+                Array.from({ length: many }, (_, n) => h("div", { key: n, style: { display: "flex", flexDirection: "row", alignItems: "flex-start", marginBottom: "6rem", flexShrink: 0 } }, dot,
+                    h("div", { style: { flexGrow: 1, flexShrink: 1, width: "100rem", fontSize: "14rem", lineHeight: "20rem" } }, text(key + (n + 1), ""))))))),
+            h("div", { style: row({ height: "32rem", marginTop: "12rem", flexShrink: 0 }) },
+                h("div", { style: { fontSize: "13rem", color: SOFT } }, text("NewsKept", "")),
+                h("div", { style: { flexGrow: 1 } }),
+                h(Key, { label: text("GuideClose", "Close"), lit: true, width: "150rem", onClick: close }))));
+};
+
+// How many cells of the screen from the upper left corner to each one show a part of the preview (Screened in Paint.cs: 36 rows with 64 cells, 16 letters each).
+const CELLS = 64, ROWS = 36;
+const summed = (cells) => {
+    const sum = new Uint16Array((CELLS + 1) * (ROWS + 1));
+    if (cells.length !== ROWS * CELLS / 4) return sum;
+    for (let y = 0; y < ROWS; y++) for (let x = 0, line = 0; x < CELLS; x++) {
+        const bits = parseInt(cells[y * 16 + (x >> 2)], 16);
+        if (bits >> (3 - (x & 3)) & 1) line++;
+        sum[(y + 1) * (CELLS + 1) + x + 1] = sum[y * (CELLS + 1) + x + 1] + line;
+    }
+    return sum;
+};
+
+// The place for a box beside the preview, as near as can be to what it is about; all in rem. "before": where it was, from the same point. It stays there as long as
+// that is free and not much farther than the best place, so that it does not jump about while the camera moves. Where nothing is free it covers as little as possible.
+const besidePreview = (cells, screen, room, box, at, before) => {
+    const sum = summed(cells), gap = 9, near = gap - 0.01, cw = screen.w / CELLS, ch = screen.h / ROWS, most = { x: Math.max(room.x0, room.x1 - box.w), y: Math.max(room.y0, room.y1 - box.h) };
+    const limit = (v, top) => Math.max(0, Math.min(top, v));
+    const covers = (x, y) => {
+        const x0 = limit(Math.floor((x - near) / cw), CELLS), x1 = limit(Math.ceil((x + box.w + near) / cw), CELLS), y0 = limit(Math.floor((y - near) / ch), ROWS), y1 = limit(Math.ceil((y + box.h + near) / ch), ROWS), n = CELLS + 1;
+        return sum[y1 * n + x1] - sum[y0 * n + x1] - sum[y1 * n + x0] + sum[y0 * n + x0];
+    };
+    const far = (x, y) => Math.hypot(Math.max(x - at.x, 0, at.x - x - box.w), Math.max(y - at.y, 0, at.y - y - box.h)) + 0.12 * Math.abs(x + box.w / 2 - at.x) + (y > at.y ? 20 : 0);
+    let best = null;
+    const look = (x, y) => {
+        const n = covers(x, y);
+        if (best && n > best.n) return;
+        const d = n ? -far(x, y) : far(x, y);       // if it has to cover something, then as far from the middle as it can
+        if (!best || n < best.n || d < best.d) best = { x, y, n, d };
+    };
+    // right beside the edges of the cells, on the far side of them as seen from the point; and at the ends of the room
+    const places = (low, top, size, cell, count, to) => {
+        const r = [low, top, Math.max(low, Math.min(top, to - size / 2))];
+        for (let i = 0; i <= count; i++) { const over = i * cell + gap, under = i * cell - gap - size; if (over > to - size / 2 && over > low && over < top) r.push(over); if (under <= to - size / 2 && under > low && under < top) r.push(under); }
+        return r;
+    };
+    const xs = places(room.x0, most.x, box.w, cw, CELLS, at.x);
+    for (const y of places(room.y0, most.y, box.h, ch, ROWS, at.y)) for (const x of xs) look(x, y);
+    if (before) {
+        const x = Math.max(room.x0, Math.min(most.x, at.x + before.x)), y = Math.max(room.y0, Math.min(most.y, at.y + before.y)), n = covers(x, y);
+        if (best.n ? n <= best.n * 1.2 + 4 : !n && far(x, y) < best.d * 1.3 + 60) return { x, y };
+    }
+    return best;
+};
+
+let menuBox = null;     // the menu, which the label keeps clear of, too
+
+// How many pixels one rem has: as the menu really came out, for it is WIDTH wide. The game's browser tells the size in the style as it was written ("0.0520833vw"), not in pixels.
+let measured = null;
+const unit = () => {
+    try {
+        const w = menuBox ? menuBox.offsetWidth : 0;
+        if (w > 200) measured = { rem: w / WIDTH, w: window.innerWidth, h: window.innerHeight };
+        if (measured && measured.w === window.innerWidth && measured.h === window.innerHeight) return measured.rem;
+    } catch (e) { /* as below */ }
+    try {
+        const size = getComputedStyle(document.documentElement).fontSize, n = parseFloat(size);
+        if (n > 0) return /vw$/.test(size) ? n * window.innerWidth / 100 : /vh$/.test(size) ? n * window.innerHeight / 100 : n;
+    } catch (e) { /* as below */ }
+    return Math.min(window.innerWidth / 1920, window.innerHeight / 1080) || 1;
+};
+
+// Beside the preview of the station that is being planned, with a line to it: what it would be, and why it cannot be built (Tag.cs).
+const Tag = () => {
+    const text = useText();
+    const about = (useValue(tagAt$) || "").split(" "), at = about.slice(0, 3).map(Number), cells = about[3] || "";
+    const before = React.useRef(null), put = React.useRef(null), facts = React.useRef("");
+    const shows = at.length >= 3;
+    // for the log: where it came to lie, so that a label that somebody does not see can be explained
+    React.useEffect(() => {
+        if (!shows) return undefined;
+        const timer = setTimeout(() => {
+            let r = null;
+            try { r = put.current && put.current.getBoundingClientRect(); } catch (e) { /* not known */ }
+            let style = "";
+            try { style = getComputedStyle(document.documentElement).fontSize; } catch (e) { /* not known */ }
+            send("tagSeen", (r ? [r.left, r.top, r.width, r.height].map((n) => Math.round(n)).join(" ") : "nowhere") + "; " + facts.current + "; by its style one rem is " + style);
+        }, 400);
+        return () => clearTimeout(timer);
+    }, [shows]);
+    const plan = {};
+    for (const [key, value] of (useValue(plan$) || "").split("\n").map((l) => l.split("\t"))) plan[key] = value;
+    const notes = (useValue(notes$) || "").split("\n").filter((l) => l);
+    if (!shows) { before.current = null; return null; }
+    const wrong = notes.filter((n) => n[0] === "!").slice(0, 2), told = wrong.length ? wrong : notes.filter((n) => n[0] === "?").concat(notes.filter((n) => n[0] === " "), notes.filter((n) => n[0] === "+")).slice(0, 3);
+    const name = (key) => text(key, key), FONT = 14, PAD = 12;
+    const rows = [["PlanLength", "PlanPlatforms"], ["PlanTrains"]].map((keys) => keys.filter((k) => plan[k])).filter((keys) => keys.length);
+    const wide = (s, font) => broad(s) * font;
+    const needs = Math.max(plan.PlanKind ? wide(plan.PlanKind, FONT + 1) : 0, ...rows.map((keys) => keys.reduce((sum, k) => sum + wide(name(k), FONT - 1) + wide(plan[k], FONT) + 22, 0)));
+    const width = Math.max(needs + 6, told.length ? 380 : 0, 120);
+    if (!needs && !told.length) return null;
+    const lines = (s, font) => Math.max(1, Math.ceil(broad(s) * font * 1.05 / width));
+    const box = {
+        w: width + PAD * 2,
+        h: 20 + (wrong.length ? 27 : 0) + wrong.reduce((sum, n) => sum + lines(n.slice(1), FONT) * 20 + 4, 0) + (plan.PlanKind ? 24 : 0) + rows.length * 20 + (wrong.length ? 0 : told.reduce((sum, n) => sum + lines(n.slice(1), FONT - 1) * 18 + 4, 0)),
+    };
+    const rem = unit();
+    const screen = { w: window.innerWidth / rem, h: window.innerHeight / rem };
+    let menu = screen.h * 0.6;
+    try { const r = menuBox && menuBox.getBoundingClientRect(); if (r && r.height > 0) menu = r.top / rem; } catch (e) { /* as it is */ }
+    const room = { x0: 12, x1: screen.w - 12, y0: 64, y1: Math.max(64 + box.h, menu - 10) };
+    const point = { x: at[0] * screen.w, y: at[1] * screen.h };
+    const place = besidePreview(cells, screen, room, box, point, before.current);
+    facts.current = "window " + window.innerWidth + " " + window.innerHeight + ", unit " + rem + ", menu from " + Math.round(menu) + ", about " + at.join(" ") + ", put at " + Math.round(place.x) + " " + Math.round(place.y) + ", " + Math.round(box.w) + " by " + Math.round(box.h);
+    before.current = { x: place.x - point.x, y: place.y - point.y };
+    const color = wrong.length ? NOTE["!"] : "rgba(240, 251, 255, 0.75)";
+    // from the nearest point of the box to the place it is about
+    const over = place.y + box.h <= point.y, under = place.y >= point.y;
+    const from = { x: Math.max(place.x + 10, Math.min(place.x + box.w - 10, point.x)), y: over ? place.y + box.h : under ? place.y : Math.min(point.y, place.y + box.h - 24) };
+    if (!over && !under) from.x = point.x < place.x ? place.x : place.x + box.w;
+    const dx = point.x - from.x, dy = point.y - from.y, long = Math.hypot(dx, dy);
+    const inside = point.x >= place.x && point.x <= place.x + box.w && point.y >= place.y && point.y <= place.y + box.h;
+    const line = at[2] || inside || long < 4 || point.y > menu ? null : [
+        h("div", { key: "line", style: { pointerEvents: "none", position: "absolute", left: (from.x + point.x - long) / 2 + "rem", top: (from.y + point.y) / 2 - 1 + "rem", width: long + "rem", height: "2rem", backgroundColor: color, transform: "rotate(" + Math.atan2(dy, dx) * 180 / Math.PI + "deg)" } }),
+        h("div", { key: "end", style: { pointerEvents: "none", position: "absolute", left: point.x - 5 + "rem", top: point.y - 5 + "rem", width: "10rem", height: "10rem", borderRadius: "5rem", backgroundColor: color } }),
+    ];
+    return h("div", { style: { position: "absolute", left: "0", top: "0", right: "0", bottom: "0", pointerEvents: "none" } }, line, h("div", {
+        ref: put,
+        style: {
+            pointerEvents: "none", position: "absolute", left: place.x + "rem", ...(over ? { bottom: screen.h - place.y - box.h + "rem" } /* its height is only reckoned: the edge at the line is sure */ : { top: place.y + "rem" }), display: "flex", flexDirection: "column",
+            boxSizing: "border-box", width: box.w + "rem", paddingTop: "8rem", paddingBottom: "8rem", paddingLeft: PAD + "rem", paddingRight: PAD + "rem", borderRadius: "8rem", backgroundColor: "rgba(17, 25, 39, 0.9)", color: TEXT, fontSize: FONT + "rem",
+            borderWidth: "2rem", borderStyle: "solid", borderColor: wrong.length ? NOTE["!"] : "rgba(240, 251, 255, 0.18)",
+        },
+    },
+        wrong.length ? h("div", { style: { fontSize: FONT + 2 + "rem", fontWeight: "bold", color: NOTE["!"], marginBottom: "4rem" } }, text("Stage3", "Can't build here")) : null,
+        wrong.map((n, i) => h("div", { key: "w" + i, style: { flexShrink: 0, lineHeight: "20rem", marginBottom: "4rem", color: TEXT } }, n.slice(1))),
+        plan.PlanKind ? h("div", { style: { fontSize: FONT + 1 + "rem", fontWeight: "bold", whiteSpace: "nowrap", color: wrong.length ? SOFT : TEXT, marginBottom: "2rem" } }, plan.PlanKind) : null,
+        rows.map((keys, i) => h("div", { key: "r" + i, style: row({ height: "20rem", flexShrink: 0 }) }, keys.map((k) => h("div", { key: k, style: row({ marginRight: "14rem", flexShrink: 0, whiteSpace: "nowrap" }) },
+            h("div", { style: { color: SOFT, fontSize: FONT - 1 + "rem", marginRight: "6rem" } }, name(k)), h("div", { style: { color: wrong.length ? SOFT : TEXT } }, plan[k]))))),
+        wrong.length ? null : told.map((n, i) => h("div", { key: "t" + i, style: { flexShrink: 0, fontSize: FONT - 1 + "rem", lineHeight: "18rem", marginTop: "4rem", color: NOTE[n[0]] || TEXT } }, n.slice(1)))));
+};
+
 // How much smaller the panel has to be on a narrow screen.
 const fit = () => {
     try {
-        const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 1;
-        return Math.min(1, window.innerWidth / ((WIDTH + 24) * rem));
+        return Math.min(1, window.innerWidth / ((WIDTH + 24) * unit()));
     } catch (e) { return 1; }
 };
 
@@ -864,6 +1083,9 @@ const Panel = () => {
     const [read, setRead] = React.useState(false);
     React.useEffect(() => { if (!active) { setWanted(null); setHelp(false); setRead(false); setSigns(false); } }, [active]);
     React.useEffect(() => { setWanted((w) => (w === false ? null : w)); }, [aside]);
+    // its size is only known once it is there: then it is drawn once more, so that it fits on a narrow screen
+    const [, setMeasured] = React.useState(0);
+    React.useEffect(() => { if (!active) return undefined; const timer = setTimeout(() => setMeasured((n) => n + 1), 60); return () => clearTimeout(timer); }, [active]);
     React.useEffect(() => { setWanted(null); }, [page]);        // turned to with a key
     if (!active) return null;
     const folded = wanted === null ? aside : wanted;
@@ -871,7 +1093,7 @@ const Panel = () => {
     const closeGuide = () => { setHelp(false); setRead(true); send("guideDone"); };
     const k = fit(), right = onRight(() => send("back"));
     return h("div", { style: { position: "absolute", left: "0", right: "0", bottom: "104rem", display: "flex", flexDirection: "row", justifyContent: "center", pointerEvents: "none" } },
-        h("div", { onMouseDown: right.onMouseDown, onContextMenu: right.onContextMenu, style: { display: "flex", flexDirection: "column", width: WIDTH + "rem", flexShrink: 0, pointerEvents: "none", transformOrigin: "50% 100%", transform: k < 0.999 ? "scale(" + k + ")" : "none" } },
+        h("div", { ref: (e) => { menuBox = e; }, onMouseDown: right.onMouseDown, onContextMenu: right.onContextMenu, style: { display: "flex", flexDirection: "column", width: WIDTH + "rem", flexShrink: 0, pointerEvents: "none", transformOrigin: "50% 100%", transform: k < 0.999 ? "scale(" + k + ")" : "none" } },
             guide && !folded ? h(Guide, { text, start: help ? [0, 2, GUIDE.length - 1][page] : 0, onClose: closeGuide }) : null,
             h("div", { style: row({ position: "relative", marginBottom: folded ? "0" : "6rem" }) },
                 h("div", { style: { visibility: page === 0 ? "visible" : "hidden" } }, h(Pill, null,
@@ -954,7 +1176,10 @@ const withTracks = (registry) => (all) => {
 
 const register = (registry) => {
     registry.append("GameTopLeft", MenuButton);
+    registry.append("Game", Tag);
     registry.append("Game", Panel);
+    registry.append("Game", News);
+    registry.append("Menu", News);
     try { registry.extend(STRIP + ".tsx", "ToolbarButtonStrip", withToolbarButton(registry)); }
     catch (e) { try { trigger(GROUP, "log", "no button in the bar at the bottom: " + e); } catch (x) { /* the C# side is not there */ } }
     try { registry.extend(SECTIONS + "selected-info-sections/selected-info-sections.tsx", "selectedInfoSectionComponents", withTracks(registry)); }

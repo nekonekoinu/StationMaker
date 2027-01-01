@@ -125,7 +125,7 @@ namespace StationStudio
                 var (a, c) = Opening(g); float x = g * w; var at = Places(a, c, g); var side = new Side(false, x, g);
                 foreach (float z in at)
                 {
-                    bool gate = z == a || z == c; float half = gate ? 0.42f : 0.30f, foot = L(s.Floor, z); b.Hold(P(x, 0f, z)); b.Box(x - half, x + half, foot - 1.8f, v.Y0 + 0.1f, z - half, z + half, trim, 0.04f); b.Box(x - half - 0.12f, x + half + 0.12f, foot - 1.8f, foot + 0.22f, z - half - 0.12f, z + half + 0.12f, Mat.Concrete, 0.02f); b.Release();
+                    bool gate = z == a || z == c; float half = gate ? 0.416f : 0.296f, foot = L(s.Floor, z); b.Hold(P(x, 0f, z)); b.Box(x - half, x + half, foot - 1.8f, v.Y0 + 0.1f, z - half, z + half, trim, 0.04f); b.Box(x - half - 0.12f, x + half + 0.12f, foot - 1.8f, foot + 0.22f, z - half - 0.12f, z + half + 0.12f, Mat.Concrete, 0.02f); b.Release();
                 }
                 for (int i = 0; i + 1 < at.Count; i++)
                 {

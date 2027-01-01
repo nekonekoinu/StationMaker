@@ -30,10 +30,11 @@ namespace StationStudio
             new Band(Mat.TrimTile, 0, 616, Wall), new Band(Mat.TrimTileHead, 616, 204, Head), new Band(Mat.TrimClay, 820, 616, Wall), new Band(Mat.TrimClayHead, 1436, 204, Head),
             new Band(Mat.TrimStone, 1640, 616, Wall), new Band(Mat.TrimStoneHead, 2256, 204, Head), new Band(Mat.TrimZinc, 2460, 616, Wall), new Band(Mat.TrimZincHead, 3076, 204, Head),
             new Band(Mat.FrameLight, 3280, 156, 0.9f), new Band(Mat.FrameDark, 3436, 156, 0.9f), new Band(Mat.Spandrel, 3592, 204, 1.2f), new Band(Mat.Soffit, 3796, 256, 1.5f),
+            new Band(Mat.TrackWall, 4052, 44, 1.2f),
         };
 
-        public static bool Is(Mat m) => m >= Mat.TrimTile && m <= Mat.Soffit;
-        public static Band Of(Mat m) => All[m - Mat.TrimTile];
+        public static bool Is(Mat m) => m >= Mat.TrimTile && m <= Mat.Soffit || m == Mat.TrackWall;
+        public static Band Of(Mat m) => m == Mat.TrackWall ? All[All.Length - 1] : All[m - Mat.TrimTile];
 
         /// <summary>From band coordinates to those of the picture.</summary>
         public static Vector2 UV(Mat m, Vector2 uv)

@@ -27,13 +27,24 @@ namespace StationStudio
             return list;
         }
 
+        /// <summary>Of a picture with four channels only the last, and the first out of the colours: that is all a mask has.</summary>
+        void Smooth(byte[] r, int bw)
+        {
+            var c = new Vector3[4];
+            for (int y = 0; y < H; y += 4) for (int x = 0; x < W; x += 4)
+            {
+                int at = (y / 4 * bw + x / 4) * 16; int hi = Data[at], lo = Data[at + 1]; ulong ix = 0; for (int i = 0; i < 6; i++) ix |= (ulong)Data[at + 2 + i] << (8 * i); Dxt1.Colors(Data, at + 8, c);
+                for (int j = 0; j < 4; j++) for (int i = 0; i < 4; i++) if (x + i < W && y + j < H) { int k = ((y + j) * W + x + i) * 4, n = (int)(ix >> ((j * 4 + i) * 3)) & 7; r[k + 3] = (byte)(n == 0 ? hi : n == 1 ? lo : hi > lo ? (hi * (8 - n) + lo * (n - 1)) / 7 : lo); r[k] = (byte)c[Data[at + 12 + j] >> (i * 2) & 3].X; }
+            }
+        }
+
         /// <summary>The largest size, four bytes per pixel.</summary>
         public byte[] Pixels()
         {
             var r = new byte[W * H * 4];
             if (Format == 0) { Buffer.BlockCopy(Data, 0, r, 0, r.Length); return r; }
-            if (Format != 1) throw new NotSupportedException("format " + Format);
-            int bw = (W + 3) / 4; var c = new Vector3[4];
+            if (Format != 1 && Format != 5) throw new NotSupportedException("format " + Format);
+            int bw = (W + 3) / 4; if (Format == 5) { Smooth(r, bw); return r; } var c = new Vector3[4];
             for (int y = 0; y < H; y += 4) for (int x = 0; x < W; x += 4)
             {
                 Dxt1.Colors(Data, (y / 4 * bw + x / 4) * 8, c); int at = (y / 4 * bw + x / 4) * 8 + 4;

@@ -35,7 +35,7 @@ namespace StationDisplayProto
             if (m_TurnsFailed || !IsThere(station) || !EntityManager.HasBuffer<Game.Objects.SubObject>(station)) return false;
             try
             {
-                if (!IsStation(station, out bool whole) || whole || !(ShapeOf(station) is StationShape shape) || shape.Dress != null && shape.Dress.Through) return false;
+                if (!IsStation(station, out bool whole) || whole || !(ShapeOf(station) is StationShape shape) || shape.Dress != null && shape.Dress.Through && !shape.Ends && !(shape.Cross != null && shape.Cross.Lower.Ends)) return false;
                 DynamicBuffer<Game.Objects.SubObject> parts = EntityManager.GetBuffer<Game.Objects.SubObject>(station, true);
                 for (int i = 0; i < parts.Length; i++)
                 {
@@ -129,6 +129,7 @@ namespace StationDisplayProto
             m_TrackSite ??= new Site(World);
             foreach (StationShape s in shape.Cross == null ? new[] { shape } : new[] { shape, shape.Cross.Lower })
             {
+                if (shape.Dress != null && shape.Dress.Through && !s.Ends) continue;      // no crossovers were wanted there
                 List<Entity> under = m_TrackSite.TracksUnder(s);
                 if (!under.Contains(track) && !aside) continue;
                 m_TrackSite.Look(s.Line, out List<Entity> nets, Site.Reach(s.Plan));

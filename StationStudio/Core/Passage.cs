@@ -83,7 +83,7 @@ namespace StationStudio
             return false;
         }
 
-        static float Flat(Vector3 v) => MathF.Sqrt(v.X * v.X + v.Z * v.Z);
+        internal static float Flat(Vector3 v) => MathF.Sqrt(v.X * v.X + v.Z * v.Z);
         public static Vector3 Centre(Vector3[] p) { Vector3 s = default; foreach (Vector3 v in p) s += v; return s / p.Length; }
 
         /// <summary>What has to be free for a covered way: places along it and at both of its edges, but for those in the squares it joins.</summary>
@@ -157,7 +157,7 @@ namespace StationStudio
                     void Strip(float x0, float x1, float y, Vector3 normal, Mat m) => b.Quad(a + sa * x0 + Up(y), a + sa * x1 + Up(y), c + sc * x1 + Up(y), c + sc * x0 + Up(y), normal, m);
                     void Side(float x, float y0, float y1, Mat m) { Vector3 o = Vector3.Normalize(sa) * MathF.Sign(x); b.Quad(a + sa * x + Up(y0), c + sc * x + Up(y0), c + sc * x + Up(y1), a + sa * x + Up(y1), o, m); }
                     Strip(-half, half, 0.03f, up, Mat.Paver); foreach (int g in new[] { -1, 1 }) { Side(g * half, -0.9f, 0.03f, Mat.Concrete); }
-                    if (lod == 0) Strip(-0.15f, 0.15f, 0.034f, up, Mat.Tactile);
+                    if (lod == 0) Strip(-0.15f, 0.15f, 0.038f, up, Mat.Tactile);
                     // roof
                     const float r0 = -half - 0.25f, r1 = half + 0.45f; Strip(r0, r1, high + 0.14f, up, Mat.RoofMetal); Strip(r0, r1, high, -up, Mat.Wood); Side(r0, high - 0.02f, high + 0.17f, Mat.SteelWhite); Side(r1, high - 0.02f, high + 0.17f, Mat.SteelWhite);
                     if (lod < 2) Strip(-0.05f, 0.05f, high - 0.012f, -up, Mat.LedWarm);

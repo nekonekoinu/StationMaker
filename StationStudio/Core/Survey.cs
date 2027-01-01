@@ -50,7 +50,11 @@ namespace StationStudio
         public int TooManyOwn { get; private set; }
         /// <summary>Where along the line one of its own tracks could not be followed any farther, the nearest such place to the middle; else not a number.</summary>
         public float Lost { get; private set; } = float.NaN;
+        /// <summary>The lanes as they are now, where some of the others are as they will be once the station is there, or left out (Site.Look); null = no different. For what is behind its ends, see Together.</summary>
+        public IReadOnlyList<Lane> Laid;
         readonly Cut[] _cuts; readonly List<Hit>[] _hits; readonly List<Lane> _lanes; readonly float _half;
+        const int Part = 8; readonly Vector3[] _parts;      // the middle (X and Y, seen from above) of every eight cuts and how far they reach from it
+        readonly Vector2 _first, _to; readonly float _whole, _cos, _sin;
 
         public Survey(Alignment line, IEnumerable<Lane> lanes = null, float every = 4f)
         {
@@ -61,6 +65,14 @@ namespace StationStudio
                 float z = line.Mid + half * (2f * i / n - 1f); Vector3 p = StationShape.ToMap(line, line.Map(new Vector3(0f, 0f, z))), r = StationShape.ToMap(line, line.Map(new Vector3(1f, 0f, z))) - p; r.Y = 0f; r = Vector3.Normalize(r);
                 _cuts[i] = new Cut { P = p, Right = r, Ahead = new Vector3(-r.Z, 0f, r.X), Z = z }; _hits[i] = new List<Hit>();
             }
+            _parts = new Vector3[n / Part + 1];
+            for (int b = 0; b < _parts.Length; b++)
+            {
+                int from = b * Part, to = Math.Min(n, from + Part - 1); var o = new Vector2((_cuts[from].P.X + _cuts[to].P.X) / 2f, (_cuts[from].P.Z + _cuts[to].P.Z) / 2f); float most = 0f;
+                for (int i = from; i <= to; i++) most = MathF.Max(most, Vector2.Distance(o, new Vector2(_cuts[i].P.X, _cuts[i].P.Z))); _parts[b] = new Vector3(o.X, o.Y, most + 0.05f);
+            }
+            _first = new Vector2(_cuts[0].P.X, _cuts[0].P.Z); _to = new Vector2(_cuts[n].P.X, _cuts[n].P.Z) - _first; _whole = _to.LengthSquared();
+            _cos = MathF.Cos(line.Heading); _sin = MathF.Sin(line.Heading);
             _lanes = lanes?.ToList(); if (lanes == null) return;
             foreach (Lane l in _lanes) for (int i = 0; i <= n; i++) if (Cross(l, _cuts[i], out Hit h)) _hits[i].Add(h);
         }
@@ -71,12 +83,12 @@ namespace StationStudio
         static Vector3 On(in Lane l, float t) { float u = 1f - t; return l.A * (u * u * u) + l.B * (3f * u * u * t) + l.C * (3f * u * t * t) + l.D * (t * t * t); }
 
         /// <summary>Where a lane that runs along crosses the cut; one that only slants over does not count.</summary>
-        static bool Cross(in Lane l, in Cut c, out Hit h)
+        static bool Cross(in Lane l, in Cut c, out Hit h, bool slanting = false)
         {
             h = default; float a = Vector3.Dot(l.A - c.P, c.Ahead), d = Vector3.Dot(l.D - c.P, c.Ahead); if (a * d > 0f || a == d) return false;
             float t0 = 0f, t1 = 1f; for (int i = 0; i < 16; i++) { float m = (t0 + t1) / 2f, v = Vector3.Dot(On(l, m) - c.P, c.Ahead); if (v * a > 0f) t0 = m; else t1 = m; }
             float t = (t0 + t1) / 2f; Vector3 q = On(l, t) - c.P; float x = Vector3.Dot(q, c.Right); if (MathF.Abs(x) > Reach) return false;
-            Vector3 w = On(l, MathF.Min(1f, t + 0.02f)) - On(l, MathF.Max(0f, t - 0.02f)); w.Y = 0f; if (MathF.Abs(Vector3.Dot(w, c.Ahead)) < 0.96f * w.Length()) return false;
+            Vector3 w = On(l, MathF.Min(1f, t + 0.02f)) - On(l, MathF.Max(0f, t - 0.02f)); w.Y = 0f; if (!slanting && MathF.Abs(Vector3.Dot(w, c.Ahead)) < 0.96f * w.Length()) return false;
             h = new Hit { X = x, Up = q.Y, Id = l.Id }; return true;
         }
 
@@ -183,6 +195,50 @@ namespace StationStudio
             return r;
         }
 
+        /// <summary>Between which tracks of the station there is one cutting behind its start and behind its end, as in Cut.Near and Cut.Far: both go on there in the same net.</summary>
+        public (ulong Near, ulong Far) Together(Layout plan)
+        {
+            const float behind = 1.5f; ulong End(int g)
+            {
+                float z = g > 0 ? Line.Z1 + behind : Line.Z0 - behind; Vector3 p = StationShape.ToMap(Line, Line.Map(new Vector3(0f, 0f, z))), right = StationShape.ToMap(Line, Line.Map(new Vector3(1f, 0f, z))) - p; right.Y = 0f; right = Vector3.Normalize(right);
+                var c = new Cut { P = p, Right = right, Ahead = new Vector3(-right.Z, 0f, right.X), Z = z }; var on = new HashSet<int>[plan.Tracks.Length]; for (int i = 0; i < on.Length; i++) on[i] = new HashSet<int>();
+                if ((Laid ?? _lanes) is { } lanes) foreach (Lane l in lanes) if (l.Id >= 0 && Cross(l, c, out Hit h, true) && MathF.Abs(h.Up) < 1f)
+                {
+                    // over a node behind the end a track may already be on its way to the side: there it is known by where it comes from
+                    int i = -1; if (Inside(g * Vector3.Dot(l.A - l.D, c.Ahead) < 0f ? l.A : l.D, z, out float x, out float at) && g * (z - at) < 30f) i = Of(x, at);
+                    if (i < 0 && Cross(l, c, out _)) i = Of(h.X, z); if (i >= 0) on[i].Add(h.Id);
+                }
+                int Of(float x, float at) => Array.FindIndex(plan.Tracks, t => MathF.Abs(plan.At(t, at) - x) < 0.6f);
+                // where a place near z is, seen from the line
+                bool Inside(Vector3 place, float near, out float x, out float at)
+                {
+                    at = near; x = 0f;
+                    for (int k = 0; k < 4; k++) { Vector3 o = StationShape.ToMap(Line, Line.Map(new Vector3(0f, 0f, at))), side = StationShape.ToMap(Line, Line.Map(new Vector3(1f, 0f, at))) - o; side.Y = 0f; side = Vector3.Normalize(side); o = place - o; x = Vector3.Dot(o, side); float on2 = Vector3.Dot(o, new Vector3(-side.Z, 0f, side.X)); if (k == 3) return MathF.Abs(on2) < 0.5f; at += on2; }
+                    return false;
+                }
+                ulong r = 0; for (int i = 0; i + 1 < on.Length && i < 64; i++) if (on[i].Overlaps(on[i + 1])) r |= 1UL << i; return r;
+            }
+            return (End(-1), End(1));
+        }
+
+        /// <summary>The caller's lane that is this track where trains stop, halfway along the station, or as near to there as there is one; -1 = none.</summary>
+        public int LaneInMiddle(Layout plan, float track)
+        {
+            // rather one that goes on beside the platform than a joint, or one that only crosses there
+            int mid = _cuts.Length / 2, other = -1; HashSet<int> along = Lanes(plan, new[] { track });
+            for (int k = 0; k <= mid; k++) foreach (int i in k == 0 ? new[] { mid } : new[] { mid - k, mid + k })
+            {
+                if (i < 0 || i >= _cuts.Length) continue; int id = -1, passing = -1; float best = 1f, near = 1f, x = plan.At(track, _cuts[i].Z);
+                foreach (Hit h in _hits[i])
+                {
+                    if (h.Id < 0 || MathF.Abs(h.Up) >= 2f) continue; float far = MathF.Abs(x - h.X);
+                    if (along.Contains(h.Id)) { if (far < best) { best = far; id = h.Id; } } else if (far < near) { near = far; passing = h.Id; }
+                }
+                if (id >= 0) return id; if (other < 0) other = passing;
+            }
+            return other;
+        }
+
         /// <summary>The caller's lanes that belong to one of these tracks at three places or more: one that only reaches in by a few metres does not count.</summary>
         public HashSet<int> Lanes(Layout plan, IReadOnlyList<float> tracks)
         {
@@ -192,16 +248,38 @@ namespace StationStudio
         }
 
         /// <summary>Where a place on the map is, seen from the line. False when it lies beyond the ends (by more than "over") or far away.</summary>
-        public bool Locate(Vector3 p, out float x, out float up, out float z, float over = 0f)
+        /// <param name="reach">A place farther than this from every cut is "false" at once, and where it is remains open.</param>
+        public bool Locate(Vector3 p, out float x, out float up, out float z, float over = 0f, float reach = float.MaxValue)
         {
-            int at = 0; float best = float.MaxValue; for (int i = 0; i < _cuts.Length; i++) { float dx = p.X - _cuts[i].P.X, dz = p.Z - _cuts[i].P.Z, d = dx * dx + dz * dz; if (d < best) { best = d; at = i; } }
-            Cut c = _cuts[at]; z = c.Z + Vector3.Dot(p - c.P, c.Ahead); x = Vector3.Dot(p - c.P, c.Right); up = p.Y - c.P.Y;
+            int at = Nearest(p, out float away); if (away > reach) { x = up = z = 0f; return false; }
+            ref readonly Cut c = ref _cuts[at]; z = c.Z + Vector3.Dot(p - c.P, c.Ahead); x = Vector3.Dot(p - c.P, c.Right); up = p.Y - c.P.Y;
             for (int i = 0; i < 4; i++)
             {
-                Vector3 q = StationShape.ToMap(Line, Line.Map(new Vector3(0f, 0f, z))), r = StationShape.ToMap(Line, Line.Map(new Vector3(1f, 0f, z))) - q; r.Y = 0f; r = Vector3.Normalize(r);
+                Vector3 q = ToMap(Line.Map(new Vector3(0f, 0f, z))), r = ToMap(Line.Map(new Vector3(1f, 0f, z))) - q; r.Y = 0f; r = Vector3.Normalize(r);
                 float ahead = Vector3.Dot(p - q, new Vector3(-r.Z, 0f, r.X)); x = Vector3.Dot(p - q, r); up = p.Y - q.Y; if (MathF.Abs(ahead) < 0.01f) break; z += ahead;
             }
             return MathF.Abs(z - Line.Mid) <= Line.Length / 2f + over && MathF.Abs(x) < 200f;
+        }
+
+        /// <summary>As StationShape.ToMap, which works the direction out anew every time.</summary>
+        Vector3 ToMap(Vector3 p) => Line.Origin + new Vector3(p.X * _cos + p.Z * _sin, p.Y, -p.X * _sin + p.Z * _cos);
+
+        /// <summary>How far a place is from the nearest cut, seen from above.</summary>
+        public float Away(Vector3 p) { Nearest(p, out float away); return away; }
+
+        /// <summary>The first one of the nearest cuts. Eight at a time are passed over when they are all farther away than one already known.</summary>
+        int Nearest(Vector3 p, out float away)
+        {
+            Cut[] cuts = _cuts; int last = cuts.Length - 1, at = 0; float px = p.X, pz = p.Z, best = float.MaxValue;
+            // about there, if the line is not too bent
+            float t = _whole > 1f ? ((px - _first.X) * _to.X + (pz - _first.Y) * _to.Y) / _whole : 0f; int guess = !(t > 0f) ? 0 : t >= 1f ? last : (int)(t * last + 0.5f);
+            float dx = px - cuts[guess].P.X, dz = pz - cuts[guess].P.Z, known = MathF.Sqrt(dx * dx + dz * dz) + 0.05f;
+            for (int b = 0; b < _parts.Length; b++)
+            {
+                Vector3 o = _parts[b]; dx = px - o.X; dz = pz - o.Y; float most = known + o.Z; if (dx * dx + dz * dz > most * most) continue;
+                for (int i = b * Part, end = Math.Min(last, i + Part - 1); i <= end; i++) { ref readonly Vector3 q = ref cuts[i].P; dx = px - q.X; dz = pz - q.Z; float d = dx * dx + dz * dz; if (d < best) { best = d; at = i; } }
+            }
+            away = MathF.Sqrt(best); return at;
         }
 
         /// <summary>Would the platforms of two stations lie on each other?</summary>
@@ -218,7 +296,7 @@ namespace StationStudio
         }
 
         /// <summary>From the middle to the outer edge of the outermost platform or track.</summary>
-        public static float Half(Layout p, float z = 0f) { float h = 9.25f + p.Shift; return p.Spread == null ? h : MathF.Max(-p.At(-h, z), p.At(h, z)); }
+        public static float Half(Layout p, float z = 0f) { float h = 9.25f + p.Shift - p.Broad; return p.Spread == null ? h : MathF.Max(-p.At(-h, z), p.At(h, z)); }
 
         /// <summary>
         /// The line and the layout of a station for these tracks (as Tracks gives them). The line of the game's curve is kept when
@@ -244,7 +322,7 @@ namespace StationStudio
             if (middle.Any(m => MathF.Abs(m) > 0.02f))
             {
                 // a line of its own in the middle between the outermost tracks, and the tracks as seen from there
-                line = StationShape.Beside(Line, z => Spread.Smooth(middle, _half, z), -Line.Length / 2f, Line.Length / 2f); s = new Survey(new Alignment(line), _lanes); s._rise = RiseFor(s);
+                line = StationShape.Beside(Line, z => Spread.Smooth(middle, _half, z), -Line.Length / 2f, Line.Length / 2f); s = new Survey(new Alignment(line), _lanes) { Laid = Laid }; s._rise = RiseFor(s);
                 var again = new List<Run>(); int mid = s._cuts.Length / 2;
                 foreach (Run t in tracks)
                 {

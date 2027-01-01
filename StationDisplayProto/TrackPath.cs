@@ -36,6 +36,8 @@ namespace StationDisplayProto
 
         /// <summary>The nodes on the way that Find gave last, and how far from its beginning they are.</summary>
         public readonly List<(Entity Node, float At)> Nodes = new List<(Entity, float)>();
+        /// <summary>The tracks on that way: one before each of the nodes, and the last one.</summary>
+        private readonly List<Entity> m_Edges = new List<Entity>();
 
         /// <summary>Single and double tracks can be used, and nets with more tracks side by side.</summary>
         public Kind Check(Entity edge) => Check(edge, out _);
@@ -89,6 +91,7 @@ namespace StationDisplayProto
         {
             way.Clear();
             Nodes.Clear();
+            m_Edges.Clear();
             junction = Entity.Null;
             worst = Kind.Fine;
             Half = 0f;
@@ -96,6 +99,7 @@ namespace StationDisplayProto
             if (a.Edge == b.Edge)
             {
                 Add(way, a.Edge, a.T, b.T);
+                m_Edges.Add(a.Edge);
                 worst = Seen(a.Edge);
                 return way.Count > 0;
             }
@@ -152,11 +156,13 @@ namespace StationDisplayProto
                 bool forward = m_Entities.GetComponentData<Edge>(order[i].Edge).m_End == order[i].Node;
                 Add(way, order[i].Edge, i == 0 ? a.T : forward ? 0f : 1f, forward ? 1f : 0f);
                 Nodes.Add((order[i].Node, order[i].Length));
+                m_Edges.Add(order[i].Edge);
                 if (junction == Entity.Null && Branches(order[i].Node)) junction = order[i].Node;
                 Worse(ref worst, Seen(order[i].Edge));
             }
             Add(way, b.Edge, m_Entities.GetComponentData<Edge>(b.Edge).m_Start == order[order.Count - 1].Node ? 0f : 1f, b.T);
             Worse(ref worst, Seen(b.Edge));
+            m_Edges.Add(b.Edge);
             Unfold(way);
             return way.Count > 0;
         }
@@ -212,6 +218,18 @@ namespace StationDisplayProto
         /// <summary>How far before a node a station ends, see TrackCuts.Beyond, and how near one it may not end elsewhere.</summary>
         public const float BeforeNode = 0.5f, NearNode = 12.5f;
 
+        /// <summary>How near a node of this track no other one can be made: the game takes the one that is there for any place within half the width of the track, which is far for several tracks laid as one.</summary>
+        public static float Near(EntityManager entities, Entity edge)
+        {
+            Entity made = entities.HasComponent<PrefabRef>(edge) ? entities.GetComponentData<PrefabRef>(edge).m_Prefab : Entity.Null;
+            return entities.HasComponent<NetGeometryData>(made) ? math.max(NearNode, entities.GetComponentData<NetGeometryData>(made).m_DefaultWidth / 2f + 1f) : NearNode;
+        }
+        public float Near(Entity edge) => Near(m_Entities, edge);
+
+        /// <summary>In a cutting: the least from a new node to one that is there, see TrackCuts, for a track with this Near.</summary>
+        public static float Needs(float near) => math.max(LeastPiece, near - BeforeNode);
+        public const float LeastPiece = 12f;
+
         /// <summary>
         /// An end of a station that would lie close to a node of the track is moved there, or far enough from it for a node of its own when the track
         /// ends or branches there. "inward": the station lies in the track's own direction from this end. "only": other nodes do not matter, and it is only moved to one of these.
@@ -221,17 +239,82 @@ namespace StationDisplayProto
             Bezier4x3 c = m_Entities.GetComponentData<Curve>(p.Edge).m_Bezier;
             Edge ends = m_Entities.GetComponentData<Edge>(p.Edge);
             float before = MathUtils.Length(c.xz, new Bounds1(0f, p.T)), after = MathUtils.Length(c.xz, new Bounds1(p.T, 1f));
-            float outer = inward ? before : after, inner = inward ? after : before;
+            float outer = inward ? before : after, inner = inward ? after : before, near = only == null ? Near(p.Edge) : NearNode;
             Entity behind = inward ? ends.m_Start : ends.m_End, ahead = inward ? ends.m_End : ends.m_Start;
-            if (outer < NearNode && outer <= inner && (only == null || only(behind) && GoesOn(p.Edge, behind)))
+            if (outer < near && outer <= inner && (only == null || only(behind) && GoesOn(p.Edge, behind)))
             {
-                if (!GoesOn(p.Edge, behind)) return Walk(p, inward, NearNode + 0.1f - outer);
+                if (!GoesOn(p.Edge, behind)) return Walk(p, inward, near + 0.1f - outer);
                 if (outer + inner < BeforeNode * 2f) return p;
                 p.T = Along(c, inward ? 0f : 1f, inward, BeforeNode);
                 p.Position = MathUtils.Position(c, p.T);
                 return p;
             }
-            return inner < NearNode && GoesOn(p.Edge, ahead) && (only == null || only(ahead)) ? Walk(p, inward, inner + BeforeNode) : p;
+            return inner < near && GoesOn(p.Edge, ahead) && (only == null || only(ahead)) ? Walk(p, inward, inner + BeforeNode) : p;
+        }
+
+        /// <summary>
+        /// Where an end of a station in a cutting can be moved to when it lies close to a node: to what AtNode says, which comes first, to the nodes on both sides, or just far enough
+        /// from these; and where it is now, which comes last.
+        /// </summary>
+        public List<Point> Places(Point p, bool inward)
+        {
+            var r = new List<Point>();
+            void Put(Point q) { foreach (Point o in r) if (math.distance(o.Position.xz, q.Position.xz) < 0.02f) return; r.Add(q); }
+            Bezier4x3 c = m_Entities.GetComponentData<Curve>(p.Edge).m_Bezier;
+            Edge ends = m_Entities.GetComponentData<Edge>(p.Edge);
+            float before = MathUtils.Length(c.xz, new Bounds1(0f, p.T)), after = MathUtils.Length(c.xz, new Bounds1(p.T, 1f));
+            float outer = inward ? before : after, inner = inward ? after : before, near = Near(p.Edge);
+            Entity behind = inward ? ends.m_Start : ends.m_End, ahead = inward ? ends.m_End : ends.m_Start;
+            Point On(float t) => new Point { Edge = p.Edge, T = t, Position = MathUtils.Position(c, t) };
+            Put(AtNode(p, inward));
+            if (outer < near)
+            {
+                if (outer + inner > BeforeNode * 2f && GoesOn(p.Edge, behind)) Put(On(Along(c, inward ? 0f : 1f, inward, BeforeNode)));
+                Put(Walk(p, inward, near + 0.1f - outer));
+                Put(Walk(p, inward, near + 0.01f - outer));     // between two nodes there can be room for one within a few centimetres only
+            }
+            if (inner < near * 2f && GoesOn(p.Edge, ahead)) Put(Walk(p, inward, inner + BeforeNode));
+            if (inner < near)
+            {
+                float back = Needs(near) - BeforeNode - inner;       // the new node lies behind the end
+                foreach (float more in new[] { 0.1f, 0.01f }) if (back + more > 0f && back + more < outer) Put(On(Along(c, p.T, !inward, back + more)));
+            }
+            Put(p);
+            return r;
+        }
+
+        /// <summary>A node on the way, or the next one before or behind it: where it is, from the beginning of the way; Near of the tracks that lead to it and on from it; and whether the track goes on straight there.</summary>
+        public struct Joint { public float At, Before, After; public bool On; }
+
+        /// <summary>The nodes of the way from a to b that Find gave last, and the next ones outside.</summary>
+        public void Around(Point a, Point b, List<Bezier4x3> way, List<Joint> to)
+        {
+            to.Clear();
+            if (way.Count == 0) return;
+            float sum = 0f;
+            var sums = new List<float>();
+            foreach (Bezier4x3 c in way) sums.Add(sum += MathUtils.Length(c.xz));
+            void Outside(Point p, bool end)
+            {
+                Bezier4x3 c = m_Entities.GetComponentData<Curve>(p.Edge).m_Bezier;
+                Edge ends = m_Entities.GetComponentData<Edge>(p.Edge);
+                bool forward = math.dot(MathUtils.Tangent(c, p.T).xz, end ? MathUtils.EndTangent(way[way.Count - 1]).xz : MathUtils.StartTangent(way[0]).xz) > 0f == end;     // to the end of its own track
+                float far = MathUtils.Length(c.xz, forward ? new Bounds1(p.T, 1f) : new Bounds1(0f, p.T)), near = Near(p.Edge);
+                to.Add(new Joint { At = end ? sum + far : -far, Before = near, After = near, On = GoesOn(p.Edge, forward ? ends.m_End : ends.m_Start) });
+            }
+            Outside(a, false);
+            for (int i = 0; i < Nodes.Count; i++)
+                to.Add(new Joint { At = way.Count == Nodes.Count + 1 ? sums[i] : Nodes[i].At, Before = Near(m_Edges[i]), After = Near(m_Edges[i + 1]), On = !Branches(Nodes[i].Node) });
+            Outside(b, true);
+        }
+
+        /// <summary>Can a station in a cutting end at this place of the way: at a node, or where one can be made behind it? "end": its end, else its start.</summary>
+        public static bool Room(List<Joint> joints, float at, bool end)
+        {
+            float cut = at + (end ? BeforeNode : -BeforeNode);
+            foreach (Joint j in joints) if (j.On && math.abs(j.At - cut) < 0.05f) return true;
+            foreach (Joint j in joints) if (math.abs(j.At - cut) < Needs(cut < j.At ? j.Before : j.After)) return false;
+            return true;
         }
 
         /// <summary>One more track of a kind that stations can be on goes on straight there.</summary>

@@ -20,9 +20,10 @@ namespace StationDisplayProto
 
         private Crossing.Footing FootingOf(StationShape s)
         {
+            using var took_ = Timing.Of("footing");
             if (m_Footings.TryGetValue(s.Key, out Crossing.Footing f)) return f;
             if (m_OwnFooting.Name == s.Key) return m_OwnFooting.Footing;
-            f = new Crossing.Footing(s);
+            f = NewFooting(s);
             m_OwnFooting = (s.Key, f);
             return f;
         }
@@ -33,7 +34,7 @@ namespace StationDisplayProto
             List<StationShape> r = m_Display.Standing(true);
             if (m_Under != null) r.Add(m_Under);
             r.RemoveAll(o => V3.Distance(new V3(o.Line.Origin.X, 0f, o.Line.Origin.Z), new V3(line.Origin.X, 0f, line.Origin.Z)) > (o.Line.Length + line.Length) / 2f + math.abs(o.Line.Mid) + math.abs(line.Mid) + reach + o.Plan.Shift + 70f);
-            foreach (StationShape o in r) if (!m_Footings.ContainsKey(o.Key)) m_Footings[o.Key] = new Crossing.Footing(o);
+            foreach (StationShape o in r) if (!m_Footings.ContainsKey(o.Key)) m_Footings[o.Key] = NewFooting(o);
             return r;
         }
 
@@ -46,7 +47,7 @@ namespace StationDisplayProto
 
         // ------------------------------------------------------------ over and under each other
 
-        private (string Name, int Frame) m_MetFor;
+        private (string Name, bool Rear, int Frame) m_MetFor;
         private (Crossing.Why Why, float More) m_Met;
         private bool m_MetWay;                  // a covered way of another station
 
@@ -57,18 +58,20 @@ namespace StationDisplayProto
         /// <summary>The first thing that keeps the station from standing among the others.</summary>
         private (Crossing.Why Why, float More) Meet(StationShape shape)
         {
-            if (m_MetFor.Name == shape.Name && UnityEngine.Time.frameCount - m_MetFor.Frame < 60) return m_Met;
+            using var took_ = Timing.Of("meeting");
+            bool rear = RearSkew.HasValue && m_Under != null;       // its back is right at the platform of the lower station: closer than Look allows, which counts in square metres of the map
+            if (m_MetFor.Name == shape.Name && m_MetFor.Rear == rear && UnityEngine.Time.frameCount - m_MetFor.Frame < 60) return m_Met;
             m_Met = default;
             var clock = System.Diagnostics.Stopwatch.StartNew();
             m_MetWay = OnWay(shape);
             foreach (StationShape o in Near(shape.Line, 60f))
             {
-                Crossing.Why why = Crossing.Look(shape, o, FootingOf, out float more);
+                Crossing.Why why = Crossing.Look(shape, o, FootingOf, out float more, rear && o.Key == m_Under.Key);
                 if (why == Crossing.Why.None) continue;
                 m_Met = (why, more);
                 break;
             }
-            m_MetFor = (shape.Name, UnityEngine.Time.frameCount);
+            m_MetFor = (shape.Name, rear, UnityEngine.Time.frameCount);
             m_MetTook = clock.ElapsedMilliseconds;
             return m_Met;
         }
@@ -109,6 +112,7 @@ namespace StationDisplayProto
         /// <summary>Does something stand where the hall would, "z" from halfway along? For looking at some places only: it takes a while.</summary>
         private bool HallTaken(ref TerrainHeightData heights, Layout plan, List<V3> points, float length, float z, List<StationShape> near, List<(Bezier4x3 Line, float Half, bool Track)> streets)
         {
+            using var took_ = Timing.Of("hall taken");
             Layout there = UnderTracks(plan, z);
             if (there == null) return true;
             var own = new Alignment(points, length / 2f + z);
@@ -265,7 +269,7 @@ namespace StationDisplayProto
             else if (m_LinkMissing) Tell("近くの駅との連絡通路は付きません（間に道路・線路・建物か急な坂があります）", En("No covered walkway to the nearby station: there is a road, track, building or steep slope in between"));
         }
 
-        private void DrawLinks(Game.Rendering.OverlayRenderSystem.Buffer buffer)
+        private void DrawLinks(Paint buffer)
         {
             UnityEngine.Color color = m_Allowed ? s_GoodHall : BadHall;
             foreach (V3[] way in m_Shape.Passages)

@@ -24,25 +24,25 @@ namespace StationDisplayProto
         /// <summary>For a station that is otherwise ready. null = nothing to add.</summary>
         private Dress Extras(StationShape shape, Survey survey)
         {
+            using var took_ = Timing.Of("extras");
             // at a terminus trains always go back again
-            var d = new Dress { Doors = Settings.Doors, Posts = shape.Dress?.Posts, Through = !Settings.Turning && shape.Head == null };
+            var d = new Dress { Doors = Settings.Doors, Posts = shape.Dress?.Posts, Classic = shape.Dress?.Classic, Through = !Settings.Turning && shape.Head == null, Unpaved = !Settings.Paving && shape.Guest == null };       // of two crossing tracks one may end: BothWays looks at each
             // people keep to the side the cars drive on
             if (Settings.Escalators && ModernStation.CanMove(shape)) d.Moving = KeepTo();
-            if (Settings.GreatRoof && m_Role == Role.None)
+            if (Settings.GreatRoof && m_Role != Role.Lower)      // of two crossing tracks only the upper one can have it: there is no room under that one
             {
                 float width = ModernStation.RoofWidth(shape.Plan);
                 if (shape.Cut != null) Tell("掘割の駅には、大屋根を架けられません。大屋根なしで作ります", En("A station in a trench cannot have an arched roof; it will be built without one"), TooltipColor.Warning);
                 else if (shape.Halt != null) Tell("改札口だけの小さな駅には、大屋根を付けられません", En("A small station with ticket gates only cannot have an arched roof"), TooltipColor.Warning);
-                else if (shape.Sections.Exists(o => o.Bridge != 0f)) Tell("跨線橋のある駅には、大屋根を架けられません。大屋根なしで作ります（「跨線橋」をオフにすると架けられることがあります）", En("A station with a footbridge cannot have an arched roof; it will be built without one (turning off \"Footbridge\" may allow it)"), TooltipColor.Warning);
                 else if (shape.Elevated && shape.Tower > 0) Tell("高架駅では、「駅の上のビル」と大屋根を一緒には使えません。大屋根なしで作ります", En("An elevated station cannot have both \"Building above the station\" and an arched roof; it will be built without the arched roof"), TooltipColor.Warning);
-                else if (width > ModernStation.WidestRoof) Tell($"駅の幅が {width:0} m あるので、大屋根を架けられません（{ModernStation.WidestRoof:0} m まで）", En($"At {width:0} m the station is too wide for an arched roof (at most {ModernStation.WidestRoof:0} m)"), TooltipColor.Warning);
+                else if (d.Classic == null && width > ModernStation.WidestRoof) Tell($"駅の幅が {width:0} m あるので、大屋根を架けられません（{ModernStation.WidestRoof:0} m まで）", En($"At {width:0} m the station is too wide for an arched roof (at most {ModernStation.WidestRoof:0} m)"), TooltipColor.Warning);
                 else if (m_Site.Bridged(shape, 5f, ModernStation.RoofTop(shape.Spec) + 1f)) Tell("駅の上を道路か線路が通っていて、大屋根とぶつかります。大屋根なしで作ります", En("A road or track over the station would block the arched roof. The station will be built without one"), TooltipColor.Warning);
                 else d.Roof = true;
             }
             // the fence beside the tracks where there is no platform: not through another track
             if (shape.Cut == null && shape.Over == null && shape.Sections.Exists(o => o.Spec.HasFence)) d.Open.AddRange(survey.Open(shape.Plan));
             m_Shops = 0;
-            if (Settings.Shops && shape.AnyElevated && shape.Over == null)
+            if (Settings.Shops && shape.Spec.Dress.Classic == null /* the setting is not shown for those */ && shape.AnyElevated && shape.Raised == null && shape.Over == null)
             {
                 foreach (StationShape.Section s in shape.Sections)
                     foreach (ModernStation.ShopBay bay in ModernStation.ShopBays(s.Spec))

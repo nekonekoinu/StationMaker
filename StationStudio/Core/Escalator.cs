@@ -96,7 +96,7 @@ namespace StationStudio
             foreach (var (from, to, comb) in new[] { (t0 - 0.95f, t0 + 0.02f, t0 - 0.02f), (t1 - 0.02f, t1 + 0.95f, t1 + 0.02f) })
             {
                 float y = from < t0 ? line[0].Y : line[line.Count - 1].Y; if (slope != 0f && from > t0) { float y1 = y + 0.012f + 0.95f * slope; b.Quad(P(lo, y + 0.012f, Z(from)), P(hi, y + 0.012f, Z(from)), P(hi, y1, Z(to)), P(lo, y1, Z(to)), Vector3.UnitY, Mat.Stainless); } else b.Box(lo, hi, y - 0.02f, y + 0.012f, Z(from), Z(to), Mat.Stainless);
-                b.Box(lo, hi, y, y + 0.016f, Z(comb - 0.04f), Z(comb + 0.04f), Mat.WhiteLine);
+                b.Box(lo + 0.004f, hi - 0.004f, y, y + 0.016f, Z(comb - 0.044f), Z(comb + 0.044f), Mat.WhiteLine);
             }
             if (b.Lod > 0) return;
             float begin = t0 - 0.35f; int steps = (int)MathF.Ceiling((t1 + 0.35f - begin) / Belt.Pitch), count = steps * 4 + 1; var belt = new Belt { Middle = new Vector3[count], Side = new Vector3[count], Back = !forward };

@@ -36,7 +36,7 @@ namespace StationStudio
             for (float z = low.Z0; z <= low.Z1; z += 0.5f) for (float x = x0; x <= x1; x += 1f) if (Crossing.On(_upper, _above, Low(x, 8f, z), 1f, out _)) { a0 = MathF.Min(a0, z); a1 = MathF.Max(a1, z); break; }
             if (a1 < a0) return r; no.Add((a0 - 0.5f, a1 + 0.5f)); float middle = (a0 + a1) / 2f;
             for (int k = 0; k < plan.Platforms.Length; k++) no.AddRange(ModernStation.StairsCover(low, k, true));
-            foreach (Stair t in Stairs) { float a = t.Z(-1f), c = t.Z(t.Length + 1.5f); no.Add((MathF.Min(a, c), MathF.Max(a, c))); } if (Door != null) no.Add((Door.Gap0 - 2f, Door.Gap1 + 2f));
+            foreach (Stair t in Stairs) { float a = t.Z(-1f), c = t.Z(t.Length + 1.5f); no.Add((MathF.Min(a, c), MathF.Max(a, c))); } if (Door != null) no.Add((Door.Gap0 - 2f, Door.Gap1 + 2f)); if (Around != null) no.Add((Around.Least - 0.6f, Around.Most + 0.6f)); if (AtBack is Rear back) foreach (RearDoor d in back.Doors) if (d.Wing == 0 && d.Open) no.Add((d.Z - 1.2f, d.Z + 1.2f));
             foreach (int end in new[] { -1, 1 })
             {
                 var ours = Kept.Gates.Where(g => end * (g.Z - middle) > 0f).ToList(); if (ours.Count == 0) continue; float best = float.MaxValue; Span? found = null;

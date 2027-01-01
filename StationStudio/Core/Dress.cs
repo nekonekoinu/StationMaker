@@ -40,7 +40,13 @@ namespace StationStudio
         /// </summary>
         public float Stop;
 
-        public bool Any => Roof || Doors || Shops || Moving != 0 || Open.Count > 0 || Posts != null || Through || Stop != 0f;
+        /// <summary>The ground beside the station stays as it is: only before its entrances there is paving, see Walkways.Frontage.</summary>
+        public bool Unpaved;
+
+        /// <summary>The building is the classic one: how large it is, and how high its platforms. Null: it is not.</summary>
+        public ClassicForm Classic;
+
+        public bool Any => Classic != null || Roof || Doors || Shops || Moving != 0 || Open.Count > 0 || Posts != null || Through || Unpaved || Stop != 0f;
 
         public string ToText()
         {
@@ -51,6 +57,8 @@ namespace StationStudio
             foreach (Gap g in Open) r.Add(string.Format(CultureInfo.InvariantCulture, "open:{0}:{1}:{2}", g.Side > 0 ? "right" : "left", g.From, g.To));
             if (Posts != null) r.Add(Posts.ToText());
             if (Through) r.Add("through");
+            if (Unpaved) r.Add("unpaved");
+            if (Classic != null) r.Add(Classic.ToText());
             if (Stop != 0f) r.Add("stops:" + Stop.ToString("0.0", CultureInfo.InvariantCulture));
             return string.Join(" ", r);
         }
@@ -61,6 +69,7 @@ namespace StationStudio
             foreach (string w in text.Split(' '))
             {
                 if (w == "roof" && !d.Roof) d.Roof = true; else if (w == "doors" && !d.Doors) d.Doors = true; else if (w == "through" && !d.Through) d.Through = true;
+                else if (w == "unpaved" && !d.Unpaved) d.Unpaved = true;
                 else if (w == "let" && d.Shops && !d.Let) d.Let = true;
                 else if (w.StartsWith("stops:", StringComparison.Ordinal) && d.Stop == 0f)
                 {
@@ -68,6 +77,7 @@ namespace StationStudio
                     d.Stop = at;
                 }
                 else if ((w == "escalators:left" || w == "escalators:right") && d.Moving == 0) d.Moving = w == "escalators:left" ? 1 : -1;
+                else if (w.StartsWith("classic:", StringComparison.Ordinal) && d.Classic == null) d.Classic = ClassicForm.Parse(w) ?? throw new InvalidDataException("dress");
                 else if (w.StartsWith("posts:", StringComparison.Ordinal) && d.Posts == null) d.Posts = Posts.Parse(w) ?? throw new InvalidDataException("dress");
                 else if ((w == "shops" || w.StartsWith("shops:", StringComparison.Ordinal)) && !d.Shops)
                 {

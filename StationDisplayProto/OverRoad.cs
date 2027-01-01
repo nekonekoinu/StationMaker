@@ -21,6 +21,9 @@ namespace StationDisplayProto
         private const float OverStep = 0.3f;        // between a pavement and the foot of the stair on it
         private float m_OverLack;                   // so much higher the track would have to be; 0 = it is high enough
         private bool m_OverAlone;                   // it would do, but not together with further exits
+        private bool m_OverShort;                   // too little of the station is along the road
+        private bool m_OverOff;                     // the player does not want it
+        private float m_OverHigh;                   // metres it is too high for a hall over the road, 0 = it is not
         private bool m_OverSides;                   // it is high enough, but there is no room beside the road
 
         private const float LeastAlong = 0.5f;      // so much of the station has to be over a road that runs the same way
@@ -46,9 +49,10 @@ namespace StationDisplayProto
             back = false;
             m_OverLack = 0f;
             m_OverSides = false;
+            m_OverHigh = 0f;
             TerrainHeightData heights = m_Terrain.GetHeightData();
-            m_OverAlone = false;
-            if (!Settings.OverRoad || !Settings.Building.Can(Form.Road) || !heights.isCreated) return null;
+            m_OverAlone = m_OverShort = m_OverOff = false;
+            if (!Settings.Building.Can(Form.Road) || !heights.isCreated) return null;
             float half = Viaduct.HallX(plan), end = Viaduct.End(m_Site.Extra), least = Over.Nearest(plan);
             if (least > Over.Widest) return null;
             HallGround(ref heights, line, plan, 0f, out float top, out _);
@@ -57,8 +61,9 @@ namespace StationDisplayProto
             Site.Thing there;
             try { there = m_Site.InHall(line, plan, end); } finally { m_Site.Floor = before; }
             if (there != Site.Thing.Road) return null;
-            if (Along(line, plan) < LeastAlong) return null;      // a road that only crosses: a usual hall, beside it
-            if (m_More.Count > 0 || !float.IsNaN(m_Trying)) { m_OverAlone = true; return null; }
+            m_OverOff = !Settings.OverRoad;         // looked at all the same, to say what is missing
+            m_OverShort = Along(line, plan) < LeastAlong;       // a road that only crosses: a usual hall, beside it
+            if (!m_OverShort) if (m_More.Count > 0 || !float.IsNaN(m_Trying)) { m_OverAlone = true; return null; }
             // everything on the ground from one side to the other, looked up once
             List<(Colossal.Mathematics.Bezier4x3 Line, float Half, bool Track)> streets = m_Site.Streets(line, Over.Widest + 10f, math.max(45f, end + 4f));
             float3 Map(float x, float y, float z) { float3 p = F(StationShape.ToMap(line, line.Map(new V3(x, 0f, z)))); p.y = y; return p; }
@@ -71,6 +76,7 @@ namespace StationDisplayProto
                 for (float z = -end; z <= end; z += 2f)
                     foreach (var s in streets) if (Site.Under(s.Line, s.Half, Map(x, top, z), out float y) && y > top - Site.UnderTrack && y < math.max(top + Site.UnderTrack, middle - 2f)) high = math.max(high, y + (s.Track ? OverTracks : 0f));
             if (floor - high < Over.Least) { m_OverLack = Over.Least - (floor - high); return null; }
+            if (m_OverShort) return null;
 
             bool Clear(float x, float z, float around)
             {
@@ -172,14 +178,52 @@ namespace StationDisplayProto
             if (float.IsNaN(other)) { m_OverSides = true; front = 0; return null; }
             m_NoExit = ("道路の脇に、階段と広場の場所がありません", En("there is no room beside the road for the stairs and plaza"));
             var over = new Over(ground - middle, front > 0 ? own : other, front > 0 ? other : own, front > 0 ? ownWalk : otherWalk, front > 0 ? otherWalk : ownWalk);
-            if (over.Fits(down, plan)) return over;
-            if (down - over.Street > Over.Most) { m_OverSides = true; }
+            if (over.Fits(down, plan))
+            {
+                if (!m_OverOff) return over;
+                front = 0;
+                return null;
+            }
+            if (down - over.Street > Over.Most) m_OverHigh = down - over.Street - Over.Most;
             else m_OverLack = math.max(0.1f, Over.Least - (down - over.Street));
             front = 0;
             return null;
         }
 
-        private void TellOver(Over over, int front, bool back)
+        private (string Ja, string En) m_OverNeeds;     // what it would take to build over the road that is in the way of the hall; (null, null) = nothing would do, or there is none
+        private bool m_OverSaid;
+
+        /// <summary>From what FindOver has just found. In English every sentence begins with a space.</summary>
+        private (string, string) OverNeeds()
+        {
+            float more = math.ceil((m_OverLack + 0.05f) * 2f) / 2f;        // what is laid is never as exact as this
+            string ja = "", en = "";
+            if (m_OverAlone) { ja = "道路の上に駅舎を作る場合は、駅舎や改札口をもう 1 か所付けることはできません（右クリックで取り消せます）。"; en = En(" If the hall is over the road, you cannot add another hall or ticket gates (right-click to undo)."); }
+            else if (m_OverShort)
+            {
+                ja = "道路の上に駅舎を作るには、駅の長さの半分以上が道路に沿っている必要があります。"; en = En(" To build the hall over the road, at least half of the station must run along it.");
+                if (m_OverLack > 0f) { ja += $"線路もあと {more:0.0} m 高くする必要があります。"; en += En($" The track must also be {more:0.0} m higher."); }
+            }
+            else if (m_OverLack > 0f) { ja = $"線路をあと {more:0.0} m 高くすると、道路の上に駅舎を作れます。"; en = En($" Raise the track by {more:0.0} m to build the hall over the road."); }
+            else if (m_OverHigh > 0f) { float less = math.ceil((m_OverHigh + 0.05f) * 2f) / 2f; ja = $"線路をあと {less:0.0} m 低くすると、道路の上に駅舎を作れます。"; en = En($" Lower the track by {less:0.0} m to build the hall over the road."); }
+            else if (m_OverSides) { ja = "道路の上に駅舎を作るには、幅 3.3 m 以上の歩道か、道路の脇に幅 9 m ほどの平らな空き地が必要です（反対側にも柱を立てる場所が必要）。"; en = En(" To build the hall over the road, you need a sidewalk at least 3.3 m wide or a flat, empty strip of land about 9 m wide beside the road (plus room for columns on the other side)."); }
+            if (m_OverOff && ja.Length == 0) { ja = "「道路の上に駅舎を作る」をオンにしてください。"; en = En(" Turn on \"Station hall over a road\"."); }
+            else if (m_OverOff) { ja += "「道路の上に駅舎を作る」もオンにしてください。"; en += En(" Also turn on \"Station hall over a road\"."); }
+            return ja.Length == 0 ? default : (ja, en);
+        }
+
+        /// <summary>A road where the hall or its plaza would be: what can be done about it, all in one. False = nothing but another place.</summary>
+        private bool RefuseOver()
+        {
+            if (m_OverNeeds.Ja == null) return false;
+            bool long_ = m_Site.Extra > 0f;
+            Refuse("駅舎の下を、道路か線路が通っています。" + m_OverNeeds.Ja + (long_ ? "または、駅の位置をずらすか、「駅舎の長さ」を短くしてください" : "または、駅の位置をずらしてください"),
+                En("A road or track runs under the station hall.") + m_OverNeeds.En + (long_ ? En(" Alternatively, move the station or reduce \"Hall length\"") : En(" Alternatively, move the station")));
+            return m_OverSaid = true;
+        }
+
+        /// <summary>"placed": the side the usual hall got, 0 = there is none.</summary>
+        private void TellOver(Over over, int front, bool back, int placed)
         {
             if (over != null)
             {
@@ -187,12 +231,10 @@ namespace StationDisplayProto
                 int beside = (over.OnWalk(front) ? 0 : 1) + (back && !over.OnWalk(-front) ? 1 : 0);
                 if (beside == 1 && back) Tell("注意：片側の歩道には階段が収まらないので、その側の階段は道路の脇に作ります（そこには建物が建ちません）", En("Note: on one side, the stairs do not fit on the sidewalk, so they go beside the road (no buildings can be placed there)"), TooltipColor.Warning);
                 else if (beside > 0) Tell("注意：歩道に階段が収まらないので、道路の脇に作ります（そこには建物が建ちません）", En("Note: the stairs do not fit on the sidewalk, so they go beside the road (no buildings can be placed there)"), TooltipColor.Warning);
-                if (Settings.Tower > 0) Tell("道路の上の駅舎には「駅の上のビル」を付けられません", En("A hall over a road cannot have a \"Building above the station\""), TooltipColor.Warning);
-                if (Settings.Mall > 0) Tell("道路の上の駅舎には、駅前のビルや広場を付けられません", En("A hall over a road cannot have a store building or plaza in front of it"), TooltipColor.Warning);
+                if (Settings.Tower > 0 && m_Classic == null) Tell("道路の上の駅舎には「駅の上のビル」を付けられません", En("A hall over a road cannot have a \"Building above the station\""), TooltipColor.Warning);
+                if (Settings.Mall > 0 && m_Classic == null) Tell("道路の上の駅舎には、駅前のビルや広場を付けられません", En("A hall over a road cannot have a store building or plaza in front of it"), TooltipColor.Warning);
             }
-            else if (m_OverAlone) Tell("道路の上の駅舎には、2 か所目の駅舎や改札口を付けられません（右クリックで取り消せます）", En("If the hall is over a road, you cannot add a second entrance with a hall or ticket gates (right-click to undo)"), TooltipColor.Warning);
-            else if (m_OverLack > 0f) Tell($"線路があと {math.ceil(m_OverLack * 10f) / 10f:0.0} m 高ければ、道路の上に駅舎を作れます", En($"If the track were {math.ceil(m_OverLack * 10f) / 10f:0.0} m higher, the hall could be built over the road"), TooltipColor.Warning);
-            else if (m_OverSides) Tell("道路の上に駅舎を作るには、幅 3.3 m 以上の歩道か、道路の脇に幅 9 m ほどの平らな空き地が必要です（反対側にも柱を立てる場所が必要）", En("A hall over the road needs a sidewalk at least 3.3 m wide, or a flat, empty strip of land about 9 m wide beside the road (plus room for columns on the other side)"), TooltipColor.Warning);
+            else if (m_OverNeeds.Ja != null && !m_OverSaid && !m_FreeLater && placed == 0) Tell(m_OverNeeds.Ja, m_OverNeeds.En.TrimStart(), TooltipColor.Error);      // refused for something else; if not, see Clear
         }
 
         /// <summary>From the lot at the foot of the stair to the road it looks at.</summary>
@@ -204,7 +246,7 @@ namespace StationDisplayProto
             return m_Site.ToRoad(edge, math.normalizesafe(edge.xz - inside.xz), true);
         }
 
-        private void DrawOver(OverlayRenderSystem.Buffer buffer, StationShape.Section o)
+        private void DrawOver(Paint buffer, StationShape.Section o)
         {
             Alignment line = o.Bent;
             Over over = o.Spec.Over;

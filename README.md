@@ -21,6 +21,12 @@ Trains stop at your station, and passengers walk to and from the platforms to bo
 
 **Station Maker is in beta.** This mod affects your save files. I recommend saving any city you care about under a different name before you first use the mod and before each update.
 
+### Support the project
+
+If you enjoy Station Maker and would like to support future development, consider buying me a coffee! ☕
+
+**Ko-fi:** https://ko-fi.com/nekonekoinu
+
 ### Build your first station
 
 1. Click the Station Maker icon in the upper left or on the bar at the bottom of the screen, or press Ctrl+Shift+S. You can change the keybinds in the game's options.
@@ -43,7 +49,7 @@ Station Maker uses the track height and surrounding terrain to determine how the
 * **Over a road** — An elevated station above a road that runs along the tracks. Where a road only crosses underneath, you get a regular elevated station. If the sidewalks are wide enough, the stairs and elevators fit on them.
 * **Slope** — One side sits at ground level while the other is elevated.
 * **Trench** — The tracks run below ground level, open to the sky.
-* **Crossing** — Elevated tracks and ground-level tracks crossing underneath share one station. Stairs and escalators connect the platforms for transfers, with ticket gates under the elevated tracks. The upper tracks need to be about 10 m above the lower tracks.
+* **Crossing** — Elevated tracks and the tracks crossing underneath share one station. The lower tracks can run entirely at ground level or be entirely elevated. Stairs and escalators connect the platforms for transfers, with ticket gates under the upper tracks. With the Modern station design, one building can enclose both levels where there's enough room. The upper tracks need to be at least about 10 m above the lower tracks.
 * **Terminus** — A station where the tracks end.
 
 ### Lay your tracks
@@ -54,6 +60,8 @@ The **Lay tracks** page of the menu lays railway and subway tracks for your stat
 * **One wide track** — Lay two to six tracks as one. Choose the number of tracks, the direction of each one, and each gap between them. Save the layouts you like and pick them again later. Where two different layouts meet, the tracks curve gently from one to the other.
 * **Build a crossover** — Let trains switch to an adjacent track. Click where the crossover starts and ends, then choose its shape and which tracks it connects.
 
+To keep the tracks at one height, set **Height** to **Keep level**. The tracks then stay at the height of their start point across hills and valleys. Set the height in the game's left panel before placing the start point. If you connect the end to an existing track, the new track slopes evenly to it.
+
 Tracks laid with the game's own tools work just as well.
 
 ### Tracks and platforms
@@ -62,13 +70,17 @@ Choose a maximum station length of up to 480 m in the settings. Station Maker su
 
 You can group up to 16 tracks into one station, as long as the outermost ones are no more than 140 m apart. With island platforms, that is enough for eight platforms. Island platforms fit between tracks spaced 9.6 to 19.3 m apart, or 9.9 to 19.3 m on elevated tracks. For a single track, you can put platforms on either side or both.
 
-At both ends of a station, crossovers for trains that turn back there are made automatically. You can turn this off for each station.
+At both ends of a station, crossovers for trains that turn back there are made automatically. They're built on the track beyond the station, so they're left out if a switch or the end of the track comes right after the platforms. You can turn them off for each station.
 
 Stations also work on triple and quadruple tracks made with the Road Builder mod.
 
 ### Give your station its own look
 
-At launch, Station Maker includes one station design, **Modern station**, and six variants with different materials, colors, and roofs. I plan to add more designs to the mod itself in future updates.
+Station Maker includes two station designs. I plan to add more designs to the mod itself in future updates.
+
+**Classic station** is a grand stone station hall with rows of columns, tall windows, a high ceiling, and Art Deco-style details. Choose from five building sizes and two platform heights (0.85 m or 1.10 m). You can choose it for all seven station types, but the hall can't be placed where the tracks curve sharply or there isn't enough room.
+
+**Modern station** comes in six variants with different materials, colors, and roofs:
 
 * Timber ceilings and white steelwork.
 * Metal ceilings and dark steelwork.
@@ -77,7 +89,7 @@ At launch, Station Maker includes one station design, **Modern station**, and si
 * Green ironwork and red brick.
 * Folded timber roofs.
 
-Station halls come in five lengths, from 15 to 120 m. At ground stations, you can place the hall over or beside the tracks, or use just the ticket gates.
+Modern station halls come in five lengths, from 15 to 120 m. At ground stations, you can place the hall over or beside the tracks, or use just the ticket gates.
 
 Where a road passes under an elevated station, the entrance can face that road instead of being beside the tracks. This needs a station hall of 30 m or longer. You can add entrances on one or both sides of the hall as well.
 
@@ -85,7 +97,7 @@ At elevated stations, you can choose the thickness and shape (square or round) o
 
 Other options vary by station type.
 
-* A footbridge, working escalators (at elevated stations with a long enough hall, they run straight from the ground floor to the platforms), an arched roof, and platform doors. The doors are decorative and don't open or close.
+* A footbridge, working escalators (at elevated stations with a long enough hall, they run straight from the ground floor to the platforms), an arched roof (at crossing stations, over the upper tracks only), and platform doors. The doors are decorative and don't open or close.
 * Low-density commercial shops under the elevated tracks or a 5- to 20-story commercial building above the station.
 * Five station plaza designs, bike parking, bus and taxi stops, and store buildings in front of the station.
 
@@ -103,14 +115,13 @@ The plugin tool will only support stations that have already been made into game
 
 These are my current plans. The order and details may change.
 
-* **More kinds of crossing stations** — Support for elevated over elevated, elevated over underground, and ground level over underground, plus a station hall that encloses the lower platforms so the whole station looks like one building.
-* **Underground stations** — Stations on underground (tunnel) tracks, along with underground walkways.
+* **Crossing stations with underground tracks** — Support for elevated or ground-level tracks that cross over underground tracks.
+* **Underground stations** — Stations on underground (tunnel) tracks, stations with one end at ground level and the other inside a hill, and underground walkways.
 * **Walkways between stations** — Walkways you can draw along any route, elevate, and make as wide as you like.
 * **Two-level stations** — One station for tracks stacked one above the other: ground level and elevated, or both elevated.
 * **More station designs** — Such as a high-speed rail station and a small wooden station.
 * **Fixed-layout stations** — Stations with a set layout and only limited customization, such as the number of platforms or an elevated-only version.
 * **More realistic station plazas** — More plaza and bus and taxi loop designs, closer to those at real stations.
-* **Level tracks** — Lay tracks at a constant height, even over uneven ground.
 * **Mixed railway and subway tracks** — Combine railway and subway tracks when you lay tracks with the mod.
 * **Through service between railways and subways** — Trains that can continue onto subway tracks.
 * **A tool for adding your own stations** — See "For creators" above.
@@ -127,7 +138,7 @@ Have an idea? Click **Suggest an idea** in the Station Maker menu, or leave a co
 * **This mod affects your save files.** Your station designs are stored in your city's save file. If you move to another PC or share your city with someone, the save file is all you need to copy. The person opening the save will still need Station Maker.
 * **Before removing Station Maker, demolish all the stations you built with it in each city.** If you remove or disable the mod, those stations will stop working. To keep the tracks inside a station, click **Separate** in its info panel before you demolish it.
 * **Demolish tracks laid with "One wide track" as well before removing Station Maker.** They are part of this mod, so they can't be used without it.
-* If you load a city without Station Maker and then save it, your station designs will be lost from that save file. Even if you reinstall Station Maker later, you won't be able to restore the stations in that save.
+* If you load a city without Station Maker and then save it, your station designs will be lost from that save file. Reinstalling Station Maker on the same PC may bring the stations back, because it keeps copies of your station designs on that PC. On a different PC without those copies, they can't be restored from that save, so keep a separate backup save.
 
 ### Requirements and compatibility
 
@@ -146,12 +157,6 @@ Station Maker is an unofficial mod. It is not affiliated with Colossal Order or 
 3. Describe what happened, attach the zip file, and submit the report.
 
 The zip file is never sent automatically. You can also go directly to https://github.com/nekonekoinu/StationMaker/issues.
-
-### Support the project
-
-If you enjoy Station Maker and would like to support future development, consider buying me a coffee! ☕
-
-**Ko-fi:** https://ko-fi.com/nekonekoinu
 
 ### Use of AI
 
@@ -179,6 +184,12 @@ Station Maker は、カーブや勾配のある線路に、実際に使える鉄
 
 **現在はベータ版です。** この MOD はセーブデータに影響します。大切な都市は、Station Maker を使い始める前や更新する前に、別名で保存しておくことをおすすめします。
 
+### 開発を応援する
+
+Station Maker を気に入っていただけたら、コーヒーを奢っていただけるとうれしいです。今後の開発の励みになります。☕
+
+**Ko-fi:** https://ko-fi.com/nekonekoinu
+
 ### 駅の作り方
 
 1. 画面左上か、画面下のバーにある Station Maker のアイコンを押します。Ctrl＋Shift＋S キーでも開きます（キーはゲームのオプションで変えられます）。
@@ -201,7 +212,7 @@ Station Maker は、カーブや勾配のある線路に、実際に使える鉄
 * **道路の上** — 高架の線路が、下の道路に沿って通っている場所に作る駅です。道路が下を横切るだけの場所では、通常の高架駅になります。歩道に十分な幅があれば、階段とエレベーターは歩道の上に収まります。
 * **斜面** — 片側が地上、反対側が高架になる駅です。
 * **掘割** — 地面より低いところに線路があり、上が空に向かって開いている駅です。
-* **クロス** — 高架の線路と、その下を横切る地上の線路を1つの駅にまとめます。上下のホームを乗り換え用の階段とエスカレーターで結び、改札は高架下に設けます。上下の線路には約 10 m の高低差が必要です。
+* **クロス** — 高架の線路と、その下を横切る線路を1つの駅にまとめます。下の線路は、全体が地上か、全体が高架ならどちらでも構いません。上下のホームを乗り換え用の階段とエスカレーターで結び、改札は上の線路の下に設けます。モダン駅舎では、場所が足りれば、上下のホームを1つの駅舎に収めることもできます。上下の線路には約 10 m 以上の高低差が必要です。
 * **行き止まり** — 線路の端に駅舎がある終着駅です。
 
 ### 線路を敷く
@@ -211,6 +222,8 @@ Station Maker は、カーブや勾配のある線路に、実際に使える鉄
 * **別々の線路** — 何本かの線路を、並べて同時に敷きます。間隔は 0.1 m 単位で決められるので、島式ホームがちょうど入る幅にもできます。
 * **1 本にまとめる** — 2〜6 本の線路を、1 本の線路として敷きます。本数・進む向き・それぞれの間隔を変えられます。気に入った並びは保存して、次からすぐに選べます。並びの違う線路をつないだ所は、なだらかに曲がります。
 * **渡り線を作る** — 列車が隣の線路へ移れるようにします。始点と終点をクリックして、形（両渡り・片渡り）と結ぶ線路を選びます。
+
+同じ高さのまま敷きたいときは、「**高さ**」で「**水平に保つ**」を選びます。丘や谷があっても、始点と同じ高さで敷けます。高さは、始点を置く前にゲーム画面の左の欄で決めてください。終点を既存の線路につなぐと、始点からそこまで同じ勾配で敷きます。
 
 ゲーム本体の線路ツールで敷いた線路にも、同じように駅を作れます。
 
@@ -222,13 +235,17 @@ Station Maker は、カーブや勾配のある線路に、実際に使える鉄
 
 単線の場合は、ホームを線路のどちら側に置くかを選べます。両側に置くこともできます。
 
-駅の両端には、折り返す列車のための渡り線が自動でできます。駅ごとに、なしにすることもできます。
+駅の両端には、折り返す列車のための渡り線が自動でできます。駅の先の線路の上に作るので、すぐ先に分岐や線路の終わりがある所にはできません。駅ごとに、なしにすることもできます。
 
 MOD「Road Builder」で作った、3 本や 4 本の線路が 1 本にまとまった線路にも駅を作れます。
 
 ### 駅の見た目を選ぶ
 
-公開時点で同梱している駅のデザインは、**「モダン駅舎」**の1種類です。素材・色・屋根の形が違うパターンを6種類用意しています。今後のアップデートで、Station Maker の作者が作る駅のデザインを、MOD 本体に追加していく予定です。
+同梱している駅のデザインは2種類です。今後のアップデートで、駅のデザインを MOD 本体に追加していく予定です。
+
+**クラシック駅舎**は、列柱と縦長の窓が並び、天井の高い大広間のある石造りの駅舎で、アールデコ調の装飾を合わせています。駅舎の大きさは5種類、ホームの高さは2種類（0.85 m・1.10 m）から選べます。7種類の駅すべてで選べますが、線路のカーブがきつい場所や、場所が足りない所には駅舎を置けません。
+
+**モダン駅舎**には、素材・色・屋根の形が違うパターンが6種類あります。
 
 * 木の天井と白い鉄骨
 * 金属の天井と黒い鉄骨
@@ -237,7 +254,7 @@ MOD「Road Builder」で作った、3 本や 4 本の線路が 1 本にまとま
 * 緑の鉄骨と赤レンガ
 * 木の折り板屋根
 
-駅舎の長さは 15〜120 m の5種類です。地上駅では「線路の上の駅舎」「線路の横の駅舎」「改札口だけ」から選べます。
+モダン駅舎の長さは 15〜120 m の5種類です。地上駅では「線路の上の駅舎」「線路の横の駅舎」「改札口だけ」から選べます。
 
 高架駅の下を道路が横切る場所では、出入口を線路の脇ではなく、その道路に向けて付けることもできます（駅舎の長さ 30 m 以上）。さらに、駅舎の側面の片側か両側にも出入口を足せます。
 
@@ -245,7 +262,7 @@ MOD「Road Builder」で作った、3 本や 4 本の線路が 1 本にまとま
 
 ほかにも、駅の形に応じて次のような設備を追加できます。
 
-* 跨線橋、動くエスカレーター（長い駅舎の高架駅では、1階からホームまで直通）、大屋根、ホーム柵。ホーム柵は飾りで、扉は開閉しません。
+* 跨線橋、動くエスカレーター（長い駅舎の高架駅では、1階からホームまで直通）、大屋根（クロス駅では上の線路だけ）、ホーム柵。ホーム柵は飾りで、扉は開閉しません。
 * 高架下の店舗（低密度商業）、駅の上に建つ5〜20階の商業ビル。
 * 5種類の駅前広場、駐輪場、バス・タクシー乗り場、駅前の商業ビル。
 
@@ -263,14 +280,13 @@ MOD「Road Builder」で作った、3 本や 4 本の線路が 1 本にまとま
 
 今の時点での計画です。順番や内容は変わることがあります。
 
-* **クロス駅の拡張** — 高架どうしや、地下の線路とのクロス駅に対応します。下の駅を包み込む、一体感のある駅舎も追加します。
-* **地下の駅** — 地下（トンネル）の線路に作る駅と、地下通路。
+* **地下の線路とのクロス駅** — 高架や地上の線路と、地下の線路が交差する場所にも対応します。
+* **地下の駅** — 地下（トンネル）の線路に作る駅、片側が地上で反対側が丘の中へ入る駅、地下通路。
 * **駅どうしを結ぶ連絡通路** — 好きなルートで引けて、高架にしたり幅を選んだりできる通路。
 * **2階建ての駅** — 上下に重なった線路を1つの駅にまとめます。「地上と高架」と「高架と高架」の両方に対応する予定です。
 * **新しい駅のデザイン** — 新幹線の駅や、木造の小さな駅など。
 * **形の決まった駅** — ホームの数や高架駅のみなど、限定的に調整できる駅。
 * **より現実的な駅前広場とロータリー** — 実際の駅前に近い、広場やロータリーの種類を増やします。
-* **線路を水平に敷く機能** — 起伏のある土地でも、線路を同じ高さのまま敷けるようにします。
 * **鉄道と地下鉄の線路を混ぜて敷く機能** — 線路を敷く機能で、鉄道と地下鉄を組み合わせて敷けるようにします。
 * **鉄道と地下鉄の乗り入れ** — 鉄道の列車が、地下鉄の線路にも入れるようにします。
 * **自作の駅を追加するツール** — 上の「自作の駅を Station Maker に追加したい方へ」をご覧ください。
@@ -287,7 +303,7 @@ MOD「Road Builder」で作った、3 本や 4 本の線路が 1 本にまとま
 * **この MOD はセーブデータに影響します。** 作った駅の形は、その都市のセーブデータに保存されます。別の PC に移すときや人に渡すときは、セーブデータだけで十分です。ただし、都市を開く側にも Station Maker が必要です。
 * **Station Maker を外す前に、この MOD で作った駅を都市からすべて撤去してください。** MOD を外したり無効にしたりすると、作った駅は使えなくなります。駅の中の線路を残したいときは、撤去する前に、駅の情報パネルの「切り離す」を押してください。
 * **「1 本にまとめる」で敷いた線路も、Station Maker を外す前に撤去してください。** この MOD の線路なので、MOD がないと使えません。
-* Station Maker がない状態で都市を開き、そのまま保存すると、駅の形の情報がセーブデータから失われます。あとで Station Maker を戻しても、そのセーブデータの駅は元に戻せません。
+* Station Maker がない状態で都市を開き、そのまま保存すると、駅の形の情報がセーブデータから失われます。同じ PC に Station Maker を入れ直せば、その PC に残っている駅の形のコピーから元に戻る場合がありますが、コピーのない別の PC では、そのセーブデータの駅は元に戻せません。念のため、セーブデータのバックアップを別に取っておいてください。
 
 ### 動作環境とほかの MOD について
 
@@ -306,12 +322,6 @@ Station Maker は非公式 MOD です。Colossal Order および Paradox とは�
 3. 起きたことを書き、zip ファイルを添付して送信します。
 
 zip ファイルが自動で送られることはありません。GitHub の報告ページは https://github.com/nekonekoinu/StationMaker/issues から直接開けます。
-
-### 開発を応援する
-
-Station Maker を気に入っていただけたら、コーヒーを奢っていただけるとうれしいです。今後の開発の励みになります。☕
-
-**Ko-fi:** https://ko-fi.com/nekonekoinu
 
 ### AI の利用について
 

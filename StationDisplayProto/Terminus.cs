@@ -35,7 +35,8 @@ namespace StationDisplayProto
             m_Head = m_Turned = false;
             m_NoHead = default;
             if (Settings.Building.Station is string whole) { JudgeGuest(m_Start, m_End, whole); return; }
-            m_Ahead = Houses.Of(Recipe.Get(Settings.Look), out var noHouse);
+            (string Ja, string En) noHouse = default;
+            m_Ahead = Settings.Building == Building.Classic ? Settings.Classic.Ahead : Houses.Of(Recipe.Get(Settings.Look), out noHouse);
             int first = m_Lines.Count;
             TrackPath.Point a = m_Start, b = m_End;
             m_AtEnd = m_Path.DeadEnd(ref b, NearEnd) || (m_Turned = m_Path.DeadEnd(ref a, NearEnd));
@@ -51,7 +52,7 @@ namespace StationDisplayProto
                 m_Lines.RemoveRange(first, m_Lines.Count - first);
             }
             m_Head = m_Turned = false;
-            m_Site.Extra = Settings.Extra;
+            m_Site.Extra = HallExtra;
             Judge(afresh, m_Start, m_End, false);
             if (noHouse.Ja != null) Refuse(noHouse.Ja, En("Not possible: ") + noHouse.En);
             else if (OwnHouse && m_Role == Role.None && m_Allowed && m_Shape != null && m_Shape.Works && !m_Shape.House) Refuse("この駅舎は線路の横に建つので、最初の 1 か所は、線路が地面に近い所を選んでください", En("This hall stands beside the tracks, so the first place you choose must be where the tracks are close to the ground"));
@@ -97,7 +98,7 @@ namespace StationDisplayProto
 
             var own = new Alignment(points, line.Length / 2f + at);
             Alignment bent = own.With(plan);
-            float back = own.Z1 + ModernStation.HeadGap, wide = ModernStation.HeadHalf(plan, out float middle), aside = bent.Strays ? bent.Stray(new V3(middle, 0f, back)) : 0f, deep = ModernStation.HeadLot * 8f, track = own.Rise(back);
+            float back = own.Z1 + ModernStation.HeadGap, wide = ModernStation.HeadHalf(plan, out float middle, m_Classic), aside = bent.Strays ? bent.Stray(new V3(middle, 0f, back)) : 0f, deep = ModernStation.HeadCells(m_Classic) * 8f, track = own.Rise(back);
             float3 On(float x, float z) => F(StationShape.ToMap(own, own.Plain(new V3(middle + aside + x, 0f, back + z))));
             float sum = 0f, top = float.MinValue, bottom = float.MaxValue, ground = StationShape.ToMap(own, new V3(0f, track, 0f)).Y;
             int n = 0;
@@ -116,7 +117,7 @@ namespace StationDisplayProto
 
             var places = new List<float3>();
             for (float z = 0.3f; z <= deep; z += 1.98f) for (int i = 0, m = (int)math.ceil(wide); i <= m; i++) places.Add(On(wide * (2f * i / m - 1f), z));
-            switch (m_Site.At(places))
+            switch (m_Classic != null ? m_Site.At(places, m_Classic.Tall /* no bridge through its upper parts */) : m_Site.At(places))
             {
                 case Site.Thing.Track: m_NoHead = ("線路が駅の先まで続いています。駅に入る線路の端をそろえてください", En("a track extends beyond the station. Line up the ends of all the tracks entering the station")); return false;
                 case Site.Thing.Road: m_NoHead = ($"線路の先の {deep + ModernStation.HeadGap - ModernStation.HeadTrack:0} m 以内に道路があります（幅 {wide * 2f:0} m の場所が必要）", En($"a road is within {deep + ModernStation.HeadGap - ModernStation.HeadTrack:0} m beyond the track ends (a space {wide * 2f:0} m wide is needed)")); return false;
@@ -127,14 +128,15 @@ namespace StationDisplayProto
             return true;
         }
         private float m_PlatformTop = 0.45f;
+        private ClassicForm m_Classic;      // the size of the classic building, null for all others
         private float3 m_HeadFront; private float2 m_HeadAway;      // the middle of the lot's front edge, and which way it looks
 
-        private void DrawHead(Game.Rendering.OverlayRenderSystem.Buffer buffer, StationShape.Section o)
+        private void DrawHead(Paint buffer, StationShape.Section o)
         {
             StationSpec spec = o.Spec;
-            float half = ModernStation.HeadHalf(o.Plan, out float middle), back = spec.PlatformEnd, foot = back + ModernStation.HeadFoot(spec);
+            float half = ModernStation.HeadHalf(o.Plan, out float middle, spec.Dress.Classic), back = spec.PlatformEnd, foot = back + ModernStation.HeadFoot(spec);
             Band(buffer, o.Bent, middle, back, foot, half * 2f, m_Allowed ? s_Building : BadHall);
-            Band(buffer, o.Bent, middle, foot, back + ModernStation.HeadLot * 8f, half * 2f, m_Allowed ? s_Square : Bad);
+            Band(buffer, o.Bent, middle, foot, back + ModernStation.HeadCells(spec.Dress.Classic) * 8f, half * 2f, m_Allowed ? s_Square : Bad);
         }
     }
 }

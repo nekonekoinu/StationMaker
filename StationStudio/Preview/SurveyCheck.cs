@@ -33,10 +33,10 @@ static class SurveyCheck
     static string T(IEnumerable<float> v) => string.Join(" ", v.Select(x => x.ToString("0.00")));
 
     /// <summary>At the end of a station on a net with several tracks: which rails to other tracks stay. "1>2 1>3": from the first track under the platforms to the second and the third behind them.</summary>
-    static void Ends(string what, float[] at, int[] ways, float[] served, float[] split, string want)
+    static void Ends(string what, float[] at, int[] ways, float[] served, float[] split, string want, bool clear = false)
     {
         var w = new WideTrack(at.ToList()); foreach (float x in served) w.Serve(x); foreach (float x in split) w.Split(x); var got = new List<string>();
-        for (int i = 0; i < at.Length; i++) for (int k = 0; k < at.Length; k++) { bool need = w.Needs(at[i], at[k], at.ToList(), ways.ToList()); if (i == k) { if (!need) got.Add("no way straight on!"); } else if (need) got.Add($"{i + 1}>{k + 1}"); }
+        for (int i = 0; i < at.Length; i++) for (int k = 0; k < at.Length; k++) { bool need = w.Needs(at[i], at[k], at.ToList(), ways.ToList(), clear); if (i == k) { if (!need) got.Add("no way straight on!"); } else if (need) got.Add($"{i + 1}>{k + 1}"); }
         string g = string.Join(" ", got); Say(g == want, $"ends of {what}: {g}" + (g == want ? "" : $", not {want}"));
     }
 
@@ -46,7 +46,17 @@ static class SurveyCheck
         Ends("four tracks, two each way", four, pairs, new[] { -6f, 6 }, none, "1>2 1>3 4>2 4>3"); Ends("four tracks, in turns", four, new[] { -1, 1, -1, 1 }, new[] { -6f, 6 }, none, "1>2 4>3");
         Ends("four tracks, three one way", four, new[] { -1, -1, -1, 1 }, new[] { -6f, 6 }, none, "1>2 1>4 4>3"); Ends("four tracks, all one way", four, new[] { 1, 1, 1, 1 }, new[] { -6f, 6 }, none, "1>2 4>3");
         Ends("an island between the inner two", strip, pairs, new[] { -5f, 5 }, new[] { -5f }, "2>1 3>4"); Ends("an island and platforms outside", strip, pairs, new[] { -9f, -5, 5, 9 }, new[] { -5f }, "1>2 2>1 3>4 4>3");
-        Ends("two tracks with a platform between them", new[] { -5f, 5 }, new[] { -1, 1 }, new[] { -5f, 5 }, new[] { -5f }, ""); Ends("two tracks 6 m apart", new[] { -3f, 3 }, new[] { -1, 1 }, new[] { -3f, 3 }, none, "1>2 2>1"); Ends("three tracks", new[] { -4f, 0, 4 }, new[] { -1, 0, 1 }, new[] { -4f, 4 }, none, "1>2 3>2");
+        Ends("two tracks with a platform between them", new[] { -5f, 5 }, new[] { -1, 1 }, new[] { -5f, 5 }, new[] { -5f }, ""); Ends("two tracks with a platform between them, and room behind it", new[] { -5f, 5 }, new[] { -1, 1 }, new[] { -5f, 5 }, new[] { -5f }, "1>2 2>1", true); Ends("both ways, with a platform between them", new[] { -5f, 5 }, new[] { 0, 0 }, new[] { -5f, 5 }, new[] { -5f }, "", true);
+        Ends("one way, with a platform between them", new[] { -5f, 5 }, new[] { 1, 1 }, new[] { -5f, 5 }, new[] { -5f }, "", true); Ends("an island between the inner two, and room", strip, pairs, new[] { -5f, 5 }, new[] { -5f }, "2>1 2>3 3>2 3>4", true);
+        Ends("an island and platforms outside, and room", strip, pairs, new[] { -9f, -5, 5, 9 }, new[] { -5f }, "1>2 1>3 2>1 2>3 3>2 3>4 4>2 4>3", true); Ends("an island between two double tracks, and room", strip, new[] { -1, 1, -1, 1 }, new[] { -5f, 5 }, new[] { -5f }, "2>1 3>4", true);
+        Ends("two tracks 6 m apart", new[] { -3f, 3 }, new[] { -1, 1 }, new[] { -3f, 3 }, none, "1>2 2>1"); Ends("three tracks", new[] { -4f, 0, 4 }, new[] { -1, 0, 1 }, new[] { -4f, 4 }, none, "1>2 3>2");
+        void Further(string what, float free, float[] pieces, float aside, int want) { int got = WideTrack.Further(free, pieces, aside); Say(got == want, $"{what}: {got} pieces more" + (got == want ? "" : $", not {want}")); }
+        EarCheck.Few(Say);
+        Further("room behind the platform", 0, new[] { 66f, 66 }, 9.9f, 0); Further("a node 27 m behind it", 0, new[] { 27f, 66, 66 }, 9.9f, 1); Further("a node 27 m behind it, platforms end 30 m before the net does", 30, new[] { 27f, 66 }, 9.9f, 0);
+        Further("two short pieces", 0, new[] { 20f, 20, 66 }, 9.9f, 2); Further("short pieces up to a switch", 0, new[] { 20f, 20 }, 9.9f, 0); Further("nothing behind it", 0, new float[0], 9.9f, 0); Further("only one short piece", 0, new[] { 27f }, 9.9f, 0);
+        var odd = new WideTrack(new List<float> { -9, -5, 5 }); odd.Serve(-9); odd.Serve(-5); odd.Split(-5); var other = odd.For(true); var back = other.For(true);
+        Say(T(other.At) == "-5.00 5.00 9.00" && !other.Serves(0) && other.Serves(1) && other.Serves(2) && T(back.At) == T(odd.At) && back.Serves(0) && !back.Serves(2)
+            && other.Needs(1, 0, other.At, new List<int> { 1, -1, -1 }, true) && !other.Needs(1, 0, other.At, new List<int> { 1, -1, -1 }, false), "the tracks of a net laid the other way round");
         var at = new Vector3(-3900, 513, -370);
         var lines = new (string, List<Vector3>)[] { ("straight", FreeCheck.Drive(200, _ => 0, _ => 0, 20, at, .7f)), ("R300", FreeCheck.Drive(240, _ => 1 / 300f, _ => .015f, 20, at, 2.2f)), ("S", FreeCheck.Drive(480, s => MathF.Sin(s / 60) / 200, s => .01f * MathF.Sin(s / 90), 25, at, -1.1f)) };
         foreach (var (n, bz) in lines)
@@ -123,6 +133,18 @@ static class SurveyCheck
                 var gaps = new Survey(a, apart.Concat(Lay(a, 9.6f, 2000, 20))).Open(isle); Say(gaps.Count == 1 && gaps[0].Side == 1 && gaps[0].From >= 5 && gaps[0].From <= 22 && gaps[0].To >= h - 5, $"{n}: no fence where a track is, {string.Join(" ", gaps.Select(g => g.Side + ":" + g.From + ":" + g.To))}");
                 Say(new Survey(a, apart.Concat(Lay(a, 13f, 2000, 20))).Open(isle).Count == 0, $"{n}: a track farther out"); Say(new Survey(a, apart.Concat(Lay(a, 9.6f, 2000))).Open(Layout.Double).Count == 0, $"{n}: platforms outside, no fence");
                 var d = new Dress { Doors = true }; d.Open.AddRange(gaps); d.Open.Add(new Dress.Gap(-1, -20, -3)); Say(Dress.Parse(d.ToText()).ToText() == d.ToText(), $"{n}: {d.ToText()}");
+            }
+            // one cutting behind the ends, or earth between the tracks
+            {
+                var isle = new Layout(new[] { -6f, 6 }, false, false, null, Layout.UsualRoom); Vector3 On(float x, float z) => StationShape.ToMap(a, a.Map(new(x, 0, z)));
+                Survey.Lane S(float x0, float x1, float z0, float z1, int id) => new() { A = On(x0, z0), B = On(x0, z0 + (z1 - z0) / 3), C = On(x1, z1 - (z1 - z0) / 3), D = On(x1, z1), Id = id };
+                IEnumerable<Survey.Lane> Two(int left, int right, float from, float to) => new[] { S(-6, -6, from, to, left), S(6, 6, from, to, right) }; float m = a.Z1 + .5f;
+                void Is(string what, ulong want, IEnumerable<Survey.Lane> lanes, IEnumerable<Survey.Lane> laid = null) { var (p, q) = new Survey(a, lanes.ToList()) { Laid = laid?.ToList() }.Together(isle); Say(q == want && p == 0, $"{n}: behind the end, {what}: {p} {q}"); }
+                Is("one net", 1, Two(5, 5, m - 9, m + 20)); Is("two nets", 0, Two(5, 6, m - 9, m + 20)); Is("nothing", 0, Two(5, 5, m - 20, m)); Is("a joint that will be another", 1, Two(5, 5, m - 20, m), Two(7, 7, m - 8, m + 8));
+                foreach (float aside in new[] { 1f, 2, 4, -4 }) { var joint = new[] { S(-6, -6, m - 8, m + 8, 7), S(6, 6 + aside, m - 8, m + 8, 7) }; Is($"a joint where one goes {aside} m aside", 1, Two(5, 5, m - 20, m), joint); Is($"two joints, one goes {aside} m aside", 0, Two(5, 6, m - 20, m), new[] { joint[0], S(6, 6 + aside, m - 8, m + 8, 8) }); }
+                { var (p, q) = new Survey(a, new[] { S(-2, 2.3f, m - 24, m + 3, 5), S(2, 2, m - 24, m + 20, 6) }.ToList()).Together(Layout.Double); Say(p == 0 && q == 0, $"{n}: behind the end, a track that comes over to another net: {p} {q}"); }
+                { var close = new Layout(new[] { -2.5f, 2.5f }, true, true); var (p, q) = new Survey(a, Lay(a, -2.5f, 5, a.Z1 - 27).Concat(Lay(a, 2.5f, 900, a.Z1 - 27)).ToList()).Together(close); Say(p == 0 && q == 0, $"{n}: behind the end, two nets that begin 27 m before it: {p} {q}"); }
+                Is("a net across", 0, Two(5, 5, m - 20, m), new[] { S(-12, 4, m - 4, m + 12, 9), S(-1, 15, m - 4, m + 12, 9) });
             }
             // the way back from the map, and stations on each other
             var sv = new Survey(a); float worst = 0; foreach (float x in new[] { -30f, -4, 0, 7, 30 }) for (float z = -h; z <= h; z += 3.3f) { bool f = sv.Locate(StationShape.ToMap(a, a.Map(new(x, 1.5f, z))), out float gx, out float up, out float gz, .5f); worst = MathF.Max(worst, f ? MathF.Max(MathF.Abs(gx - x), MathF.Max(MathF.Abs(gz - z), MathF.Abs(up - 1.5f))) : 9); }

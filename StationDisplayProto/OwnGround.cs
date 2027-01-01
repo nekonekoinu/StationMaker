@@ -36,7 +36,7 @@ namespace StationDisplayProto
         public static List<Ends> Known(StationShape shape)
         {
             var r = new List<Ends>();
-            if (shape.Sections.Count == 1 && shape.Flanks == 0 && !(shape.Cross != null && shape.Cross.Kept.Gates.Count > 0) && !(shape.Back && (shape.GateLot || shape.Cut != null))) return r;
+            if (shape.Sections.Count == 1 && shape.Flanks == 0 && shape.Dress?.Classic?.HasDoors != true && !(shape.Cross != null && (shape.Cross.Kept.Gates.Count > 0 || shape.Cross.Kept.Far != null || shape.Cross.Kept.Lobby != null && shape.Cross.Kept.Clear || shape.Cross.Kept.Ending != null)) && !(shape.Back && (shape.GateLot || shape.Cut != null))) return r;
             var ways = new Walkways(shape);
             for (int i = 1; i < ways.Paths.Count; i++)
                 if (i >= (shape.Back ? 2 : 1) || shape.GateLot || shape.Cut != null) r.Add(new Ends { A = Working.F(ways.ToMap(ways.Paths[i].A)), D = Working.F(ways.ToMap(ways.Paths[i].D)) });
