@@ -24,6 +24,61 @@ namespace StationStudio
         public const float DeckEdge = 3.5f, DeckUnder = -2.5f;
         /// <summary>Underside of the platforms.</summary>
         public const float Under = -0.95f;
+        // Measured in the game (1.7.0): 2 m beside the track the underside bends up to the edge. From the track, and its height
+        static readonly Vector2[] s_Bend = { new Vector2(2.00f, -2.50f), new Vector2(2.24f, -1.15f), new Vector2(2.36f, -1.00f), new Vector2(2.51f, -0.86f), new Vector2(2.68f, -0.74f), new Vector2(3.00f, -0.60f), new Vector2(3.40f, -0.45f), new Vector2(DeckEdge, -0.31f) };
+        /// <summary>Where it changes between two places, for a wall that is built up to it in pieces.</summary>
+        public static void CutAt(Layout plan, float x0, float x1, List<float> cuts, float z)
+        {
+            void Cut(float x) { if (x > x0 + 0.06f && x < x1 - 0.06f && !cuts.Exists(c => MathF.Abs(c - x) < 0.06f)) cuts.Add(x); }
+            foreach (float t in plan.Tracks) foreach (int g in new[] { -1, 1 })
+            {
+                if (!Beside(plan, t, g, x0, x1, z, out float near, out float far)) continue; bool same = plan.Spread == null;
+                foreach (float u in s_Cuts) if (u > near && u < far) Cut(Place(plan, t, g, u, z)); if (!same) { Cut(t + g * SlabFrom); Cut(t + g * (SlabFrom + Chamfer)); }
+            }
+        }
+        static readonly float[] s_Cuts = { 2.00f, 2.12f, 2.24f, 2.51f, SlabFrom, DeckEdge, SlabFrom + Chamfer };
+
+        /// <summary>How near to a track, on this side of it, a piece comes and how far from it it goes. False: it is not beside it at all.</summary>
+        static bool Beside(Layout plan, float t, int g, float x0, float x1, float z, out float near, out float far)
+        {
+            near = far = 0f; if (g > 0 ? x1 <= t : x0 >= t) return false; float a = g > 0 ? MathF.Max(x0, t) : MathF.Min(x1, t); near = Aside(plan, t, a, z); far = Aside(plan, t, g > 0 ? x1 : x0, z); return near < SlabFrom + Chamfer;
+        }
+
+        /// <summary>The place in the plan that is that far beside a track at z. Where the tracks come closer or part along the station, a wall goes with them: its own places are those of the plan.</summary>
+        public static float Place(Layout plan, float t, int g, float u, float z)
+        {
+            if (plan.Spread == null) return t + g * u; float a = 0f, c = 2f * u + 2f; for (int i = 0; i < 16; i++) { float m = (a + c) / 2f; if (Aside(plan, t, t + g * m, z) < u) a = m; else c = m; } return t + g * (a + c) / 2f;
+        }
+
+        static float Aside(Layout plan, float t, float x, float z) => plan.Spread == null ? MathF.Abs(x - t) : MathF.Abs(plan.At(x, z) - plan.At(t, z));
+        /// <summary>Without pieces narrower than that.</summary>
+        public static void Tidy(List<float> cuts, float least) { cuts.Sort(); for (int i = cuts.Count - 2; i > 0; i--) if (cuts[i] - cuts[i - 1] < least || cuts[i + 1] - cuts[i] < least) cuts.RemoveAt(i); }
+
+        // where a platform begins beside a track: inside the parapet of the viaduct, with its lower edge cut off, see ModernStation.Slabs
+        const float SlabFrom = DeckEdge - 0.25f, Chamfer = 0.35f;
+        /// <summary>That for a piece of a wall, up to where it is highest: what goes into the viaduct is not to be seen, a gap is.</summary>
+        public static float Highest(Layout plan, float x0, float x1, float z)
+        {
+            float e = MathF.Min(0.001f, (x1 - x0) / 3f), y = MathF.Max(Beneath(plan, (x0 + x1) / 2f, z), MathF.Max(Beneath(plan, x0 + e, z), Beneath(plan, x1 - e, z)));
+            void See(float x) { foreach (float at in new[] { x - e, x + e }) if (at > x0 && at < x1) y = MathF.Max(y, Beneath(plan, at, z)); }
+            // it is highest between its ends half way between two tracks, or where a platform begins or the viaduct ends
+            for (int i = 0; i < plan.Tracks.Length; i++)
+            {
+                float t = plan.Tracks[i]; if (i > 0) See((plan.Tracks[i - 1] + t) / 2f);
+                foreach (int g in new[] { -1, 1 }) { if (!Beside(plan, t, g, x0, x1, z, out float near, out float far)) continue; See(t + g * SlabFrom); if (near < DeckEdge && far > DeckEdge) See(Place(plan, t, g, DeckEdge, z)); }
+            }
+            return y;
+        }
+
+        /// <summary>The underside of what is over x: of the viaduct, or of a platform. Up to 0.99.19 the whole width of the viaduct was taken for flat, and there was a gap over the walls under its edge.</summary>
+        public static float Beneath(Layout plan, float x, float z)
+        {
+            float u = float.MaxValue, d = float.MaxValue; foreach (float t in plan.Tracks) { u = MathF.Min(u, Aside(plan, t, x, z)); d = MathF.Min(d, MathF.Abs(x - t)); } if (u <= s_Bend[0].X) return DeckUnder;
+            // the platforms are made in the plan and moved with everything else afterwards, the viaduct goes with its track
+            float slab = float.MaxValue; if (d >= SlabFrom) foreach (Layout.Platform o in plan.Platforms) if (x > o.X0 - 0.01f && x < o.X1 + 0.01f) slab = Under + MathF.Max(0f, SlabFrom + Chamfer - d);
+            if (u >= DeckEdge - 0.0005f) return slab < float.MaxValue ? slab : Under;
+            int i = 1; while (i < s_Bend.Length - 1 && u > s_Bend[i].X) i++; Vector2 p = s_Bend[i - 1], q = s_Bend[i]; return MathF.Min(slab, p.Y + (q.Y - p.Y) * (u - p.X) / (q.X - p.X));
+        }
         public const float StairHalf = 1.35f, LiftZ = 5f, GateX = 4.9f, ZoneZ = 3.2f, RowZ = 7.5f;
         /// <summary>First row of columns from the middle, just outside the hall, and how far apart the others are at most.</summary>
         public const float FirstRow = 9.5f, RowStep = 10f;
@@ -85,16 +140,25 @@ namespace StationStudio
         /// <summary>A level height as one that goes with the track, at z.</summary>
         public float Bent(float level, float z) => level - _line.Rise(z);
 
+        /// <summary>Where a stair outside arrives, from the middle of the hall; how high the platform is depends on that. "rise": from the floor to the platform there.</summary>
+        static float Arrive(float foot, float extra, Func<float, float> rise, out int n, out int k)
+        {
+            float z = 25f + extra; n = k = 0;
+            for (int i = 0; i < 12; i++)
+            {
+                float up = rise(z); int m = Math.Max(n, (int)MathF.Ceiling(up / Riser - 1e-3f)); k = Math.Max(2, (int)MathF.Ceiling(up / FlightRise));
+                float next = foot + (m - k) * Tread + (k - 1) * Landing; if (m == n && MathF.Abs(next - z) < 1e-4f) break; n = m; z = next;
+            }
+            return z;
+        }
+
+        /// <summary>What one side of a station needs for it, as in Fits.</summary>
+        public static float OutNeeds(float extra, Func<float, float> rise) => Arrive(End(extra) + 0.3f, extra, rise, out _, out _) + 3f;
+
         Climb Make(StationSpec s, int dir)
         {
             var c = new Climb { Dir = dir, Low = s.Floor, Foot = _end + 0.3f };
-            // how high the platform is depends on where the stair arrives
-            float z = 25f + s.Extra; int n = 0, k = 0;
-            for (int i = 0; i < 12; i++)
-            {
-                float rise = s.PlatformTop + _line.Rise(dir * z) - s.Floor; int m = Math.Max(n, (int)MathF.Ceiling(rise / Riser - 1e-3f)); k = Math.Max(2, (int)MathF.Ceiling(rise / FlightRise));
-                float next = c.Foot + (m - k) * Tread + (k - 1) * Landing; if (m == n && MathF.Abs(next - z) < 1e-4f) break; n = m; z = next;
-            }
+            float z = Arrive(c.Foot, s.Extra, at => s.PlatformTop + _line.Rise(dir * at) - s.Floor, out int n, out int k);
             c.Steps = n; c.Length = z - c.Foot; c.High = s.PlatformTop + _line.Rise(dir * z); c.R = (c.High - c.Low) / n;
             float t = 0f, y = c.Low; int left = n; c.Line.Add(new Vector2(0f, y));
             for (int j = 0; j < k; j++)

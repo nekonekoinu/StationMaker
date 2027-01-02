@@ -20,7 +20,32 @@ namespace StationDisplayProto
         private float OverRoom(ClassicForm form, Layout plan) => ModernStation.LeastSide(new StationSpec { Plan = plan, Dress = new Dress { Classic = form }, Floor = StationSpec.UsualFloor });
 
         /// <summary>What to look for places with.</summary>
-        private Dress DressOver(Layout plan) => m_Classic == null ? null : new Dress { Classic = FormOver(plan) };
+        private Dress DressOver(Layout plan) => Bare(m_Classic == null ? null : FormOver(plan), false);
+
+        /// <summary>The height the player wants the platforms to have, as it goes on record: null = the lowest, which a railway has anyway. "metro": all its tracks are those of the underground.</summary>
+        /// <remarks>One of the underground without it on record has 0.85 m as well, but its stairs inside fold as if it were lower, see Well.Pair.</remarks>
+        private static float? Top(bool metro) => Settings.PlatformHeight == 0 && !metro ? (float?)null : Dress.Tops[Settings.PlatformHeight];
+
+        /// <summary>From a hall under the tracks at "z", so far below them, to the end of the platforms where stairs outside the building go: they go on along the track.</summary>
+        private float StairsNeed(Alignment line, float z, float above)
+        {
+            float own = line.Rise(z), dir = z < 0f ? -1f : 1f;
+            return Viaduct.OutNeeds(m_Site.Extra, t => m_PlatformTop + above + line.Rise(z + dir * t) - own) + 0.05f;
+        }
+
+        /// <summary>A hall with gates beside the tracks, so far above the ground: do its steps reach it, or would they with the lowest platforms?</summary>
+        private Spot StepsTo(float down) => down <= ModernStation.GateLow(m_PlatformTop) + 0.3f ? Spot.Fine : m_Classic == null && down <= ModernStation.GateLow(Dress.Tops[0]) + 0.3f ? Spot.StepsLower : Spot.Steps;
+
+        /// <summary>How far below the track the ground may be for the steps to the gates of a station with such platforms; and that lower platforms would do, where the player can choose them and they are enough for "need".</summary>
+        private (string Ja, string En) MostSteps(float top, float need = 0f)
+        {
+            float low = ModernStation.GateLow(top), least = Dress.Tops[0], more = ModernStation.GateLow(least);
+            return m_Classic != null || more < low + 0.05f || need > more ? ($"{low:0.0} m まで", En($"at most {low:0.0} m"))
+                : ($"{low:0.0} m まで。「ホームの高さ」が {least:0.00} m なら {more:0.0} m まで", En($"at most {low:0.0} m, or {more:0.0} m with a platform height of {least:0.00} m"));
+        }
+
+        /// <summary>What a station has before anything is added to it: its building and the height of its platforms; null = the usual ones.</summary>
+        private static Dress Bare(ClassicForm classic, bool metro) => classic != null ? new Dress { Classic = classic } : Top(metro) is float h ? new Dress { Top = h } : null;
 
         /// <summary>Why this one cannot stand here; (null, null) when it can.</summary>
         private (string Ja, string En) OverFits(ClassicForm form, Alignment own, Alignment bent, Layout plan)

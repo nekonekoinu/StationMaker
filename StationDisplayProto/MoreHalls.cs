@@ -142,7 +142,7 @@ namespace StationDisplayProto
             bool high = mine.Kind == Kind.Under;
             float off = EarthOver(ref heights, line, 0f, z);
             if (elevated && !high && math.abs(off) > MaxOffGround) return Spot.Between;
-            if (mine.Beside && -off > ModernStation.GateLow(m_PlatformTop) + 0.3f) return Spot.Steps;
+            if (mine.Beside && StepsTo(-off) is Spot steps && steps != Spot.Fine) return steps;
             float need = Room(ref heights, line, mine, plan, 0), side = line.Length / 2f - math.abs(z);
             if (side < need) return high && !StairsIn && side >= Viaduct.End(m_Site.Extra) + 3.5f ? Spot.Stairs : Spot.End;
             foreach (Place p in there)
@@ -460,7 +460,7 @@ namespace StationDisplayProto
                 }
             float street = fit.Street = math.round(sum / n * 100f) / 100f, low = ModernStation.GateLow(spec.PlatformTop);
             if (street > spec.PlatformTop + 0.15f) { why = ($"地面がホームより {street - spec.PlatformTop:0.0} m 高くなっています", En($"the ground is {street - spec.PlatformTop:0.0} m higher than the platform")); return false; }
-            if (street < -low) { why = ($"地面が線路より {-street:0.0} m 低くなっています（{low:0.0} m まで）", En($"the ground is {-street:0.0} m below the track (at most {low:0.0} m)")); return false; }
+            if (street < -low) { var most = MostSteps(spec.PlatformTop, -street); why = ($"地面が線路より {-street:0.0} m 低くなっています（{most.Ja}）", En($"the ground is {-street:0.0} m below the track ({most.En})")); return false; }
             if (top - bottom > 1f) { why = ($"地面に {top - bottom:0.0} m の高低差があります（1.0 m まで）", En($"the ground differs in height by {top - bottom:0.0} m (at most 1.0 m)")); return false; }
             if (house)
             {

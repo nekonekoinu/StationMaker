@@ -4,7 +4,7 @@
     <TargetFramework>netstandard2.1</TargetFramework>
     <AssemblyName>StationDisplayProto</AssemblyName>
     <RootNamespace>StationDisplayProto</RootNamespace>
-    <Version>0.99.19</Version>
+    <Version>0.99.20</Version>
     <Nullable>disable</Nullable>
     <ImplicitUsings>disable</ImplicitUsings>
     <LangVersion>latest</LangVersion>

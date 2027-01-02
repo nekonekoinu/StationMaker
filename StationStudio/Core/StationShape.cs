@@ -115,7 +115,7 @@ namespace StationStudio
         public readonly float At;
         /// <summary>A terminus: the ground before its hall, from the track where the platforms end; null = the hall is not at the end of the tracks.</summary>
         /// <summary>How high the platforms are over the rails' line.</summary>
-        public static float TopOf(Dress dress, bool subway) => dress?.Classic?.Top ?? (subway ? StationSpec.SubwayTop : 0.45f);
+        public static float TopOf(Dress dress, bool subway) => dress?.Classic?.Top ?? dress?.Top ?? (subway ? StationSpec.SubwayTop : StationSpec.UsualTop);
         public readonly float? Head;
         /// <summary>What was added to its looks; null = nothing.</summary>
         public readonly Dress Dress;
@@ -153,6 +153,9 @@ namespace StationStudio
 
         public StationShape(string template, IReadOnlyList<Vector3> track, int front = 0, bool back = false, float floor = StationSpec.UsualFloor, Layout plan = null, float depth = Walkways.FullDepth, float[] ground = null, bool inside = false, float extra = 0f, float at = 0f, List<Hall> more = null, float[] cuts = null, float? head = null, int tower = 0, Mall mall = null, IReadOnlyList<Vector3[]> links = null, bool[] subway = null, Over over = null, (float Front, float Back)? halt = null, Dress dress = null, float bridge = 0f, Cut cut = null, (float Front, float Back)? gates = null, bool house = false, Hub hub = null, bool towerApart = false, bool shut = false, Cross.Record cross = null, float wall = 0f, Ahead ahead = null, Guest guest = null, float[] wells = null, float? rising = null, int toward = 0, int flanks = 0, IReadOnlyList<Vector3[]> passages = null, bool highEnd = false, float[] raised = null, bool[] unwired = null)
         {
+#if CHECK_TOP
+            if (StationSpec.UsualTop != 0.45f && guest == null && dress?.Classic == null) (dress ??= new Dress()).Top ??= StationSpec.UsualTop;
+#endif
             if (!(extra >= 0f && extra <= StationSpec.MostExtra) || extra % StationSpec.Part != 0f) throw new ArgumentException("extra"); Extra = front == 0 ? 0f : extra;
             if (tower != 0 && (tower < ModernStation.LeastTower || tower > ModernStation.MostTower)) throw new ArgumentException("tower"); Links = front == 0 || links == null || links.Count == 0 ? null : links; if (Links != null) foreach (Vector3[] w in Links) { if (w.Length < 2 || w.Length > 200) throw new ArgumentException("link"); foreach (Vector3 q in w) if (!Finite(q.X) || !Finite(q.Y) || !Finite(q.Z)) throw new ArgumentException("link"); }
             Passages = front == 0 || passages == null || passages.Count == 0 ? null : passages; if (Passages != null) foreach (Vector3[] w in Passages) { if (w.Length < 2 || w.Length > 200) throw new ArgumentException("passage"); for (int i = 0; i < w.Length; i++) if (!Finite(w[i].X) || !Finite(w[i].Y) || !Finite(w[i].Z) || i > 0 && w[i].X == w[i - 1].X && w[i].Z == w[i - 1].Z) throw new ArgumentException("passage"); }
@@ -190,16 +193,17 @@ namespace StationStudio
             if (halt != null)
             {
                 float lowest = -ModernStation.GateLow(TopOf(dress, AllSubway)) - 0.01f, a = halt.Value.Front, c = back ? halt.Value.Back : a;
-                if (front == 0 || !(floor > 0f) || extra != 0f || head != null || tower != 0 || mall != null || over != null || Links != null || more != null && more.Count > 0 || !(MathF.Min(a, c) >= lowest) || !(MathF.Max(a, c) <= 1f) || !ModernStation.HaltFits(Plan, front, back, bridge != 0f)) throw new ArgumentException("halt"); Halt = (a, c); Bridge = bridge;
+                if (front == 0 || !(floor > 0f) || extra != 0f || head != null || tower != 0 || mall != null || over != null || Links != null || more != null && more.Count > 0 || !(MathF.Min(a, c) >= lowest) || !(MathF.Max(a, c) <= ModernStation.GateUp(TopOf(dress, AllSubway)) + 0.01f) || !ModernStation.HaltFits(Plan, front, back, bridge != 0f)) throw new ArgumentException("halt"); Halt = (a, c); Bridge = bridge;
             }
             if (gates != null)
             {
                 float lowest = -ModernStation.GateLow(TopOf(dress, AllSubway)) - 0.01f, a = gates.Value.Front, c = back ? gates.Value.Back : a;
-                if (front == 0 || halt != null || !(floor > 0f) || head != null || tower != 0 || mall != null || over != null || Links != null || cut != null || !(MathF.Min(a, c) >= lowest) || !(MathF.Max(a, c) <= 1f) || !shut && ((front > 0 || back) && !Plan.RightSide || (front < 0 || back) && !Plan.LeftSide)) throw new ArgumentException("gates"); Gates = (a, c); Bridge = bridge;
+                if (front == 0 || halt != null || !(floor > 0f) || head != null || tower != 0 || mall != null || over != null || Links != null || cut != null || !(MathF.Min(a, c) >= lowest) || !(MathF.Max(a, c) <= ModernStation.GateUp(TopOf(dress, AllSubway)) + 0.01f) || !shut && ((front > 0 || back) && !Plan.RightSide || (front < 0 || back) && !Plan.LeftSide)) throw new ArgumentException("gates"); Gates = (a, c); Bridge = bridge;
             }
             if (house && !GateLot) throw new ArgumentException("house"); House = house; if (shut && (Gates == null || house || back || more != null && more.Count > 0 || links != null && links.Count > 0)) throw new ArgumentException("shut"); Shut = shut; if (cross != null) Plan = Plan.After(cross.Lower.Plan.Tracks.Length + Plan.Tracks.Length > 8 ? 0 : cross.Lower.Plan.Tracks.Length);
             if (dress != null && dress.Any && front != 0)
             {
+                if (dress.Top != null && dress.Classic != null) throw new ArgumentException("dress");
                 if (dress.Roof && (halt != null || tower != 0 && floor < 0f || dress.Classic == null && ModernStation.RoofWidth(Plan) > ModernStation.WidestRoof)) throw new ArgumentException("dress"); if (dress.Shops && (!(Floor < 0f) && (more == null || !more.Exists(o => o.Floor < 0f)) || over != null) || dress.Posts != null && raised == null && (!(Floor < 0f) && (more == null || !more.Exists(o => o.Floor < 0f)) || over != null)) throw new ArgumentException("dress"); Dress = dress;
             }
             if (cut != null && (front == 0 || !(floor > 0f) || head != null || halt != null || over != null || links != null && links.Count > 0 || dress != null && dress.Roof || more != null && more.Exists(o => o.Gate || o.Floor < 0f))) throw new ArgumentException("cut");
@@ -208,7 +212,7 @@ namespace StationStudio
             for (int i = 0; i < Track.Length; i++) Track[i] = track[i];
             foreach (Vector3 p in Track) if (!Finite(p.X) || !Finite(p.Y) || !Finite(p.Z)) throw new InvalidDataException("the track has a point that is not a number");
             At = at; Head = head; Line = new Alignment(Track); if (cut != null && cut.Right.Length != Cut.Count(Line.Length)) throw new ArgumentException("bank"); Cut = cut;
-            if (head != null && (!(floor > 0f) || front == 0 || back || extra != 0f || !(head >= -ModernStation.HeadDown - 0.01f && head <= 1f) || MathF.Abs(Line.Length / 2f - at - ModernStation.HeadAt) > 0.1f)) throw new ArgumentException("head");
+            if (head != null && (!(floor > 0f) || front == 0 || back || extra != 0f || !(head >= -ModernStation.HeadDown - 0.01f && head <= ModernStation.GateUp(TopOf(dress, AllSubway)) + 0.01f) || MathF.Abs(Line.Length / 2f - at - ModernStation.HeadAt) > 0.1f)) throw new ArgumentException("head");
             if (at != 0f)
             {
                 if (!(MathF.Abs(at) <= Line.Length / 2f - (floor < 0f ? Viaduct.End(Extra) + 2.9f : 10f + Extra))) throw new ArgumentException("at");
@@ -225,7 +229,7 @@ namespace StationStudio
                 Hall o = more[i]; if (o.Front != 1 && o.Front != -1 || !(o.Depth >= Walkways.LeastDepth && o.Depth <= Walkways.FullDepth) || !(MathF.Abs(o.At) < Line.Length / 2f)) throw new ArgumentException("hall");
                 if (o.Floor < 0f ? !(o.Floor <= -Viaduct.Least + 0.01f && o.Floor >= -Viaduct.Most - 0.01f) : !(o.Floor >= OldFloor && o.Floor <= 20f)) throw new ArgumentException("floor of a hall");
                 if (o.Bare && (o.Gate || o.Floor != -Viaduct.Least || head != null || over != null) || !(o.Wall >= 0f && o.Wall <= DeepestWall) || o.Wall > 0f && (o.Floor < 0f || cut != null)) throw new ArgumentException("bare");
-                if (o.Gate && (!(o.Floor > 0f) || !(MathF.Min(o.Street, o.StreetBack) >= -ModernStation.GateLow(TopOf(dress, AllSubway)) - 0.01f) || !(MathF.Max(o.Street, o.StreetBack) <= 1f) || (o.Front > 0 || o.Back) && !Plan.RightSide || (o.Front < 0 || o.Back) && !Plan.LeftSide)) throw new ArgumentException("gate"); if (!o.Gate && (o.House || o.Bridge != 0f)) throw new ArgumentException("house");
+                if (o.Gate && (!(o.Floor > 0f) || !(MathF.Min(o.Street, o.StreetBack) >= -ModernStation.GateLow(TopOf(dress, AllSubway)) - 0.01f) || !(MathF.Max(o.Street, o.StreetBack) <= ModernStation.GateUp(TopOf(dress, AllSubway)) + 0.01f) || (o.Front > 0 || o.Back) && !Plan.RightSide || (o.Front < 0 || o.Back) && !Plan.LeftSide)) throw new ArgumentException("gate"); if (!o.Gate && (o.House || o.Bridge != 0f)) throw new ArgumentException("house");
                 Sections.Add(new Section { Bare = o.Bare, Wall = o.Wall, Gate = o.Gate, House = o.House, Bridge = o.Bridge, Street = o.Street, StreetBack = o.StreetBack, At = o.At, Floor = o.Floor, Depth = o.Back || o.Gate ? o.Depth : Walkways.FullDepth, Front = o.Front, Back = o.Back, Line = new Alignment(Track, new Alignment(Track).Length / 2f + o.At), Plan = Fitted(Plan.Wide(0f).Moved(o.At - At, Extra, false) ?? throw new ArgumentException("hall"), o) });
             }
             Layout Fitted(Layout p, Hall o) => Dress?.Classic != null && !o.Gate && !o.Bare && o.Floor > 0f ? GrandHall.Fit(p, Dress.Classic, GrandHall.RiseOf(Cut, o.Floor, o.Street, o.StreetBack, o.Back)) : p;

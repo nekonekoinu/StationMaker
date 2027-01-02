@@ -213,7 +213,7 @@ namespace StationDisplayProto
 #endif
                 Refuse("線路がトンネルの中を通っています。地下の駅にはまだ対応していません（掘割にするには、線路を地面から 4〜11 m 下に）", En("The track is in a tunnel; underground stations are not supported yet (for a trench, lay the track 4 to 11 m below the ground)"));
             else if (m_Lowest < -MaxOffGround)
-                Refuse($"駅の範囲に、地面より低い所と高い所（{-m_Lowest:0.0} m）の両方があります。全体が掘割になる場所を選んでください", En($"The track is below the ground in one place and {-m_Lowest:0.0} m above it in another; choose a place where the whole station can be in a trench"));
+                Refuse($"線路が地面より {-m_Lowest:0.0} m 高い所があります（掘割の駅は {MaxOffGround:0.0} m まで）。その場所の地面を上げるか、始点か終点をずらしてください。片方の端は地上の高さでもかまいません", En($"The track rises up to {-m_Lowest:0.0} m above the ground (the limit for a trench station is {MaxOffGround:0.0} m). Raise the ground there, or move the start or end point. One end may be at ground level"));
             else if (m_Deepest > StationStudio.Cut.Deepest)
                 Refuse($"掘割が深すぎます（{m_Deepest:0.0} m、{StationStudio.Cut.Deepest:0.0} m まで）", En($"The trench is too deep ({m_Deepest:0.0} m, at most {StationStudio.Cut.Deepest:0.0} m)"));
             else

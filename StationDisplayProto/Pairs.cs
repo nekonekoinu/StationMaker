@@ -47,9 +47,9 @@ namespace StationDisplayProto
             m_PairNote = "";
             m_NoSize = "";
             m_NoRoom.Clear();
-            m_Waiting = false;
+            m_Waiting = m_Paired = false;
             if (!Settings.Cross || !Settings.Building.Can(Form.Cross)) { m_Across.Clear(); m_AcrossNot.Clear(); m_PairDue = false; Judge(afresh); return; }
-            if (!m_Fixed && afresh) { Glimpse(); return; }
+            if (!m_Fixed && afresh && Glimpse()) return;
             m_PairDue = false;
             var now = (m_Start.Edge, m_Start.T, m_End.Edge, m_End.T, Settings.Stamp);
             m_AtOnce = m_NoWait || m_Shape?.Cross != null && now.Equals(m_PairFor);       // one that is to be seen already does not vanish while it is looked at again
@@ -98,6 +98,7 @@ namespace StationDisplayProto
                     m_HallNow = hall;
                     if (!pair) { m_More.AddRange(more); m_Trying = trying; }
                 }
+                m_Paired = m_CrossEdge != Entity.Null;
                 if (m_Waiting)
                 {
                     m_Lines.RemoveRange(first, m_Lines.Count - first);
@@ -111,7 +112,7 @@ namespace StationDisplayProto
                 }
                 if (m_CrossEdge != Entity.Null)
                 {
-                    m_Known[m_CrossEdge] = (pair, m_TooLow, m_CrossLength, pair || m_Lack.Ja == null ? "" : NotTaken(m_Lack));
+                    m_Known[m_CrossEdge] = (pair, m_TooLow, m_CrossLength, pair || m_Lack.Ja == null ? "" : NotTaken(m_Lack), pair ? 0 : m_PairSize);
                     m_AcrossGood = pair;
                 }
                 m_PairFor = pair ? now : default;
@@ -165,7 +166,7 @@ namespace StationDisplayProto
         private bool m_TooLow;                  // why it was refused: that does not change with the length
 
         /// <summary>What came out for a crossing track, by its edge there.</summary>
-        private readonly Dictionary<Entity, (bool Good, bool Low, float Length, string Note)> m_Known = new Dictionary<Entity, (bool, bool, float, string)>();
+        private readonly Dictionary<Entity, (bool Good, bool Low, float Length, string Note, int Size)> m_Known = new Dictionary<Entity, (bool, bool, float, string, int)>();
         private int m_KnownStamp;
 
         /// <summary>The crossing track between the ends as they are now that is nearest to the middle; false = none that can be used, and why is noted.</summary>
@@ -214,12 +215,12 @@ namespace StationDisplayProto
                 seen.Add(c.At.Position);
                 if (m_Path.Find(m_Path.Walk(c.At, false, reach), m_Path.Walk(c.At, true, reach), way, out _, out _)) m_Across.AddRange(way);
             }
-            m_AcrossGood = m_Known.TryGetValue(best.At.Edge, out var known) && (known.Good || known.Low || math.abs(known.Length - length) < 20f) ? known.Good : m_CrossUp >= Enough;
+            m_AcrossGood = m_Known.TryGetValue(best.At.Edge, out var known) && (known.Good || known.Low || math.abs(known.Length - length) < 6f) ? known.Good : m_CrossUp >= Enough;
             return true;
         }
 
-        /// <summary>While the end moves: the station for the chosen track, and roughly whether the crossing one can be a part of it.</summary>
-        private void Glimpse()
+        /// <summary>While the end moves: the station for the chosen track, when the crossing one cannot be a part of it. False: it may be one, so that both have to be looked at.</summary>
+        private bool Glimpse()
         {
             using var took_ = Timing.Of("glimpse");
             m_Lack = default;
@@ -230,6 +231,7 @@ namespace StationDisplayProto
             bool there = false;
             try { there = LookAcross(out best, out length); }
             catch (ArgumentException) { m_Across.Clear(); }     // a line too short to look along
+            if (there && (m_AcrossGood || m_Known.TryGetValue(best.At.Edge, out var was) && was.Size > 0)) return false;
             float up = m_CrossUp;
             (string Ja, string En) lack = m_Lack;
             int top = m_Lines.Count;
@@ -237,12 +239,12 @@ namespace StationDisplayProto
             if (there)
             {
                 m_PairDue = true;
-                string note = m_AcrossGood ? (Mod.Japanese ? $"クロスする線路があります（高さの差 {up:0.0} m）。カーソルを止めると、1 つの駅にできるかを確かめます" : En($"A track crosses here (height difference {up:0.0} m). Keep the cursor still to check whether one station can serve both tracks"))
-                    : m_Known.TryGetValue(best.At.Edge, out var known) && known.Note.Length > 0 ? known.Note
+                string note = m_Known.TryGetValue(best.At.Edge, out var known) && known.Note.Length > 0 ? known.Note
                     : Mod.Japanese ? $"クロスする線路との高さの差が {up:0.0} m しかありません（10 m くらい必要）" : En($"The height difference between this track and the crossing track is only {up:0.0} m (about 10 m is needed)");
-                m_Lines.Insert(top, new Line { Text = note, Color = m_AcrossGood ? TooltipColor.Success : TooltipColor.Warning });
+                m_Lines.Insert(top, new Line { Text = note, Color = TooltipColor.Warning });
             }
             else if (!string.IsNullOrEmpty(lack.Ja)) m_Lines.Insert(top, new Line { Text = NotTaken(lack), Color = TooltipColor.Warning });
+            return true;
         }
 
         private static string NotTaken((string Ja, string En) why) => Mod.Japanese ? "クロス線路は駅に含められません：" + why.Ja : En("The crossing track can't be included in the station: ") + why.En;

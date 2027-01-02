@@ -108,7 +108,7 @@ namespace StationDisplayProto
                     }
                 float street = sum / n, least = ModernStation.GateLow(low.PlatformTop);
                 if (street > low.PlatformTop + 0.15f) { p.Ja = $"地面がホームより {street - low.PlatformTop:0.0} m 高くなっています"; p.En = En($"the ground is {street - low.PlatformTop:0.0} m higher than the platform"); continue; }
-                if (street < -least) { p.Ja = $"地面が線路より {-street:0.0} m 低くなっています（{least:0.0} m まで）"; p.En = En($"the ground is {-street:0.0} m below the track (at most {least:0.0} m)"); continue; }
+                if (street < -least) { var most = MostSteps(low.PlatformTop, -street); p.Ja = $"地面が線路より {-street:0.0} m 低くなっています（{most.Ja}）"; p.En = En($"the ground is {-street:0.0} m below the track ({most.En})"); continue; }
                 if (top - bottom > 1f) { p.Ja = $"地面に {top - bottom:0.0} m の高低差があります（1.0 m まで）"; p.En = En($"the ground differs in height by {top - bottom:0.0} m (at most 1.0 m)"); continue; }
                 p.Entry = new Cross.Entry(side, z, street);
                 p.Ground = c.EntryGround(p.Entry);

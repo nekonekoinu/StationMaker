@@ -243,7 +243,7 @@ static class Surroundings
         for (int i = 0; i < t.Length; i++)
         {
             float x0 = t[i] - 3.5f, x1 = t[i] + 3.5f; if (i + 1 < t.Length && t[i + 1] - t[i] < 4.5f) x1 = t[++i] + 3.5f;
-            b.Extrude(new[] { new Vector2(x0 + 1.5f, -2.5f), new Vector2(x1 - 1.5f, -2.5f), new Vector2(x1 - .5f, -.7f), new Vector2(x1, -.6f), new Vector2(x1, .3f), new Vector2(x1 - .3f, .3f), new Vector2(x1 - .4f, -.2f), new Vector2(x0 + .4f, -.2f), new Vector2(x0 + .3f, .3f), new Vector2(x0, .3f), new Vector2(x0, -.6f), new Vector2(x0 + .5f, -.7f) }, -far, far, false, Mat.Panel);
+            b.Extrude(new[] { new Vector2(x0 + 1.5f, -2.5f), new Vector2(x1 - 1.5f, -2.5f), new Vector2(x1 - 1.26f, -1.15f), new Vector2(x1 - 1.14f, -1f), new Vector2(x1 - .99f, -.86f), new Vector2(x1 - .82f, -.74f), new Vector2(x1 - .5f, -.6f), new Vector2(x1, -.31f), new Vector2(x1, .3f), new Vector2(x1 - .3f, .3f), new Vector2(x1 - .4f, -.2f), new Vector2(x0 + .4f, -.2f), new Vector2(x0 + .3f, .3f), new Vector2(x0, .3f), new Vector2(x0, -.31f), new Vector2(x0 + .5f, -.6f), new Vector2(x0 + .82f, -.74f), new Vector2(x0 + .99f, -.86f), new Vector2(x0 + 1.14f, -1f), new Vector2(x0 + 1.26f, -1.15f) }, -far, far, false, Mat.Panel);
             foreach (float x in new[] { x0 + .15f, x1 - .15f }) foreach (int g in new[] { -1, 1 }) for (float z = half; z < far; z += 2) { b.Beam(P(x, .3f, g * z), P(x, 1.16f, g * z), .05f, .05f, Mat.SteelDark); b.Beam(P(x, 1.13f, g * z), P(x, 1.13f, g * (z + 2)), .05f, .05f, Mat.SteelDark); }
             b.Level = true; var ours = ModernStation.Carried(s); for (float z = -far + 5; z < far; z += 30) if (MathF.Abs(z) > 9.6f && !ours.Exists(o => z > o.From && z < o.To) && !(s.Cross?.InLobby(StationShape.ToMap(s.Line, P((x0 + x1) / 2, 0, z)), 1.9f) ?? false) && !(s.Cross?.Around != null && s.Cross.Lower.Raised != null && s.Cross.Kept.Clear && s.Cross.Towards * z > 0f && (s.Cross.BeforeLower(0f, z) || s.Cross.InBase(StationShape.ToMap(s.Line, P((x0 + x1) / 2, 0, z)), 1.2f))) && (Slope == null || s.Floor + Slope(z) < -8f)) { float m = (x0 + x1) / 2, top = s.Line.Rise(z); b.Box(m - 1f, m + 1f, s.Floor - 1, top - 2.4f, z - .8f, z + .8f, Mat.Panel, .1f); } b.Level = false;
             if (Slope != null) for (float z = -far; z < far; z += 4) if (MathF.Abs(z + 2) > 10 && s.Floor + Slope(z) >= -8f) foreach (float x in new[] { x0 + .2f, x1 - .2f }) b.Box(x - .2f, x + .2f, -9f, -.6f, z, z + 4, Mat.Concrete);
@@ -265,26 +265,29 @@ static class Surroundings
         b.Sphere(P(0, 1.16f, 0), 1, top, 14, 10, P(.185f, .34f, .125f)); b.Sphere(P(0, .90f, 0), 1, leg, 12, 8, P(.16f, .13f, .12f)); b.Cylinder(P(0, 1.44f, 0), P(0, 1.55f, 0), .05f, Mat.Skin, .05f, 8); b.Sphere(P(0, 1.64f, .01f), 1, Mat.Skin, 14, 10, P(.085f, .115f, .10f)); b.Sphere(P(0, 1.675f, -.015f), 1, Mat.Rubber, 14, 10, P(.094f, .105f, .105f)); b.X = Matrix4x4.Identity;
     }
 
+    /// <summary>The floor at the doors of the trains, above the track; SILL for another: 0.85 for the game's own passenger cars, 1.04 for its underground.</summary>
+    static readonly float Sill = float.Parse(Environment.GetEnvironmentVariable("SILL") ?? "1.13", System.Globalization.CultureInfo.InvariantCulture);
+
     static void Train(MeshBuilder b, float x, float z0, int cars)
     {
-        Vector2 V(float a, float y) => new(x + a, y); const float L = 20f;
+        float low = Sill - 1.13f; Vector2 V(float a, float y) => new(x + a, y + low); const float L = 20f;
         for (int c = 0; c < cars; c++)
         {
             float a = z0 + c * L + .25f, e = z0 + (c + 1) * L - .25f; var body = new List<Vector2> { V(-1.38f, .95f), V(1.38f, .95f), V(1.42f, 1.15f), V(1.38f, 3.3f), V(1.25f, 3.62f), V(.9f, 3.80f), V(0, 3.88f), V(-.9f, 3.80f), V(-1.25f, 3.62f), V(-1.38f, 3.3f), V(-1.42f, 1.15f) }; b.Extrude(body, a, e, false, Mat.TrainBody, true);
-            b.Box(x - 1.1f, x + 1.1f, .45f, .95f, a + 5, e - 5, Mat.TrainDark, .05f); if (c + 1 < cars) b.Box(x - .75f, x + .75f, 1.1f, 3.2f, e - .02f, e + .52f, Mat.Rubber);
+            b.Box(x - 1.1f, x + 1.1f, .45f + low, .95f + low, a + 5, e - 5, Mat.TrainDark, .05f); if (c + 1 < cars) b.Box(x - .75f, x + .75f, 1.1f + low, 3.2f + low, e - .02f, e + .52f, Mat.Rubber);
             foreach (float t in new[] { a + 2.8f, e - 2.8f }) { b.Box(x - .95f, x + .95f, .40f, .75f, t - 1.4f, t + 1.4f, Mat.TrainDark, .05f); foreach (float w in new[] { -1.05f, 1.05f }) foreach (int g in new[] { -1, 1 }) b.Cylinder(P(x + g * .52f, .53f, t + w), P(x + g * .62f, .53f, t + w), .43f, Mat.Stainless, -1, 20); }
             foreach (int g in new[] { -1, 1 })
             {
                 Vector3 n = P(g, 0, 0); float S(float y) => x + g * (1.42f - .04f * (y - 1.15f) / 2.15f);
-                void Band(float y0, float y1, float s0, float s1, float o, Mat m) => b.Quad(P(S(y0) + g * o, y0, s0), P(S(y0) + g * o, y0, s1), P(S(y1) + g * o, y1, s1), P(S(y1) + g * o, y1, s0), n, m);
+                void Band(float y0, float y1, float s0, float s1, float o, Mat m) => b.Quad(P(S(y0) + g * o, y0 + low, s0), P(S(y0) + g * o, y0 + low, s1), P(S(y1) + g * o, y1 + low, s1), P(S(y1) + g * o, y1 + low, s0), n, m);
                 Band(1.62f, 1.76f, a, e, .003f, Mat.TrainStripe); Band(3.12f, 3.26f, a, e, .003f, Mat.TrainStripe);
                 for (int d = 0; d < 4; d++) { float dc = a + 2.35f + d * 4.93f; Band(1.13f, 3.08f, dc - .68f, dc + .68f, .006f, Mat.Rubber); foreach (int h in new[] { -1, 1 }) { float q = dc + h * .33f; Band(1.15f, 3.06f, q - .315f, q + .315f, .010f, Mat.Stainless); Band(2.0f, 2.92f, q - .22f, q + .22f, .013f, Mat.TrainGlass); } if (d < 3) { Band(1.95f, 2.92f, dc + .98f, dc + 3.95f, .008f, Mat.TrainGlass); Band(1.95f, 2.92f, dc + 2.44f, dc + 2.49f, .011f, Mat.Rubber); } }
             }
-            b.Box(x - .85f, x + .85f, 3.82f, 4.06f, (a + e) / 2 - 1.6f, (a + e) / 2 + 1.6f, Mat.Alu, .06f);
+            b.Box(x - .85f, x + .85f, 3.82f + low, 4.06f + low, (a + e) / 2 - 1.6f, (a + e) / 2 + 1.6f, Mat.Alu, .06f);
         }
         foreach (var (z, g) in new[] { (z0 + .25f, -1), (z0 + cars * L - .25f, 1) })
         {   // cab front
-            float f = z + g * .01f; Vector3 n = P(0, 0, g); void R(float x0, float x1, float y0, float y1, float o, Mat m) => b.Quad(P(x + x0, y0, f + g * o), P(x + x1, y0, f + g * o), P(x + x1, y1, f + g * o), P(x + x0, y1, f + g * o), n, m);
+            float f = z + g * .01f; Vector3 n = P(0, 0, g); void R(float x0, float x1, float y0, float y1, float o, Mat m) => b.Quad(P(x + x0, y0 + low, f + g * o), P(x + x1, y0 + low, f + g * o), P(x + x1, y1 + low, f + g * o), P(x + x0, y1 + low, f + g * o), n, m);
             R(-1.2f, 1.2f, 2.05f, 3.35f, .004f, Mat.TrainGlass); R(-1.36f, 1.36f, 1.2f, 1.9f, .004f, Mat.TrainStripe); foreach (int k in new[] { -1, 1 }) R(k * 1.0f - .14f, k * 1.0f + .14f, 1.45f, 1.65f, .01f, Mat.LedWhite); R(-.55f, .55f, 3.10f, 3.30f, .012f, Mat.LedWarm); b.Box(x - 1.2f, x + 1.2f, .35f, .95f, f - g * .3f, f + g * .12f, Mat.TrainDark, .06f);
         }
     }

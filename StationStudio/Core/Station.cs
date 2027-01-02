@@ -41,7 +41,13 @@ namespace StationStudio
         public float TrackHalf = 2.0f;      // track centre from the middle of the double track
         public float Edge = 3.65f;          // platform edge from the middle
         public float PlatformWidth = 5.6f;
-        public float PlatformTop = 0.45f;   // above ground, as the game's own stations (chosen by the user); rail top is 0.10
+#if CHECK_TOP       // only for checks of stations with other platforms than those on record
+        public static readonly float UsualTop = float.Parse(Environment.GetEnvironmentVariable("TOP"), System.Globalization.CultureInfo.InvariantCulture);
+#else
+        public const float UsualTop = 0.45f;   // as the game's own stations
+#endif
+        /// <summary>Above the line the wheels run on; the rails end 5 cm above it.</summary>
+        public float PlatformTop = UsualTop;
         /// <summary>The same for trains of the underground alone; the game's own such stations have 0.85 to 1 m.</summary>
         public const float SubwayTop = 0.85f;
         /// <summary>Which of the tracks belong to the underground, which takes its power from a rail and has no overhead wires; null = none.</summary>

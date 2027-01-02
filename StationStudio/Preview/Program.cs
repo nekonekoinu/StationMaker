@@ -27,9 +27,11 @@ if (args.Length > 0 && args[0] == "rising")
     return;
 }
 if (args[0] == "grounds") { GroundCheck.Run(args.Skip(1).ToArray()); return; }
+if (args[0] == "undersides") { UndersideCheck.Run(); return; }
 if (args[0] == "flicker") { FlickerCheck.Run(args.Skip(1).ToArray()); return; }
 if (args[0] == "plugin") { Environment.ExitCode = PluginCheck.Run(args.Skip(1)); return; }
 if (Environment.GetEnvironmentVariable("PLUGIN") is string plug) { var read = Plugin.Read(plug, own: plug.EndsWith("StationDisplayProto/looks")); foreach (string trouble in read.Troubles) Console.WriteLine(trouble); Recipe.Take(new[] { read }); }
+if (args[0] == "lines") { LineCheck.Run(); LineCheck.Parting(); return; }
 LayoutCheck.Towers = args.Contains("tower"); LayoutCheck.Malls = args.Contains("mall"); LayoutCheck.Shops = args.Contains("store"); ModernStation.ShowApart = Environment.GetEnvironmentVariable("STORE") == "1"; LayoutCheck.Classic = args.Contains("classic"); LayoutCheck.Under = args.Contains("subway"); LayoutCheck.Single = args.Contains("single"); LayoutCheck.Small = args.Contains("small") || args.Contains("bridge"); LayoutCheck.Bridged = args.Contains("bridge"); LayoutCheck.Road = args.Contains("road"); LayoutCheck.Dressed = args.Contains("dress"); LayoutCheck.Open = args.Contains("plaza"); LayoutCheck.Cutting = args.Contains("cut"); LayoutCheck.Moving = args.Contains("moving"); if (args[0] != "digest") ModernStation.StillSteps = true;
 if (args[0] == "classicbake") { GameTextures.BakeClassic(args[1], args[2]); return; }     // "classicbake <folder of the drawings> <out-file>": the pictures of the classic building
 // "bake": writes the material pictures for the game.  usage: bake <signs.raw> <out-file>

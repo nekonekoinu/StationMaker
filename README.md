@@ -80,7 +80,7 @@ Station Maker includes two station designs. I plan to add more designs to the mo
 
 **Classic station** is a grand stone station hall with rows of columns, tall windows, a high ceiling, and Art Deco-style details. Choose from five building sizes and two platform heights (0.85 m or 1.10 m). You can choose it for all seven station types, but the hall can't be placed where the tracks curve sharply or there isn't enough room.
 
-**Modern station** comes in six variants with different materials, colors, and roofs:
+**Modern station** comes in six variants with different materials, colors, and roofs. For Modern stations, you can choose a platform height of 0.45 m, 0.85 m, or 1.10 m. The variants are:
 
 * Timber ceilings and white steelwork.
 * Metal ceilings and dark steelwork.
@@ -245,7 +245,7 @@ MOD「Road Builder」で作った、3 本や 4 本の線路が 1 本にまとま
 
 **クラシック駅舎**は、列柱と縦長の窓が並び、天井の高い大広間のある石造りの駅舎で、アールデコ調の装飾を合わせています。駅舎の大きさは5種類、ホームの高さは2種類（0.85 m・1.10 m）から選べます。7種類の駅すべてで選べますが、線路のカーブがきつい場所や、場所が足りない所には駅舎を置けません。
 
-**モダン駅舎**には、素材・色・屋根の形が違うパターンが6種類あります。
+**モダン駅舎**には、素材・色・屋根の形が違うパターンが6種類あります。モダン駅舎のホームの高さは、0.45 m・0.85 m・1.10 m から選べます。
 
 * 木の天井と白い鉄骨
 * 金属の天井と黒い鉄骨

@@ -12,9 +12,18 @@ namespace StationDisplayProto
     {
         private readonly OverlayRenderSystem.Buffer m_To;
         private readonly List<(Bezier4x3 Way, float Wide)> m_Seen;
+        private readonly List<Stroke> m_Kept;
 
-        /// <summary>"seen": null for what the label may cover.</summary>
-        public Paint(OverlayRenderSystem.Buffer to, List<(Bezier4x3, float)> seen) { m_To = to; m_Seen = seen; }
+        public struct Stroke { public bool Round; public Color Outline, Fill; public float Line, Wide; public OverlayRenderSystem.StyleFlags Style; public Bezier4x3 Way; public float2 Ends; public float3 At; }
+
+        /// <summary>"seen": null for what the label may cover. "kept": everything is noted there, to be painted once more with Again.</summary>
+        public Paint(OverlayRenderSystem.Buffer to, List<(Bezier4x3, float)> seen, List<Stroke> kept = null) { m_To = to; m_Seen = seen; m_Kept = kept; }
+
+        public void Again(Stroke s, float faint)
+        {
+            Color outline = s.Outline, fill = s.Fill; outline.a *= faint; fill.a *= faint;
+            if (s.Round) DrawCircle(outline, fill, s.Line, s.Style, s.Ends, s.At, s.Wide); else DrawCurve(outline, fill, s.Line, s.Style, s.Way, s.Wide, s.Ends);
+        }
 
         /// <summary>The same brush for what moves with the cursor: the label would run about.</summary>
         public Paint Unseen => new Paint(m_To, null);
@@ -23,11 +32,13 @@ namespace StationDisplayProto
         {
             m_To.DrawCurve(outline, fill, outlineWidth, style, way, wide, round);
             m_Seen?.Add((way, wide));
+            m_Kept?.Add(new Stroke { Outline = outline, Fill = fill, Line = outlineWidth, Style = style, Way = way, Wide = wide, Ends = round });
         }
 
         public void DrawCircle(Color outline, Color fill, float outlineWidth, OverlayRenderSystem.StyleFlags style, float2 direction, float3 at, float wide)
         {
             m_To.DrawCircle(outline, fill, outlineWidth, style, direction, at, wide);
+            m_Kept?.Add(new Stroke { Round = true, Outline = outline, Fill = fill, Line = outlineWidth, Style = style, Ends = direction, At = at, Wide = wide });
             float3 a = at - new float3(wide / 2f, 0f, 0f), d = at + new float3(wide / 2f, 0f, 0f);
             m_Seen?.Add((new Bezier4x3(a, math.lerp(a, d, 1f / 3f), math.lerp(a, d, 2f / 3f), d), wide));
         }

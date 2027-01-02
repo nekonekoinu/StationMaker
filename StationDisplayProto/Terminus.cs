@@ -110,9 +110,9 @@ namespace StationDisplayProto
                 }
             street = math.round(sum / n * 100f) / 100f;
             const float uneven = 2f; float platform = m_PlatformTop;
-            if (street > platform + 0.3f) { m_NoHead = ($"線路の先の地面が、ホームより {street - platform:0.0} m 高くなっています", En($"the ground beyond the tracks is {street - platform:0.0} m higher than the platforms")); return false; }
-            if (street < -ModernStation.HeadDown) { m_NoHead = ($"線路の先の地面が、線路より {-street:0.0} m 低くなっています（{ModernStation.HeadDown:0.0} m まで）", En($"the ground beyond the tracks is {-street:0.0} m lower than the tracks (up to {ModernStation.HeadDown:0.0} m allowed)")); return false; }
-            if (top - bottom > uneven) { m_NoHead = ($"線路の先の地面に {top - bottom:0.0} m の高低差があります（{uneven:0.0} m まで）", En($"the ground beyond the tracks varies in height by {top - bottom:0.0} m (up to {uneven:0.0} m allowed)")); return false; }
+            if (street > platform + 0.3f) { m_NoHead = ($"線路の先の地面が、ホームより {street - platform:0.0} m 高くなっています", En($"the ground beyond the end of the tracks is {street - platform:0.0} m higher than the platforms")); return false; }
+            if (street < -ModernStation.HeadDown) { m_NoHead = ($"線路の先の地面が、線路より {-street:0.0} m 低くなっています（{ModernStation.HeadDown:0.0} m まで）", En($"the ground beyond the end of the tracks is {-street:0.0} m lower than the tracks (up to {ModernStation.HeadDown:0.0} m allowed)")); return false; }
+            if (top - bottom > uneven) { m_NoHead = ($"線路の先の地面に {top - bottom:0.0} m の高低差があります（{uneven:0.0} m まで）", En($"the ground beyond the end of the tracks varies in height by {top - bottom:0.0} m (up to {uneven:0.0} m allowed)")); return false; }
             street = math.min(street, platform);
 
             var places = new List<float3>();

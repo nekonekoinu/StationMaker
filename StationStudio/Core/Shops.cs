@@ -77,52 +77,63 @@ namespace StationStudio
             {
                 if (only != null && Array.IndexOf(only, y.Number) < 0) continue;
                 b.Level = true; float rise = MathF.Max(s.Line.Rise(y.Z0), MathF.Max(s.Line.Rise(y.Z1), s.Line.Rise((y.Z0 + y.Z1) / 2f))) + 0.05f;
-                // the underside of what is above: the viaducts of the tracks hang lower than the platforms
+                // the underside of what is above: the viaducts of the tracks hang lower than the platforms. The shops go by their flat part, what is built up to them by Beneath
                 bool Deck(float x) { foreach (float t in s.Plan.Tracks) if (MathF.Abs(x - t) < Viaduct.DeckEdge) return true; return false; }
                 float Under(float x) => (Deck(x) ? Viaduct.DeckUnder : Viaduct.Under) + rise;
+                // where the underside bends up to the thin edge of the viaduct the wall goes up and down with the track
+                float Rim(float p, float q, float z) => MathF.Max(Under((p + q) / 2f), Viaduct.Highest(s.Plan, MathF.Min(p, q), MathF.Max(p, q), z) + s.Line.Rise(z) + 0.05f);
+                List<float> Bends(int g, float p, float q, float z) { var r = new List<float> { g * p, g * q }; r.Sort(); Viaduct.CutAt(s.Plan, r[0], r[1], r, z); for (int i = 0; i < r.Count; i++) r[i] *= g; r.Sort(); return r; }
                 b.X = Matrix4x4.Identity; b.Box(left - 0.9f, right + 0.9f, y.Base, y.Floor, y.Z0 - y.Pier - 0.02f, y.Z1 + y.Pier + 0.02f, Mat.Concrete, 0f, MeshBuilder.Skip.NegY);
                 foreach (int g in new[] { 1, -1 })
                 {
                     float front = g > 0 ? right : -left; b.X = Matrix4x4.CreateScale(g, 1f, 1f);
-                    Arcade(b, y, front, MathF.Min(Under(g * front), Under(g * (front + ArchOut))), Under(g * (front + ArchOut - 0.1f)), y.Number * 2 + (g > 0 ? 0 : 1));
+                    Arcade(b, y, front, MathF.Min(Under(g * front), Under(g * (front + ArchOut))), Under(g * (front + ArchOut - 0.1f)), (p, q, z) => Rim(g * p, g * q, z), z => Bends(g, front + ArchOut - ArchThick, front + ArchOut, z), y.Number * 2 + (g > 0 ? 0 : 1));
                 }
                 b.X = Matrix4x4.Identity;
                 foreach (int e in new[] { -1, 1 })
                 {
                     if (there.Contains(y.Number + e)) continue; float z = e > 0 ? y.Z1 + 0.30f : y.Z0 - 0.30f, x0 = left - ArchOut + ArchThick, x1 = right + ArchOut - ArchThick;
-                    var cuts = new List<float> { x0, x1 }; foreach (float t in s.Plan.Tracks) foreach (int g in new[] { -1, 1 }) { float c = t + g * Viaduct.DeckEdge; if (c > x0 + 0.05f && c < x1 - 0.05f) cuts.Add(c); }
-                    cuts.Sort(); for (int i = 0; i + 1 < cuts.Count; i++) b.Box(cuts[i], cuts[i + 1], y.Floor - 0.2f, Under((cuts[i] + cuts[i + 1]) / 2f), z - 0.116f, z + 0.116f, Mat.Concrete);
+                    var cuts = new List<float> { x0, x1 }; Viaduct.CutAt(s.Plan, x0, x1, cuts, z);
+                    cuts.Sort(); for (int i = 0; i + 1 < cuts.Count; i++) b.Box(cuts[i], cuts[i + 1], y.Floor - 0.2f, Rim(cuts[i], cuts[i + 1], z), z - 0.116f, z + 0.116f, Mat.Concrete);
                     var w = new Side(true, z + e * 0.12f, e); int n = ShopStoreys(y.Top + 0.35f - y.Floor); float h = (y.Top + 0.35f - y.Floor) / n; if (b.Lod < 2) for (int i = 0; i < n; i++) Holes(b, w, x0 + 0.8f, x1 - 0.8f, y.Floor + i * h + 1.1f, y.Floor + (i + 1) * h - 0.6f, y.Number * 7 + i + (e > 0 ? 50 : 0), (p, q) => true);
                 }
                 // between two viaducts without a platform there is only the sky
-                foreach (var (p, q) in Bare(s.Plan, left, right)) b.Box(p, q, Viaduct.DeckUnder + rise - 0.3f, Viaduct.DeckUnder + rise, y.Z0 - y.Pier, y.Z1 + y.Pier, Mat.SteelDark);
+                foreach (var (p, q) in Bare(s.Plan, left, right, y.Z0, y.Z1)) b.Box(p, q, Viaduct.DeckUnder + rise - 0.3f, Viaduct.DeckUnder + rise, y.Z0 - y.Pier, y.Z1 + y.Pier, Mat.SteelDark);
                 b.Level = false;
             }
         }
 
         /// <summary>What neither a viaduct nor a platform covers.</summary>
-        static IEnumerable<(float, float)> Bare(Layout plan, float left, float right)
+        static IEnumerable<(float, float)> Bare(Layout plan, float left, float right, float z0, float z1)
         {
-            var over = plan.Tracks.Select(t => (A: t - Viaduct.DeckEdge, B: t + Viaduct.DeckEdge)).Concat(plan.Platforms.Select(p => (A: p.X0, B: p.X1))).OrderBy(o => o.A); float at = left;
+            float Edge(float t, int g) { float r = t + g * Viaduct.DeckEdge; if (plan.Spread != null) foreach (float z in new[] { z0, (z0 + z1) / 2f, z1 }) { float x = Viaduct.Place(plan, t, g, Viaduct.DeckEdge, z); r = g > 0 ? MathF.Min(r, x) : MathF.Max(r, x); } return r; }
+            var over = plan.Tracks.Select(t => (A: Edge(t, -1), B: Edge(t, 1))).Concat(plan.Platforms.Select(p => (A: p.X0, B: p.X1))).OrderBy(o => o.A); float at = left;
             foreach (var o in over) { if (o.A > at + 0.1f) yield return (at, MathF.Min(o.A, right)); at = MathF.Max(at, o.B); if (at >= right) yield break; }
         }
 
         static int ShopStoreys(float high) => high < 6.3f ? 1 : Math.Min(5, 1 + (int)MathF.Round((high - 3.9f) / 3.5f));
 
-        /// <summary>One bay seen from the street, its front towards larger x: the arch, and the shops behind it. top: over the shops; high: over the wall.</summary>
-        static void Arcade(MeshBuilder b, ShopBay y, float front, float top, float high, int seed)
+        /// <summary>One bay seen from the street, its front towards larger x: the arch, and the shops behind it. top: over the shops; high: over the wall, as far as the arch goes by it; wall: how far up it really goes between two places at z, where the underside bends up; bends: where it changes through the thickness of the wall.</summary>
+        static void Arcade(MeshBuilder b, ShopBay y, float front, float top, float high, Func<float, float, float, float> wall, Func<float, List<float>> bends, int seed)
         {
-            float f = y.Floor, mid = (y.Z0 + y.Z1) / 2f, face = front + ArchOut, inner = face - ArchThick, a = y.Z0 - y.Pier, c = y.Z1 + y.Pier, half = (y.Z1 - y.Z0) / 2f - 0.42f, crown = high - 0.95f, room = crown - f; bool flat = room < 4.0f; if (flat) crown = MathF.Min(high - 0.45f, top - 0.3f);
+            float f = y.Floor, mid = (y.Z0 + y.Z1) / 2f, face = front + ArchOut, inner = face - ArchThick, a = y.Z0 - y.Pier, c = y.Z1 + y.Pier, half = (y.Z1 - y.Z0) / 2f - 0.42f, crown = high - 0.95f, room = crown - f; bool flat = room < 4.0f; float Rim(float z) => MathF.Max(wall(face, face, z), high);
+            void End(float z, int e)
+            {
+                List<float> cut = bends(z); if (cut.Count == 2 && Rim(z) < high + 0.001f) { b.Quad(P(inner, f, z), P(face, f, z), P(face, Rim(z), z), P(inner, high, z), P(0, 0, e), Mat.Concrete); return; }
+                for (int i = 0; i + 1 < cut.Count; i++) { float x0 = cut[i], x1 = cut[i + 1], up = MathF.Max(high, wall(x0, x1, z)); b.Quad(P(x0, f, z), P(x1, f, z), P(x1, up, z), P(x0, up, z), P(0, 0, e), Mat.Concrete); }
+            }
+            // low shops: the opening as high as the wall allows, and the boards below its edge. Up to 0.99.19 it hid the upper half of them
+            if (flat) crown = MathF.Min(MathF.Min(Rim(a), Rim(c)) - 0.45f, top - 0.06f);
             float bow = flat ? 0f : MathF.Min(half, room - 3.3f), spring = crown - bow;     // where the arch begins; it is lower than half a circle when there is not enough height
             int n = flat ? 1 : b.Lod == 0 ? 24 : b.Lod == 1 ? 14 : 8; var arch = new Vector2[n + 1];       // z and height
             for (int i = 0; i <= n; i++) { float t = MathF.PI * i / n; arch[i] = flat ? Q(i == 0 ? mid - half : mid + half, crown) : Q(mid - half * MathF.Cos(t), spring + bow * MathF.Sin(t)); }
 
-            if (half < 1.4f) { foreach (float z in new[] { a, c }) b.Quad(P(inner, f, z), P(face, f, z), P(face, high, z), P(inner, high, z), P(0, 0, z == a ? -1 : 1), Mat.Concrete); b.Quad(P(face, f, a), P(face, f, c), P(face, high, c), P(face, high, a), Vector3.UnitX, Mat.Concrete); return; }     // two columns close to each other
+            if (half < 1.4f) { End(a, -1); End(c, 1); b.Quad(P(face, f, a), P(face, f, c), P(face, Rim(c), c), P(face, Rim(a), a), Vector3.UnitX, Mat.Concrete); return; }     // two columns close to each other
 
             // the wall, in the concrete of the viaduct
-            void Wall(float z0, float y0, float z1, float y1) => b.Quad(P(face, y0, z0), P(face, y1, z1), P(face, high, z1), P(face, high, z0), Vector3.UnitX, Mat.Concrete);
+            void Wall(float z0, float y0, float z1, float y1) => b.Quad(P(face, y0, z0), P(face, y1, z1), P(face, Rim(z1), z1), P(face, Rim(z0), z0), Vector3.UnitX, Mat.Concrete);
             Wall(a, f, mid - half, f); Wall(mid + half, f, c, f); for (int i = 0; i < n; i++) Wall(arch[i].X, arch[i].Y, arch[i + 1].X, arch[i + 1].Y);
-            foreach (int e in new[] { -1, 1 }) { float z = e < 0 ? a + 0.004f : c - 0.004f; b.Quad(P(inner, f, z), P(face, f, z), P(face, high, z), P(inner, high, z), P(0, 0, e), Mat.Concrete); }
+            End(a + 0.004f, -1); End(c - 0.004f, 1);
             // its inside: wood, with a dark edge towards the street
             var line = new List<Vector2> { Q(mid - half, f) }; line.AddRange(arch); line.Add(Q(mid + half, f)); Vector2 Turn(Vector2 d) => Vector2.Normalize(Q(d.Y, -d.X)); float run = 0f;
             Vector2 Normal(int i) { Vector2 p = line[Math.Max(0, i - 1)], q = line[Math.Min(line.Count - 1, i + 1)]; if (i == 0) q = line[1]; if (i == line.Count - 1) p = line[i - 1]; return Turn(q - p); }
@@ -138,7 +149,7 @@ namespace StationStudio
 
             // the shops: half as wide as the arch is at that height, and a little more
             float Reach(float at) => (flat || at <= spring ? half : half * MathF.Sqrt(MathF.Max(0.01f, 1f - (at - spring) * (at - spring) / (bow * bow)))) + 0.25f;
-            int storeys = ShopStoreys(top - f); float first = storeys == 1 ? MathF.Min(top - f, crown - f + 0.3f) : 3.9f, each = storeys == 1 ? 0f : (top - f - first) / (storeys - 1); var w = new Side(false, front, 1);
+            int storeys = ShopStoreys(top - f); float first = storeys > 1 ? 3.9f : MathF.Min(top - f, flat ? crown - f + 0.02f : crown - f + 0.3f), each = storeys == 1 ? 0f : (top - f - first) / (storeys - 1); var w = new Side(false, front, 1);
             int kind = Dice(seed, 5, 3) % 3;                    // of the upper storeys: windows, wooden bars before them, balconies
             for (int i = 0; i + 1 < storeys; i++)
             {
@@ -156,7 +167,9 @@ namespace StationStudio
             int trade = y.Number * 3 + (seed & 1) * 5;          // never the same one next to another
             // below a balcony the boards hang from its edge: at the wall it hid the upper half of them (up to 0.74.0)
             float hung = kind == 2 && b.Lod < 2 && storeys > 1 && f + first <= crown ? inner - 0.055f - front : 0f;
-            if (two) { b.Box(front - 0.10f, front + 0.22f, f, f + first, mid - 0.14f, mid + 0.14f, Mat.SteelDark); Shop(b, front, f, sill, f + first, e0, mid - 0.14f, seed * 5, trade, hung); Shop(b, front, f, sill, f + first, mid + 0.14f, e1, seed * 5 + 2, trade + 1, hung); } else Shop(b, front, f, sill, f + first, e0, e1, seed * 5, trade, hung);
+            Func<float, float> low = storeys == 1 && !flat ? at => Reach(at) - 0.25f : null;       // a low arch goes by the boards at both ends
+            if (two) { b.Box(front - 0.10f, front + 0.22f, f, f + first, mid - 0.14f, mid + 0.14f, Mat.SteelDark); Shop(b, front, f, sill, f + first, e0, mid - 0.14f, seed * 5, trade, hung, low, mid); Shop(b, front, f, sill, f + first, mid + 0.14f, e1, seed * 5 + 2, trade + 1, hung, low, mid); } else Shop(b, front, f, sill, f + first, e0, e1, seed * 5, trade, hung, low, mid);
+            if (flat && top - f - first > 0.03f) b.Box(front - 0.10f, front + 0.16f, f + first + 0.02f, top, e0, e1, Mat.SteelDark);      // behind the edge of the opening, up to what is above
             b.Quad(P(front, f + 0.008f, e0), P(face, f + 0.008f, e0), P(face, f + 0.008f, e1), P(front, f + 0.008f, e1), Vector3.UnitY, Mat.Paver);
             if (b.Lod == 2) return;
             // the first shop's second board, across the way people walk, high enough to pass under
@@ -184,8 +197,8 @@ namespace StationStudio
         /// <summary>Which of SignArt's shops it is: there are two of each trade.</summary>
         static int ShopNo(Trade t, int seed) => (int)t + 8 * (Dice(seed, 9, 4) % 2);
 
-        /// <summary>One shop: windows on a low wall and a door, a roof over them, its name on a board above; hung: how far before the wall that is, under a balcony. Behind the glass is a shallow window display.</summary>
-        static void Shop(MeshBuilder b, float front, float f, float sill, float top, float z0, float z1, int seed, int which, float hung = 0f)
+        /// <summary>One shop: windows on a low wall and a door, a roof over them, its name on a board above; hung: how far before the wall that is, under a balcony; arch: how far the opening goes to both sides of mid at a height, where it cuts into the board. Behind the glass is a shallow window display.</summary>
+        static void Shop(MeshBuilder b, float front, float f, float sill, float top, float z0, float z1, int seed, int which, float hung = 0f, Func<float, float> arch = null, float mid = 0f)
         {
             Trade trade = s_Trades[which & 7]; float wide = z1 - z0, door = Dice(seed, 2, 6) % 3 == 0 ? (z0 + z1) / 2f : Dice(seed, 4, 6) % 2 == 0 ? z0 + 1.0f : z1 - 1.0f; const float dh = 0.62f, deep = 1.5f; float low = f + 0.42f, head = sill - 0.12f;
             Mat wall = trade == Trade.Cafe || trade == Trade.Bakery || trade == Trade.Bar ? Mat.Wood : trade == Trade.Books || trade == Trade.Bicycles ? Mat.SteelDark : Mat.FloorTile;
@@ -196,8 +209,23 @@ namespace StationStudio
             {
                 // the board over the whole width: the name in the middle and its ground to both sides; smaller where that would not fit
                 Vector4 r = SignArt.LongBoard(shop); const float word = 660f; float scale = MathF.Min(sh, whole * r.W / word) / r.W, part = MathF.Min(whole / scale, r.Z), h = r.W * scale, face = hung > 0f ? front + hung : front + 0.216f, x = face;
-                b.Box(face - 0.056f, face - 0.006f, sy - sh / 2f, sy + sh / 2f, z0 + 0.03f, z1 - 0.03f, Mat.SteelDark); b.SignFace(P(x, sy, sz), Vector3.UnitX, part * scale, h, new Vector4(r.X + (r.Z - part) / 2f, r.Y, part, r.W));
-                float rest = (whole - part * scale) / 2f; if (rest > 0.02f) foreach (int e in new[] { -1, 1 }) b.SignFace(P(x, sy, sz + e * (part * scale + rest) / 2f), Vector3.UnitX, rest, h, new Vector4(r.X + 4f, r.Y, 8f, r.W));
+                b.Box(face - 0.056f, face - 0.006f, sy - sh / 2f, sy + sh / 2f, z0 + 0.03f, z1 - 0.03f, Mat.SteelDark);
+                // under a low arch the name goes as far to the middle, and is made as much smaller, as it takes to be seen. Up to 0.99.19 its end was behind the arch
+                const float rows = 168f / 192f;       // of the board; the rest is a stripe or nothing
+                float fit = 1f, cz = sz, name = MathF.Min(part, word), y0 = sy - h / 2f, y1 = sy + h / 2f, from = y0 + h * (1f - rows); if (arch != null) for (; fit > 0.58f; fit -= 0.04f)
+                {
+                    float half = name * scale * fit / 2f, side = arch(from + h * rows * fit * 0.88f) - 0.14f, lo = MathF.Max(z0 + 0.06f, mid - side) + half, hi = MathF.Min(z1 - 0.06f, mid + side) - half;
+                    if (lo <= hi) { cz = Math.Clamp(sz, lo, hi); break; }
+                }
+                bool moved = fit < 0.99f || MathF.Abs(cz - sz) > 0.01f; float rest = (whole - part * scale) / 2f;
+                if (moved)
+                {
+                    float half = name * scale * fit / 2f, to = from + h * rows * fit; b.SignFace(P(x, (from + to) / 2f, cz), Vector3.UnitX, half * 2f, to - from, new Vector4(r.X + (r.Z - name) / 2f, r.Y, name, r.W * rows));
+                    void Ground(float a, float c, float u, float v) { if (c - a > 0.01f && v - u > 0.005f) b.SignFace(P(x, (u + v) / 2f, (a + c) / 2f), Vector3.UnitX, c - a, v - u, new Vector4(r.X + 4f, r.Y + (y1 - v) / h * r.W, 8f, (v - u) / h * r.W)); }
+                    Ground(z0 + 0.03f, cz - half, y0, y1); Ground(cz + half, z1 - 0.03f, y0, y1); Ground(cz - half, cz + half, y0, from); Ground(cz - half, cz + half, to, y1);
+                }
+                else b.SignFace(P(x, sy, sz), Vector3.UnitX, part * scale, h, new Vector4(r.X + (r.Z - part) / 2f, r.Y, part, r.W));
+                if (!moved && rest > 0.02f) foreach (int e in new[] { -1, 1 }) b.SignFace(P(x, sy, sz + e * (part * scale + rest) / 2f), Vector3.UnitX, rest, h, new Vector4(r.X + 4f, r.Y, 8f, r.W));
             }
             if (b.Lod == 2) { b.Quad(P(front, f, z0), P(front, f, z1), P(front, sill, z1), P(front, sill, z0), Vector3.UnitX, Mat.PaneLit); return; }
 

@@ -117,7 +117,7 @@ static class CrossRun
         System.Threading.Tasks.Parallel.For(0, jobs.Count, new System.Threading.Tasks.ParallelOptions { MaxDegreeOfParallelism = 6 }, i =>
         {
             var j = jobs[i]; var e = new List<string>(); string note = "";
-            var lp = LayoutCheck.Parse(j.Low, 100); float bridge = j.Bridge && lp.Platforms.Length > 1 ? ModernStation.BridgeAt(.45f, false) : 0; StationShape a;
+            var lp = LayoutCheck.Parse(j.Low, 100); float bridge = j.Bridge && lp.Platforms.Length > 1 ? ModernStation.BridgeAt(StationSpec.UsualTop, false) : 0; StationShape a;
             try { a = new StationShape("modern", Line(200, 0, 500, 100), lp.RightSide ? 1 : -1, lp.RightSide && lp.LeftSide, plan: lp, depth: 8, gates: (-.4f, -.4f), bridge: bridge); } catch (ArgumentException x) { text[i] = "skip " + j.Name + ": " + x.Message; return; }
             float t = j.Turn * MathF.PI / 180, floor = -.4f - j.Up; var line = Line(280, t, 500 + j.Up, 140); var plan0 = LayoutCheck.Parse(j.High, 140); var taken = new Crossing.Footing(a); StationShape b = null; Hub hub = null; Vector3[] way = null; float best = 0, level = 500 + j.Up + floor; int tries = 0; Crossing.Footing mine = null, its = new Crossing.Footing(a, level + 3); Walkways wb = null, wa = new Walkways(a); Crossing.Why last = 0; float most = 0;
             for (float d = 20; d <= 74 && hub == null; d += 2) foreach (int g in j.Flip ? new[] { 1, -1 } : new[] { -1, 1 })

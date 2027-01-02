@@ -46,7 +46,11 @@ namespace StationStudio
         /// <summary>The building is the classic one: how large it is, and how high its platforms. Null: it is not.</summary>
         public ClassicForm Classic;
 
-        public bool Any => Classic != null || Roof || Doors || Shops || Moving != 0 || Open.Count > 0 || Posts != null || Through || Unpaved || Stop != 0f;
+        /// <summary>How high the platforms of any other building are, one of Tops. Null: as they were up to 0.99.19, 0.45 m, and 0.85 m where all tracks are those of the underground.</summary>
+        public float? Top;
+        public static readonly float[] Tops = { 0.45f, ClassicForm.UsualTop, ClassicForm.HighTop };
+
+        public bool Any => Classic != null || Top != null || Roof || Doors || Shops || Moving != 0 || Open.Count > 0 || Posts != null || Through || Unpaved || Stop != 0f;
 
         public string ToText()
         {
@@ -59,6 +63,7 @@ namespace StationStudio
             if (Through) r.Add("through");
             if (Unpaved) r.Add("unpaved");
             if (Classic != null) r.Add(Classic.ToText());
+            if (Top != null) r.Add("platforms:" + Top.Value.ToString("0.00", CultureInfo.InvariantCulture));
             if (Stop != 0f) r.Add("stops:" + Stop.ToString("0.0", CultureInfo.InvariantCulture));
             return string.Join(" ", r);
         }
@@ -75,6 +80,10 @@ namespace StationStudio
                 {
                     if (!float.TryParse(w.Substring(6), NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out float at) || !(MathF.Abs(at) >= 0.05f && MathF.Abs(at) <= 300f)) throw new InvalidDataException("dress");
                     d.Stop = at;
+                }
+                else if (w.StartsWith("platforms:", StringComparison.Ordinal) && d.Top == null)
+                {
+                    int i = Array.FindIndex(Tops, h => w.Substring(10) == h.ToString("0.00", CultureInfo.InvariantCulture)); if (i < 0) throw new InvalidDataException("dress"); d.Top = Tops[i];
                 }
                 else if ((w == "escalators:left" || w == "escalators:right") && d.Moving == 0) d.Moving = w == "escalators:left" ? 1 : -1;
                 else if (w.StartsWith("classic:", StringComparison.Ordinal) && d.Classic == null) d.Classic = ClassicForm.Parse(w) ?? throw new InvalidDataException("dress");

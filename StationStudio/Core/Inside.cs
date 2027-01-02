@@ -115,7 +115,7 @@ namespace StationStudio
         }
 
         /// <summary>A higher platform has a thicker edge, under which that landing is; 0 = the usual one, which is not looked at.</summary>
-        static int Pair(StationSpec s, float r) => s.Dress.Classic == null ? 0 /* those of subways are higher than usual, too, and must stay as they were made */ : (int)MathF.Ceiling((s.PlatformTop + 2.98f) / r - 1e-3f);
+        static int Pair(StationSpec s, float r) => s.Dress.Classic == null && !(s.Dress.Top > 0.45f) ? 0 /* those of subways without a height of their own are higher than usual, too, and must stay as they were made */ : (int)MathF.Ceiling((s.PlatformTop + 2.98f) / r - 1e-3f);
 
         /// <summary>The landing after flight i: where along the track.</summary>
         public (float Z0, float Z1) Landing(int i)

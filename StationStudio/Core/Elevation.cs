@@ -201,7 +201,7 @@ namespace StationStudio
         }
 
         /// <summary>The underside of the viaduct or of the platform over a place, level.</summary>
-        static Func<float, float, float> PlatformsOver(StationSpec s) => (x, z) => { bool deck = false; foreach (float t in s.Plan.Tracks) deck |= MathF.Abs(x - t) < Viaduct.DeckEdge - 0.02f; return (deck ? Viaduct.DeckUnder : Viaduct.Under) + 0.05f + s.Line.Rise(z); };
+        static Func<float, float, float> PlatformsOver(StationSpec s) => (x, z) => Viaduct.Beneath(s.Plan, x, z) + 0.05f + s.Line.Rise(z);
         /// <summary>The highest of that between two places: the track may rise and fall again between them.</summary>
         static float HighestOver(StationSpec s, float x, float a, float c) { var over = PlatformsOver(s); float r = MathF.Max(over(x, a), over(x, c)); for (float z = MathF.Min(a, c) + 1f; z < MathF.Max(a, c); z += 1f) r = MathF.Max(r, over(x, z)); return r; }
 
@@ -228,10 +228,10 @@ namespace StationStudio
         /// <summary>That strip across the tracks at z, from x0 to x1: under each viaduct as high as it hangs.</summary>
         static void AtticAcross(MeshBuilder b, StationSpec s, Wall e, float z, float x0, float x1, float from, float o)
         {
-            Func<float, float, float> Upper = PlatformsOver(s); var cuts = new List<float> { x0, x1 }; foreach (float t in s.Plan.Tracks) foreach (int d in new[] { -1, 1 }) { float c = t + d * Viaduct.DeckEdge; if (c > x0 + 0.05f && c < x1 - 0.05f) cuts.Add(c); }
+            var cuts = new List<float> { x0, x1 }; Viaduct.CutAt(s.Plan, x0, x1, cuts, z);
             cuts.Sort(); for (int i = 0; i + 1 < cuts.Count; i++)
             {
-                float a = cuts[i], c = cuts[i + 1], up = Upper((a + c) / 2f, z); if (c - a < 0.05f || up - from < 0.02f) continue; e.Face(o, from - 0.03f, up, a, c, Mat.SteelDark);
+                float a = cuts[i], c = cuts[i + 1], up = Viaduct.Highest(s.Plan, a, c, z) + 0.05f + s.Line.Rise(z); if (c - a < 0.05f || up - from < 0.02f) continue; e.Face(o, from - 0.03f, up, a, c, Mat.SteelDark);
                 if (b.Lod < 2) { int k = Math.Max(1, (int)MathF.Round((c - a) / 0.75f)); if (up - from > 0.12f) for (int j = 0; j <= k; j++) { float at = a + 0.04f + (c - a - 0.08f) * j / k; e.Box(o - 0.02f, o + 0.12f, from - 0.02f, up - 0.02f, at - 0.03f, at + 0.03f, Mat.SteelDark); } }
             }
         }

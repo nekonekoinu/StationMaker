@@ -10,12 +10,12 @@ namespace StationStudio
         static void KitRun(MeshBuilder b, StationSpec s, CanopyKit k, float middle, float width, float z0, float z1, float[] at)
         {
             float bay = Bays(s, z0, z1, out int bays), h = s.PlatformTop, half = k.Length / 2f; if (at == null) { at = new float[bays + 1]; for (int i = 0; i <= bays; i++) at[i] = z0 + 1f + i * bay; }
-            Glb roof = k.Roof.Lods[b.Lod], column = k.Column?.Lods[b.Lod], end = k.End?.Lods[b.Lod]; bool even = b.Even;
+            bool parting = k.Island && s.Plan.Spread != null; Glb near = k.RoofFor(0, width, parting), roof = b.Lod == 0 ? near : k.RoofFor(b.Lod, width, parting), column = k.Column?.Lods[b.Lod], end = k.End?.Lods[b.Lod]; bool even = b.Even;
             for (int i = 0; i < at.Length; i++)
             {
                 float c = at[i]; Span(at, i, z0, z1, half, out float lo, out float hi, out float down, out float up);
                 b.Model(roof, (ref Vector3 p, ref Vector3 n) => { float w = p.Z < 0f ? down : up; float x = k.Across(p.X, width, out float wide); p = new Vector3(middle + x, h + p.Y, c + p.Z * w); n = Vector3.Normalize(new Vector3(n.X / wide, n.Y, n.Z / w)); }, lo, hi);
-                foreach (Lamp l in k.Roof.Lods[0].Lamps) { float z = c + l.P.Z * (l.P.Z < 0f ? down : up); if (z > lo && z < hi) b.Lamp(P(middle + k.Across(l.P.X, width, out _), h + l.P.Y, z), l.Power); }
+                foreach (Lamp l in near.Lamps) { float z = c + l.P.Z * (l.P.Z < 0f ? down : up); if (z > lo && z < hi) b.Lamp(P(middle + k.Across(l.P.X, width, out _), h + l.P.Y, z), l.Power); }
                 if (column == null) continue; float to = k.Island ? middle : middle + width - k.Width;      // on a side platform it stands where it does from the back
                 b.Hold(P(to, 0f, c)); b.Model(column, (ref Vector3 p, ref Vector3 n) => p = new Vector3(to + p.X, h + p.Y, c + p.Z)); b.Release();
             }
@@ -30,12 +30,12 @@ namespace StationStudio
         /// <summary>The roof of a building out of a plugin: bays side by side across the tracks, from -half to half. y: the height that is 0 in the model.</summary>
         static void KitRow(MeshBuilder b, CanopyKit k, float half, float y, float width)
         {
-            half += k.Over; int n = Math.Max(1, (int)MathF.Round(2f * half / k.Length)); float wide = 2f * half / n, w = wide / k.Length; Glb roof = k.Roof.Lods[b.Lod], end = k.End?.Lods[b.Lod];
+            half += k.Over; int n = Math.Max(1, (int)MathF.Round(2f * half / k.Length)); float wide = 2f * half / n, w = wide / k.Length; Glb near = b.A.Strays ? k.RoofParting(0) : k.Roof.Lods[0], roof = b.A.Strays ? k.RoofParting(b.Lod) : k.Roof.Lods[b.Lod], end = k.End?.Lods[b.Lod];
             for (int i = 0; i < n; i++)
             {
                 float c = -half + (i + 0.5f) * wide;
                 b.Model(roof, (ref Vector3 p, ref Vector3 m) => { p = new Vector3(c + p.X * w, y + p.Y, k.Across(p.Z, width, out float s)); m = Vector3.Normalize(new Vector3(m.X / w, m.Y, m.Z / s)); });
-                var lamps = k.Roof.Lods[0].Lamps; int parts = Math.Max(1, (int)MathF.Round(width / k.Width)); if (parts == 1 || lamps.Count == 0) { foreach (Lamp l in lamps) b.Lamp(P(c + l.P.X * w, y + l.P.Y, k.Across(l.P.Z, width, out _)), l.Power, true); continue; }
+                var lamps = near.Lamps; int parts = Math.Max(1, (int)MathF.Round(width / k.Width)); if (parts == 1 || lamps.Count == 0) { foreach (Lamp l in lamps) b.Lamp(P(c + l.P.X * w, y + l.P.Y, k.Across(l.P.Z, width, out _)), l.Power, true); continue; }
                 // much longer than its model: more lamps, evenly along it, low enough to be under the ceiling everywhere
                 float all = 0f, low = float.MaxValue; foreach (Lamp l in lamps) { all += l.Power; low = MathF.Min(low, l.P.Y); } for (int j = 0; j < 2 * parts; j++) b.Lamp(P(c, y + low - 0.3f, (j + 0.5f - parts) * width / (2f * parts)), MathF.Max(0.5f, MathF.Min(1.5f, all / 2f)), true);
             }

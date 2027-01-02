@@ -22,7 +22,7 @@ namespace StationDisplayProto
     {
         public enum Thing { Nothing, Road, Building, Track }
 
-        private const float Over = 6f;      // a bridge this far above the street is no obstacle
+        public const float Over = 6f;      // a bridge this far above the street is no obstacle
         private const float Search = 150f;  // roads farther away do not decide where the front goes
 
         private readonly EntityManager m_Entities;

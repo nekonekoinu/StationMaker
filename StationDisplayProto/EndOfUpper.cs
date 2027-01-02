@@ -129,7 +129,7 @@ namespace StationDisplayProto
             foreach (float3 p in places)
             {
                 if (p.x < land.min.x + 8f || p.z < land.min.z + 8f || p.x > land.max.x - 8f || p.z > land.max.z - 8f) { m_HighLost = ("マップの端に近すぎます", En("the edge of the map is too close")); return false; }
-                if (TerrainUtils.SampleHeight(ref heights, p) > p.y + Viaduct.Under - 0.3f) { m_HighLost = ("線路の先の地面が高すぎます", En("the ground beyond the tracks is too high")); return false; }
+                if (TerrainUtils.SampleHeight(ref heights, p) > p.y + Viaduct.Under - 0.3f) { m_HighLost = ("線路の先の地面が高すぎます", En("the ground beyond the end of the tracks is too high")); return false; }
             }
             List<float3> beside = Floor(0.5f - ModernStation.HeadGap, 0.5f);       // the last of the platforms; the tracks end there
             if (m_Lowers.Count > 0)

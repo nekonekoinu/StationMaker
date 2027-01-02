@@ -72,7 +72,7 @@ namespace StationDisplayProto
                 // the platforms
                 if (Single && !cross) Show("SingleSide"); else Show("Outside");
                 if (cross || ground && shown && m_Shape.Plan.Platforms.Length > 1) Show("FootBridge");
-                if (classic) Show("PlatformHeight");
+                Show("PlatformHeight");
                 Show("Doors");
                 if (!head) Show("Turning");      // at a terminus trains always go back again
                 Show("Joined");

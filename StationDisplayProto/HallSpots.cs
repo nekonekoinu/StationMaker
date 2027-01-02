@@ -19,7 +19,7 @@ namespace StationDisplayProto
     /// </summary>
     public partial class StationToolSystem
     {
-        private enum Spot { Fine, End, Stairs, Bend, Low, High, Uneven, Gap, Between, Near, Steps, Deep, Falls, Broken, /* for two tracks that cross: */ Unknown, Over, Short, Far, Taken, Apart, Roof, Clash, /* a grand hall has its back at the platform, elsewhere */ Rear }
+        private enum Spot { Fine, End, Stairs, Bend, Low, High, Uneven, Gap, Between, Near, Steps, /* they would with lower platforms */ StepsLower, Deep, Falls, Broken, /* for two tracks that cross: */ Unknown, Over, Short, Far, Taken, Apart, Roof, Clash, /* a grand hall has its back at the platform, elsewhere */ Rear }
 
         private const float SpotStep = 2f;
         private static readonly Color s_Free = new Color(1f, 1f, 1f, .75f), s_NotFree = new Color(1f, .15f, .1f, .9f), s_NoHall = new Color(1f, .15f, .1f, .55f);
@@ -144,8 +144,7 @@ namespace StationDisplayProto
                 if (above < Viaduct.Least) return Spot.Low;
                 if (above > Viaduct.Most) return Spot.High;
                 if (top - bottom > UnevenHall) return Spot.Uneven;
-                // stairs outside the building go on along the track, some two metres for every metre up
-                if (z != 0f && !StairsIn && m_Role != Role.Upper && side < least + 2f * above + 4f) return Spot.Stairs;
+                if (z != 0f && !StairsIn && m_Role != Role.Upper && side < StairsNeed(line, z, above)) return Spot.Stairs;
             }
             else if (m_Dug && LookDugAt(ref heights, line, plan, z) is Spot deep && deep != Spot.Fine) return deep;
             if (z == 0f || plan.Spread == null) return Spot.Fine;
@@ -162,7 +161,7 @@ namespace StationDisplayProto
                 Spot.High => ($"線路が高すぎます（地面から {Viaduct.Most:0} m まで）", En($"the track is too high (at most {Viaduct.Most:0} m above the ground)")),
                 Spot.Uneven => ($"地面の高低差が大きすぎます（{(FirstSet ? UnevenMore : UnevenHall):0.0} m まで）", En($"the ground is too uneven (at most {(FirstSet ? UnevenMore : UnevenHall):0.0} m)")),
                 Spot.Between => ($"線路の高さが中途半端です（地面から {MaxOffGround:0.0} m 以内の所か、{Viaduct.Least:0.0} m 以上の所に置けます）", En($"the track is neither on the ground nor high enough (within {MaxOffGround:0.0} m of the ground, or at least {Viaduct.Least:0.0} m above it)")),
-                Spot.Steps => ($"線路が高すぎて、改札口の階段が収まりません（地面から {ModernStation.GateLow(m_PlatformTop):0.0} m まで）", En($"the track is too high for the stairs to the ticket gates (at most {ModernStation.GateLow(m_PlatformTop):0.0} m above the ground)")),
+                Spot.Steps or Spot.StepsLower => ($"線路が高すぎて、改札口の階段が地面まで届きません（地面から {MostSteps(m_PlatformTop, why == Spot.Steps ? 99f : 0f).Ja}）", En($"the track is too high above the ground for the stairs to the ticket gates ({MostSteps(m_PlatformTop, why == Spot.Steps ? 99f : 0f).En})")),
                 Spot.Falls => ($"地面が急に下がりすぎています（出入口のそばのホームの下は、線路から {Slope.Most:0.0} m まで）", En($"the ground falls away too steeply (under the platforms near an entrance, the ground must be no more than {Slope.Most:0.0} m below the track)")),
                 Spot.Deep => ($"地面が高すぎます（線路から {StationStudio.Cut.Deepest:0.0} m まで）", En($"the ground is too high (at most {StationStudio.Cut.Deepest:0.0} m above the track)")),
                 Spot.Unknown => ("置けるかどうかを調べています", En("checking whether it can be placed here")),

@@ -30,7 +30,7 @@ static class HouseCheck
         Parallel.For(0, jobs.Count, new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, Environment.ProcessorCount / 2) }, i =>
         {
             var (p, l, r, k) = jobs[i]; if (Only != null && !$"{p} {l} {r.Id} {k}".Contains(Only)) { text[i] = "none"; return; } int v = i * 2 + (part2 ? 1 : 0) + i / 7; ClassicForm form = LayoutCheck.Classic ? LayoutCheck.Form(v) : null; Ahead ahead = form != null ? form.Ahead : Size(v); var bz = LayoutCheck.Curves(l); float half = new Alignment(bz).Length / 2f; Layout plan = LayoutCheck.Parse(p, half); if (plan == null) { text[i] = "none"; return; }
-            bool both = plan.RightSide && plan.LeftSide, under = LayoutCheck.Under; bool[] kinds = LayoutCheck.Kinds(v, plan); float top = under && Array.IndexOf(kinds, false) < 0 ? StationSpec.SubwayTop : .45f; if (form != null) top = form.Top; float low = -ModernStation.GateLow(top); float Street(int n) => MathF.Max(low, new[] { -.2f, -1.2f, .3f, 0f, -.75f, .45f }[n % 6]);
+            bool both = plan.RightSide && plan.LeftSide, under = LayoutCheck.Under; bool[] kinds = LayoutCheck.Kinds(v, plan); float top = under && Array.IndexOf(kinds, false) < 0 ? StationSpec.SubwayTop : StationSpec.UsualTop; if (form != null) top = form.Top; float low = -ModernStation.GateLow(top); float Street(int n) => n % 7 == 6 ? top + .15f : MathF.Max(low, new[] { -.2f, -1.2f, .3f, 0f, -.75f, .45f }[n % 6]);
             // the ways in: the first is gates or a house, the others take turns
             var ways = new Way[halls]; var front = new int[halls]; var back = new bool[halls]; var bridge = new float[halls]; for (int n = 0; n < halls; n++)
             {

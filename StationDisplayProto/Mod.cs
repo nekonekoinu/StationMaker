@@ -17,7 +17,7 @@ namespace StationDisplayProto
     /// </summary>
     public class Mod : IMod
     {
-        public const string Version = "0.99.19";
+        public const string Version = "0.99.20";
         /// <summary>Where the mod lies.</summary>
         public static string Folder { get; private set; } = "";
 
@@ -203,27 +203,24 @@ namespace StationDisplayProto
             Ui("Title", "Station Maker", "Station Maker");
             Ui("NewsKey", "更新内容", "What's new");
             Ui("NewsTitle", "Station Maker {0} の更新内容", "What's new in Station Maker {0}");
-            Ui("News1", "クラシック駅舎を追加", "New design: Classic station");
-            Ui("News1Text", "列柱と縦長の窓が並ぶ、石造りの大広間です。大きさは 5 種類あり、7 種類の駅すべてで選べます。", "A grand stone hall with columns and tall windows. It comes in five sizes and is available for all seven station types.");
-            Ui("News2", "クロス駅を拡張", "More options for crossing stations");
-            Ui("News2Text", "下の線路も高架にできます。モダン駅舎では、上下のホームを 1 つの駅舎に収められます。上の線路には「大屋根」も付けられます。", "The lower tracks can now be elevated, too. With the Modern station design, one building can house the platforms on both levels. The upper tracks can have an arched roof.");
-            Ui("NewsMore", "そのほかの追加と改善", "Other additions and improvements");
-            Ui("NewsMore1", "線路を敷くときの「高さ」に「水平に保つ」を追加", "\"Keep level\" option for \"Height\" when laying tracks");
-            Ui("NewsMore2", "プレビュー中の駅のそばに、高さや長さなどを表示（建てられないときは、その理由も）", "A label next to the station preview shows details such as height and length, plus the reason if it can't be built");
-            Ui("NewsMore3", "地上の駅で、「跨線橋」と「大屋根」を併用できるように変更", "Ground stations can now have both a footbridge and an arched roof");
-            Ui("NewsMore4", "上り線と下り線の間に島式ホームがある駅にも、折り返し用の渡り線を設置（「1 本にまとめる」で敷いた線路が対象。すでに作った駅にも付きます）", "Stations with an island platform between tracks running in opposite directions now get crossovers for turning back, too (on \"One wide track\", including existing stations)");
-            Ui("NewsMore5", "「線路を敷く」に、線路全体の幅を表示", "\"Lay tracks\" shows the total width of the tracks");
-            Ui("NewsMore6", "「駅の両脇の舗装」をオフにする設定を追加", "\"Paving beside the station\" can be turned off");
-            Ui("NewsMore7", "クロス駅のプレビュー中の動作を大幅に軽量化", "Much smoother previews of crossing stations");
-            Ui("NewsFixed", "修正した不具合", "Fixed");
-            Ui("NewsFixed1", "MOD「Metro Train Through Service」と併用すると、鉄道の線路に建てた駅が地下鉄の駅になる（なってしまった駅は、建て直してください）", "Stations built on train tracks became subway stations when the mod \"Metro Train Through Service\" was also installed (please rebuild affected stations)");
-            Ui("NewsFixed2", "3 本以上の線路を「1 本にまとめる」と、中央の線路の架線がずれる", "Misplaced overhead wires over the middle tracks when three or more tracks were laid as \"One wide track\"");
-            Ui("NewsFixed3", "遠くから見ると、高架駅の柱だけが先に消える", "When viewed from a distance, the columns of elevated stations disappeared before the rest of the station");
-            Ui("NewsFixed4", "線路の位置が低い高架駅で、駅舎の床が地面に埋もれる", "The ground covered the floor of the station hall where elevated tracks ran close to the ground");
-            Ui("NewsFixed5", "ほかの MOD の線路に駅を建てると、架線のない線路に架線用の梁が付いたり、駅の中だけ線路の見た目が変わったりする", "On tracks from other mods, stations added beams for overhead wires even if the tracks had no wires, or changed how the tracks looked inside the station");
-            Ui("NewsFixed6", "「1 本にまとめる」で敷いた線路に掘割の駅を建てると、ホームの先に壁だけが立つ（建て直すと消えます）", "Trench stations on \"One wide track\" had freestanding walls beyond the ends of the platforms (rebuild affected stations to remove them)");
-            Ui("NewsFixed7", "まれに、ホームの 1 つに住民が行けなくなる", "In rare cases, citizens could not reach one of the platforms");
-            Ui("NewsKept", "前の版で作った駅は、そのまま使えます（地下鉄の駅になってしまった駅を除く）。", "Stations built with earlier versions still work, except the affected subway stations above.");
+            Ui("News1", "モダン駅舎でもホームの高さを選べます", "Platform height for Modern stations");
+            Ui("News1Text", "0.45 m・0.85 m・1.10 m の 3 種類です。新しく建てる駅の標準は 0.85 m で、ゲームの客車の床とほぼ同じ高さです。すでに建てた駅のホームの高さは変わりません。", "Choose 0.45 m, 0.85 m, or 1.10 m. New stations use 0.85 m by default, about level with the floor of the game's passenger trains. Existing stations keep their current platform height.");
+            Ui("News2", "高架駅のすき間と、隠れていた店の看板を修正", "Fixed: gaps and hidden shop signs at elevated stations");
+            Ui("News2Text", "線路の桁と、店や駅舎の壁の間にあったすき間をなくしました。低い高架の駅で、店の看板が一部隠れていたのも直しました。すでに建てた駅も直ります。", "The walls of the shops and the station hall now reach the underside of the viaduct. Shop signs are no longer partly hidden where the viaduct is low. Existing stations are fixed, too.");
+            Ui("NewsFixed", "そのほかの修正", "Other fixes");
+            Ui("NewsFixed1", "終点を決める前のプレビューが、決めた後の結果と違うことがある（大きな駅舎のクロス駅など）", "Before you set the end point, the preview could differ from the final result (for example, at crossing stations with a large hall)");
+            Ui("NewsFixed2", "画面下の Station Maker のアイコンに押されて、右端のブルドーザーが隠れることがある（場所が足りないときは画面下のアイコンだけを隠します。画面左上のアイコンの表示は変わりません）", "On a crowded bottom bar, the Station Maker icon could push the bulldozer icon out of view (when space is tight, Station Maker now hides only its bottom icon; the one at the top left of the screen is not affected)");
+            Ui("NewsFixed3", "「木の折り板屋根」のデザインで、ホームの幅によって天井の照明の一部またはすべてが見えないことがある（すでに建てた駅も直ります）", "With the \"Folded timber roof\" design, some or all of the ceiling lights were not visible over platforms of certain widths (existing stations are fixed, too)");
+            Ui("NewsFixed4", "高さが約 6 m の高架駅で、「高架下の店」をオンにしても店が建たない（すでに建てた駅は、建て直すと店が入ります）", "At elevated stations where the tracks were about 6 m above ground, no shops were built even with \"Shops under the tracks\" turned on (rebuild existing stations to add the shops)");
+            Ui("NewsFixed5", "地面が線路より 1 m ほど高い場所で、ホームの高さが 1.10 m のクラシック駅舎を建てられないことがある", "Classic stations with 1.10 m platforms sometimes could not be built where the ground was about 1 m higher than the tracks");
+            Ui("NewsFixed6", "掘割の駅を建てられる条件の説明が分かりにくい（駅の片方の端は、地面と同じ高さでもかまいません）", "Unclear instructions for trench stations (one end of the station can be at ground level)");
+            Ui("NewsMore", "前の版（0.99.19）の主な追加", "Highlights of the previous version (0.99.19)");
+            Ui("NewsMore1", "新しいデザイン「クラシック駅舎」", "New design: Classic station");
+            Ui("NewsMore2", "クロス駅の拡張（下の線路の高架、上下のホームを収める駅舎、上の線路の「大屋根」）", "More options for crossing stations (elevated lower tracks, one building enclosing the platforms on both levels, \"Arched roof\" over the upper tracks)");
+            Ui("NewsMore3", "線路を敷くときの「高さ」に「水平に保つ」を追加", "\"Keep level\" option for \"Height\" when laying tracks");
+            Ui("NewsMore4", "プレビュー中の駅のそばに、高さや長さ、建てられない理由を表示", "A label next to the station preview with its height, length, and the reason if it can't be built");
+            Ui("NewsMore5", "MOD「Metro Train Through Service」と併用して地下鉄の駅になってしまった駅は、建て直すと鉄道の駅に戻ります", "If a station became a subway station when used with the mod \"Metro Train Through Service\", rebuild it to make it a train station again");
+            Ui("NewsKept", "前の版で建てた駅は、そのまま使えます。", "Stations built with earlier versions still work.");
             Ui("GuideKey", "使い方", "Guide");
             Ui("GuideBack", "前へ", "Back");
             Ui("GuideNext", "次へ", "Next");
@@ -254,8 +251,8 @@ namespace StationDisplayProto
             Ui("GuideKinds_elevated", "地面から 5〜20 m の線路に。駅舎は線路の下。", "Tracks 5 to 20 m up. The hall is under them.");
             Ui("GuideKinds_road", "道路に沿って、その上を通る高架に。駅舎が道路をまたぎます。", "Elevated tracks above and along a road. The hall spans the road.");
             Ui("GuideKinds_slope", "片側が地上、反対側が高架になる坂の途中に。", "On a slope where one end is on the ground and the other is elevated.");
-            Ui("GuideKinds_cut", "地面より 4〜11 m 低い線路に。上は空に開いています。", "Tracks 4 to 11 m below the ground, open to the sky.");
-            Ui("GuideKinds_cross", "地上の線路の約 10 m 上を、別の線路が横切る所に。", "Where another track crosses about 10 m above a track on the ground.");
+            Ui("GuideKinds_cut", "地面より 4〜11 m 低い線路に。上は空に開いています。片方の端は地上の高さでもかまいません。", "Tracks 4 to 11 m below the ground, open to the sky. One end may be at ground level.");
+            Ui("GuideKinds_cross", "線路の約 10 m 上を、別の線路が横切る所に。下の線路は地上でも高架でもかまいません。", "Where one track crosses about 10 m above another. The lower track can be on the ground or elevated.");
             Ui("GuideKinds_head", "線路の端に。終点を線路の先端に合わせます。", "At the end of a track. Put the end point where the track ends.");
             Ui("GuideKindsNote", "種類は自動で決まります", "The type is chosen for you");
             Ui("GuideKindsNoteText", "線路の高さと地形から決まります。駅のデザインによっては、作れない種類もあります。", "It depends on the track height and the terrain. Some station designs don't support every type.");
@@ -469,10 +466,12 @@ namespace StationDisplayProto
             Ui("ClassicRearNote0", "裏側にも、正面と同じ列柱を付けます。", "The back has the same row of columns as the front.");
             Ui("ClassicRearNote1", "裏側は、縦長の窓が並ぶ平らな壁にします。", "The back is a flat wall with a row of tall windows.");
             Ui("PlatformHeight", "ホームの高さ", "Platform height");
-            Ui("PlatformHeight0", "0.85 m", "0.85 m");
-            Ui("PlatformHeight1", "1.10 m", "1.10 m");
-            Ui("PlatformHeightNote0", "ゲーム本体の客車の床に合う高さです（標準）。", "Level with the floor of the game's own passenger cars (default).");
-            Ui("PlatformHeightNote1", "床の高い車両に合う高さです。", "Suits trains with higher floors.");
+            Ui("PlatformHeight0", "0.45 m", "0.45 m");
+            Ui("PlatformHeight1", "0.85 m", "0.85 m");
+            Ui("PlatformHeight2", "1.10 m", "1.10 m");
+            Ui("PlatformHeightNote0", "ゲーム本体の鉄道駅と同じ高さです。", "Same as the game's own train stations.");
+            Ui("PlatformHeightNote1", "ゲーム本体の客車の床に合う高さです（標準）。", "Level with the floor of the game's own passenger cars (default).");
+            Ui("PlatformHeightNote2", "地下鉄など、床の高い車両に合う高さです。", "Suits subway cars and other high-floor trains.");
             Ui("Posts", "柱の間隔", "Column spacing");
             Ui("Posts0", "10 m", "10 m");
             Ui("Posts1", "15 m", "15 m");

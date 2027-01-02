@@ -3,7 +3,7 @@
  *
  * Id: StationDisplayProto
  * Author: nekonekoinu
- * Version: 0.99.19
+ * Version: 0.99.20
  * Dependencies:
  *
  * (The game reads the lines above up to the first one without a colon; "Dependencies:" must be there, even empty.)
@@ -86,7 +86,7 @@ const classicWings$ = bindValue(GROUP, "classicWings", true);
 const classicTurn$ = bindValue(GROUP, "classicTurn", 0);
 const classicQuarter$ = bindValue(GROUP, "classicQuarter", 0);
 const classicRear$ = bindValue(GROUP, "classicRear", 0);
-const platformHeight$ = bindValue(GROUP, "platformHeight", 0);
+const platformHeight$ = bindValue(GROUP, "platformHeight", 1);
 const tower$ = bindValue(GROUP, "tower", 0);
 const links$ = bindValue(GROUP, "links", false);
 const overRoad$ = bindValue(GROUP, "overRoad", true);
@@ -312,6 +312,9 @@ const Options = ({ text, signs }) => {
         ClassicSize: useValue(classicSize$), ClassicWings: useValue(classicWings$), ClassicTurn: useValue(classicTurn$), ClassicQuarter: useValue(classicQuarter$), ClassicRear: useValue(classicRear$), PlatformHeight: useValue(platformHeight$),
     };
     const design = useValue(building$);
+    // the lowest platforms are not for the classic station
+    const heights = design === "classic" ? [1, 2] : [0, 1, 2];
+    values.PlatformHeight = Math.max(heights[0], values.PlatformHeight);
     const mall = useValue(mall$);
     const [wanted, setWanted] = React.useState("Hall");
     const width = 398, inner = width - 20;
@@ -353,7 +356,7 @@ const Options = ({ text, signs }) => {
     ];
     const pages = [
         ["Hall", { Wrap: choice("Wrap", "setWrap", [[true, text("WrapOn", "Both levels in one")], [false, text("WrapOff", "Under upper tracks")]]), ClassicSize: choice("ClassicSize", "setClassicSize", [0, 1, 2, 3, 4].map((n) => [n, text("ClassicSize" + n, "" + n)])), ClassicWings: toggle("ClassicWings"), Entry: choice("Entry", "setEntry", three("Entry")), ClassicQuarter: choice("ClassicQuarter", "setClassicQuarter", three("ClassicQuarter")), ClassicTurn: choice("ClassicTurn", "setClassicTurn", [0, 1].map((n) => [n, text("ClassicTurn" + n, "" + n)])), ClassicRear: choice("ClassicRear", "setClassicRear", [0, 1].map((n) => [n, text("ClassicRear" + n, "" + n)])), Hall: choice("Hall", "setHall", [0, 1, 2, 3, 4].map((n) => [n, text("Hall" + n, "" + n)])), Facing: choice("Facing", "setFacing", [0, 1].map((n) => [n, text("Facing" + n, "" + n)])), SideDoors: choice("SideDoors", "setSideDoors", three("SideDoors")), Escalators: toggle("Escalators"), Inside: toggle("Inside"), OverRoad: toggle("OverRoad") }],
-        ["Platforms", { PlatformHeight: choice("PlatformHeight", "setPlatformHeight", [0, 1].map((n) => [n, text("PlatformHeight" + n, "" + n)])), SingleSide: choice("SingleSide", "setSingle", three("SingleSide")), Outside: toggle("Outside"), FootBridge: toggle("FootBridge"), Doors: toggle("Doors"), Turning: toggle("Turning"), Joined: toggle("Joined") }],
+        ["Platforms", { PlatformHeight: choice("PlatformHeight", "setPlatformHeight", heights.map((n) => [n, text("PlatformHeight" + n, "" + n)])), SingleSide: choice("SingleSide", "setSingle", three("SingleSide")), Outside: toggle("Outside"), FootBridge: toggle("FootBridge"), Doors: toggle("Doors"), Turning: toggle("Turning"), Joined: toggle("Joined") }],
         ["Posts", { Posts: choice("Posts", "setPosts", [0, 1, 2, 3].map((n) => [n, text("Posts" + n, "" + n)])), PostShape: choice("PostShape", "setPostShape", [0, 1].map((n) => [n, text("PostShape" + n, "" + n)])), PostSize: choice("PostSize", "setPostSize", [0, 1, 2, 3].map((n) => [n, text("PostSize" + n, "" + n)])) }],
         ["Extras", { Paving: toggle("Paving"), Tower: choice("Tower", "setTower", [0, 5, 10, 15, 20].map((n) => [n, n === 0 ? text("Tower0", "None") : "" + n])), GreatRoof: toggle("GreatRoof"), Links: toggle("Links"), Shops: toggle("Shops") }],
         ["Beside", { Beside: beside }],
@@ -898,7 +901,7 @@ const Guide = ({ text, start, onClose }) => {
 };
 
 // What is new: opens by itself once after an update, in the main menu or in the city, whichever is there first (Settings.cs).
-const NEWS = { cards: [["News1", "air-classic-ground-classic.png"], ["News2", "air-modern-cross-modern.png"]], lists: [["NewsMore", 7], ["NewsFixed", 7]] };
+const NEWS = { cards: [["News1", "news-platform.png"], ["News2", "news-walls.png"]], lists: [["NewsFixed", 6], ["NewsMore", 5]] };
 const News = () => {
     const text = useText();
     const shown = useValue(news$), version = useValue(version$);
@@ -1120,6 +1123,32 @@ const Panel = () => {
 // The name, and the keys that do the same.
 const useName = (text) => { const keys = useValue(keys$); return text("Title", "Station Maker") + (keys ? " (" + keys + ")" : ""); };
 
+// In a narrow window the game's row of icons at the bottom reaches under the round buttons to its right, and the bulldozer is its last one. Our icon makes
+// that row longer, so it stays away as long as there is no room.
+let crowded = false;
+const crowds = new Set();
+const setCrowded = (now) => { if (now === crowded) return; crowded = now; crowds.forEach((f) => f(now)); };
+const useCrowded = () => {
+    const [now, set] = React.useState(crowded);
+    React.useEffect(() => { crowds.add(set); set(crowded); return () => { crowds.delete(set); }; }, []);
+    return now;
+};
+let share = 1.2;        // the room ours takes, in widths of one of the game's icons
+const measureBar = (own) => {
+    try {
+        const middle = own.parentNode, next = own.nextElementSibling, end = middle && middle.nextElementSibling;
+        if (!next || !end) return;
+        const boxes = (of) => Array.from(of.querySelectorAll("button")).filter((b) => { let p = b; while (p && p !== own && p !== middle) p = p.parentNode; return p !== own; }).map((b) => b.getBoundingClientRect()).filter((r) => r.width > 0);
+        const row = boxes(middle), others = boxes(end);
+        if (row.length === 0 || others.length === 0) return;
+        const size = Math.max.apply(null, row.map((r) => r.width));
+        if (!crowded) share = Math.max(1, Math.min(3, (next.getBoundingClientRect().left - own.getBoundingClientRect().left) / size));
+        const free = Math.min.apply(null, others.map((r) => r.left)) - Math.max.apply(null, row.map((r) => r.right));
+        if (!crowded && free < 0) setCrowded(true);
+        else if (crowded && free > share * size + 2) setCrowded(false);
+    } catch (e) { /* another version of the game: as it is */ }
+};
+
 const MenuButton = () => {
     const text = useText();
     const name = useName(text);
@@ -1148,12 +1177,21 @@ const withToolbarButton = (registry) => (Strip) => {
         const name = useName(text);
         const active = useValue(active$);
         const shown = useValue(barIcon$);
+        const full = useCrowded();
+        const place = React.useRef(null);
+        React.useEffect(() => {
+            if (!shown) { setCrowded(false); return undefined; }
+            const look = () => { if (place.current) measureBar(place.current); };
+            const soon = setTimeout(look, 50), timer = setInterval(look, 1000);
+            return () => { clearTimeout(soon); clearInterval(timer); };
+        }, [shown]);
         if (!shown) return null;
+        if (full) return h("div", { ref: place, style: { flexShrink: 0, width: "0" } });
         const onSelect = () => trigger(GROUP, "toggle");
         const button = Icon
             ? h(Icon, { src: TOOLBAR_ICON, theme, className, selected: active, onSelect, focusKey: (window["cs2/input"] || {}).FOCUS_DISABLED })
             : h("button", { onClick: onSelect, style: size }, h("img", { src: TOOLBAR_ICON, style: { width: "100%", height: "100%" } }));
-        return h("div", { style: { flexShrink: 0, marginRight: "6rem" } },
+        return h("div", { ref: place, style: { flexShrink: 0, marginRight: "6rem" } },
             ui.Tooltip ? h(ui.Tooltip, { tooltip: name, direction: "up" }, button) : button);
     };
     return (props) => h(React.Fragment, null, h(ToolbarButton), h(Strip, props));

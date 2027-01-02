@@ -67,7 +67,7 @@ namespace StationDisplayProto
 
         private string m_Plan = "";
         /// <summary>The station the button would make: "name of a text TAB value" in every line.</summary>
-        public string Plan => m_HasStart && m_Shape != null ? m_Plan : "";
+        public string Plan => !m_HasStart ? "" : m_Shape != null ? m_Plan : m_Waiting && !m_Fixed ? m_PlanKept : "";
 
         /// <summary>What is wrong or worth knowing, one per line; "!" before what makes it impossible, "+" before good news, "?" while that is still being worked out.</summary>
         public string Notes
@@ -77,6 +77,7 @@ namespace StationDisplayProto
                 // at the cursor nothing is shown as long as it is over the panel
                 if (!m_HasStart) return m_NewsUntil > UnityEngine.Time.realtimeSinceStartup ? (m_News.Color == TooltipColor.Error ? "!" : "+") + m_News.Text : "";
                 if (m_Verdict.Count == 0) return "";
+                if (m_Waiting && !m_Fixed && !Unsure && m_NotesKept.Length > 0) return m_NotesKept;
                 string r = "";
                 foreach (Line l in m_Verdict) if (l.Color != TooltipColor.Info || m_Waiting) r += (r.Length > 0 ? "\n" : "") + (l.Color == TooltipColor.Info ? "?" : l.Color == TooltipColor.Error ? "!" : l.Color == TooltipColor.Success ? "+" : " ") + l.Text;
                 return r;
@@ -334,6 +335,7 @@ namespace StationDisplayProto
             m_Across.Clear();
             m_AcrossNot.Clear();
             m_PairDue = false;
+            ForgetKept();
         }
 
         public override void InitializeRaycast()
@@ -402,6 +404,7 @@ namespace StationDisplayProto
             m_Allowed = false;
             m_End = default;
             m_Verdict.Clear();
+            ForgetKept();
         }
 
         private void Step()
@@ -462,9 +465,10 @@ namespace StationDisplayProto
             bool gate = lower && click && ClickGate();
 
             bool pinned = click && !placing && !lower && (!m_Fixed || !m_Waiting && m_GateWork?.IsCompleted != false) /* what was clicked at is not to be seen yet */ && onTrack && math.distance(m_Start.Position, point.Position) >= 5f && m_Path.Check(point.Edge) == TrackPath.Kind.Fine;      // also when there is an end already: it moves
-            if (onTrack && (pinned || !m_Fixed) && (point.Edge != m_End.Edge || math.abs(point.T - m_End.T) > 1e-5f)) { m_End = point; m_Shape = null; }
+            if (onTrack && (pinned || !m_Fixed && !Behind(point)) && Differs(point, m_End)) Take(point);
+            else if (!onTrack) CatchUp();
             if (pinned) { m_Fixed = true; m_Away = false; }
-            if (m_End.Edge == Entity.Null || math.distance(m_Start.Position, m_End.Position) < 5f) { m_Shape = null; m_Worst.Clear(); m_Allowed = false; m_Verdict.Clear(); Mark(m_Start.Position, true); Tell("線路の上で終点を選ぶ", En("Choose the end point on the track")); return; }
+            if (m_End.Edge == Entity.Null || math.distance(m_Start.Position, m_End.Position) < 5f) { m_Shape = null; m_Worst.Clear(); m_Allowed = false; m_Verdict.Clear(); ForgetKept(); Mark(m_Start.Position, true); Tell("線路の上で終点を選ぶ", En("Choose the end point on the track")); return; }
             int first = m_Lines.Count;
             m_Now = build;
             m_NoWait = build || choosing || gate;
@@ -526,13 +530,15 @@ namespace StationDisplayProto
             else
             {
                 // the end still follows the cursor: only what one goes by, the rest is told once it is chosen
-                if (m_Shape != null && Plan.Length > 0)
+                if (m_Waiting && m_Said.Count > 0 && !Unsure) { m_Lines.RemoveRange(first, m_Lines.Count - first); m_Lines.AddRange(m_Said); }
+                else if (m_Shape != null && Plan.Length > 0)
                 {
                     m_Lines.RemoveRange(first, m_Lines.Count - first);
                     foreach (Line l in m_Verdict) if (l.Color == TooltipColor.Error) m_Lines.Add(l);
                     foreach (string row in Brief()) Tell(row, row);
                     if (m_PairNote.Length > 0) m_Lines.Add(new Line { Text = m_PairNote, Color = TooltipColor.Warning });
                 }
+                if (!m_Waiting) { m_Said.Clear(); m_Said.AddRange(m_Lines.GetRange(first, m_Lines.Count - first)); }
                 Tell("クリックで終点を決める　／　右クリックで始点を選び直す", En("Click to set the end point / right-click to choose the start point again"));
             }
             if ((pinned || build) && !m_Allowed)
@@ -606,6 +612,9 @@ namespace StationDisplayProto
             m_JudgedAt = UnityEngine.Time.frameCount;
             m_JudgedTime = UnityEngine.Time.realtimeSinceStartup;
             m_JudgeTook = (float)(UnityEngine.Time.realtimeSinceStartupAsDouble - began);
+            m_Spent += m_JudgeTook;
+            Finished();
+            if (!m_Waiting) { m_PlanKept = m_Shape != null ? m_Plan : ""; m_NotesKept = Notes; }
         }
         private float m_JudgeTook, m_RestingSince;       // seconds
         private (Entity, float, Entity, float, int, float, string) m_Resting;
@@ -692,7 +701,7 @@ namespace StationDisplayProto
             }
             m_Site.Floor = null;
             m_Classic = Settings.Building != Building.Classic ? null : head || m_Role == Role.Lower ? Settings.Classic.Straight : Settings.Classic;
-            m_Shape = new StationShape(Settings.LookMark, points, plan: plan, dress: m_Classic == null ? null : new Dress { Classic = m_Classic });
+            m_Shape = new StationShape(Settings.LookMark, points, plan: plan, dress: Bare(m_Classic, false));
             Alignment line = m_Shape.Line;
             Alignment bent = m_Shape.Bent;      // for places of the station; line for looking at what is there
             if (planned || points != clicked || tracks.Count > 2 || plan.Spread != null) survey = m_Site.Look(line, out nets, Site.Reach(plan), planned, plan);     // from the middle of the station now, where the places of the plan are counted from
@@ -700,7 +709,7 @@ namespace StationDisplayProto
             bool[] subway = Rail.Kinds(EntityManager, survey, plan, nets);
             bool[] unwired = Rail.Unwired(EntityManager, survey, plan, nets, line);
             bool metro = subway != null && Array.IndexOf(subway, false) < 0;
-            m_PlatformTop = StationShape.TopOf(m_Classic == null ? null : new Dress { Classic = m_Classic }, metro);      // the shape has no dress yet
+            m_PlatformTop = StationShape.TopOf(Bare(m_Classic, metro), metro);
             LookDug(line, plan);
             ChooseEntry(line, plan, head);
             if (m_Entry != 0 || m_Dug && m_Classic != null) extra = m_Site.Extra = 0f;
@@ -735,7 +744,7 @@ namespace StationDisplayProto
             {
                 plan = head ? plan.ToHead(moved) : under ? UnderTracks(plan, moved) : plan.Moved(moved, OverExtra);
                 line = new Alignment(points, line.Length / 2f + moved);
-                m_Shape = new StationShape(Settings.LookMark, points, plan: plan, at: moved, dress: m_Classic == null ? null : new Dress { Classic = m_Classic });
+                m_Shape = new StationShape(Settings.LookMark, points, plan: plan, at: moved, dress: Bare(m_Classic, false));
                 bent = m_Shape.Bent;
                 survey = m_Site.Look(line, out nets, Site.Reach(plan), planned, plan);
             }
@@ -816,6 +825,7 @@ namespace StationDisplayProto
             // from the start, as the ground is looked at under these columns
             Dress dress = m_Posts != null && (floor != null || raised != null || more && (m_Bare.Count > 0 || m_Others.Exists(o => o.Kind == Kind.Under))) ? new Dress { Posts = m_Posts } : null;
             if (m_Classic != null) (dress ??= new Dress()).Classic = m_Classic;
+            else if (Top(metro) is float tall) (dress ??= new Dress()).Top = tall;
             // a long hall under the tracks has more stairs than those in the middle
             bool high = StairsIn && over == null && m_Role == Role.None && (floor != null || more && m_Others.Exists(o => o.Kind == Kind.Under));
             float[] wells = null;
@@ -1196,14 +1206,13 @@ namespace StationDisplayProto
                 {
                     float under = -EarthOver(ref heights, line, 0f, z);
                     if (under < Viaduct.Least) { m_Highest = math.max(m_Highest, under); continue; }     // no need to look closer
-                    if (!float.IsNaN(spare) && d > limit - 2f * Viaduct.Least - 4f) continue;       // the stairs do not fit here either
+                    if (!float.IsNaN(spare) && !StairsIn && line.Length / 2f - d < StairsNeed(line, z, Viaduct.Least)) continue;       // the stairs do not fit here either
                     HallGround(ref heights, line, plan, z, out float top, out float bottom);
                     float above = StationShape.ToMap(line, line.Map(new V3(0f, 0f, z))).Y - top;
                     m_Highest = math.max(m_Highest, above);
                     if (above < Viaduct.Least || above > Viaduct.Most || top - bottom > UnevenHall || Bends(line, z)) continue;
                     if (z != 0f && plan.Spread != null) { Layout there = UnderTracks(plan, z); if (there == null || Narrow(there, out _)) continue; }
-                    // stairs outside the building go on along the track, some two metres for every metre up
-                    if (StairsIn || d <= limit - 2f * above - 4f)
+                    if (StairsIn || line.Length / 2f - d >= StairsNeed(line, z, above))
                     {
                         float least = LeastSide(points, plan, true);
                         return FreeHall(ref heights, line, plan, points, z, limit, at => { TerrainHeightData h = m_Terrain.GetHeightData(); return Look(ref h, line, plan, true, least, at) == Spot.Fine; });
@@ -1379,9 +1388,14 @@ namespace StationDisplayProto
         {
             bool seen = !m_Waiting || m_Painted.Count == 0;       // while it is being worked out the last one counts
             if (seen) m_Painted.Clear();
-            var buffer = new Paint(m_Overlay.GetBuffer(out JobHandle dependencies), seen ? m_Painted : null);
+            if (!m_Waiting) m_Kept.Clear();
+            var buffer = new Paint(m_Overlay.GetBuffer(out JobHandle dependencies), seen ? m_Painted : null, m_Waiting ? null : m_Kept);
             dependencies.Complete();
-            Circle(buffer, m_Allowed ? s_Good : Bad, m_Start.Position, 5f);
+            TrackPath.Point ahead = m_Fixed ? m_Waiting ? m_End : m_KeptEnd : m_CursorEnd;      // where the preview is going to
+            if (ahead.Edge != Entity.Null && (m_KeptEnd.Edge == Entity.Null ? m_Fixed && m_Waiting : Differs(ahead, m_KeptEnd))) Circle(buffer.Unseen, s_Unsure, ahead.Position, 5f);
+            if (DrawKept(buffer)) return;
+            Color bad = m_Waiting ? s_Unsure : Bad;
+            Circle(buffer, m_Allowed ? s_Good : bad, m_Start.Position, 5f);
             DrawAcross(buffer);
             DrawWorst(buffer);
             foreach ((float3 p, float3 q, float wide) in m_NoRoom) buffer.DrawCurve(BadHall, BadHall, 0f, OverlayRenderSystem.StyleFlags.Projected, new Bezier4x3(p, math.lerp(p, q, 1f / 3f), math.lerp(p, q, 2f / 3f), q), wide, default);
@@ -1394,7 +1408,7 @@ namespace StationDisplayProto
                     Bezier4x3 c = way;
                     bool high = High(c.a) || High(c.d);
                     if (high) { c.a.y += OverRail; c.b.y += OverRail; c.c.y += OverRail; c.d.y += OverRail; }
-                    buffer.DrawCurve(Bad, Bad, 0f, high ? 0 : OverlayRenderSystem.StyleFlags.Projected, c, 4f, default);
+                    buffer.DrawCurve(bad, bad, 0f, high ? 0 : OverlayRenderSystem.StyleFlags.Projected, c, 4f, default);
                 }
                 return;
             }

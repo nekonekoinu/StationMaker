@@ -87,11 +87,13 @@ namespace StationDisplayProto
         private static readonly string[] s_Quarters = { "none", "right", "left" };
         /// <summary>The same with its front to the street: 0 a second front behind, 1 a plain back.</summary>
         public static int ClassicRear { get; private set; }
-        public static int PlatformHeight { get; private set; }
+        /// <summary>Which of Dress.Tops the platforms get.</summary>
+        public static int PlatformHeight { get; private set; } = 1;
+        private static readonly string[] s_Heights = { "low", "usual", "high" };
         /// <summary>Beside the tracks or beyond their end.</summary>
-        public static ClassicForm Classic => new ClassicForm { Bays = s_ClassicBays[ClassicSize], Grand = ClassicSize == 4, Wings = ClassicWings, High = PlatformHeight == 1, Along = ClassicTurn == 0, Plain = ClassicTurn == 0 && ClassicRear == 1, Turn = ClassicQuarter == 2 ? -1 : ClassicQuarter };
+        public static ClassicForm Classic => new ClassicForm { Bays = s_ClassicBays[ClassicSize], Grand = ClassicSize == 4, Wings = ClassicWings, High = PlatformHeight == 2, Along = ClassicTurn == 0, Plain = ClassicTurn == 0 && ClassicRear == 1, Turn = ClassicQuarter == 2 ? -1 : ClassicQuarter };
         /// <summary>Over the tracks; there the largest one is the huge one.</summary>
-        public static ClassicForm ClassicOver => new ClassicForm { Bays = s_ClassicBays[Math.Min(ClassicSize, 3)], High = PlatformHeight == 1, Along = ClassicTurn == 0, Plain = ClassicTurn == 0 && ClassicRear == 1 };
+        public static ClassicForm ClassicOver => new ClassicForm { Bays = s_ClassicBays[Math.Min(ClassicSize, 3)], High = PlatformHeight == 2, Along = ClassicTurn == 0, Plain = ClassicTurn == 0 && ClassicRear == 1 };
         /// <summary>The models of the stations are used again the next time the game runs. Only in the file, for when something is wrong with them.</summary>
         public static bool KeepModels { get; private set; } = true;
         /// <summary>How long the hall in the middle is along the track: 0 as usual, up to 4; see s_Extras.</summary>
@@ -99,7 +101,7 @@ namespace StationDisplayProto
         /// <summary>The same as metres more than usual at either end.</summary>
         public static float Extra => s_Extras[Hall];
         private static readonly float[] s_Extras = { 0f, StationSpec.Part, 2f * StationSpec.Part, 4f * StationSpec.Part, StationSpec.MostExtra };      // 15, 30, 45, 75 and 120 m
-        private const int News = 1;         // goes up with every version that has something new to tell; the words are in Mod.cs ("News…")
+        private const int News = 2;         // goes up with every version that has something new to tell; the words are in Mod.cs ("News…")
         private static int s_NewsSeen;
         private static bool s_NewsAsked;
         /// <summary>What is new opens by itself after an update until the player has closed it once. Whoever is new to the mod is not asked: the guide is for them.</summary>
@@ -207,7 +209,7 @@ namespace StationDisplayProto
                 case "classicQuarter": ClassicQuarter = Math.Max(0, Array.IndexOf(s_Quarters, value)); break;
                 case "classicTurn": ClassicTurn = value == "across" ? 1 : 0; break;
                 case "classicRear": ClassicRear = value == "plain" ? 1 : 0; break;
-                case "platformHeight": PlatformHeight = value == "high" ? 1 : 0; break;
+                case "platformHeight": PlatformHeight = Array.IndexOf(s_Heights, value) is int top && top >= 0 ? top : 1; break;
                 case "postShape": PostShape = value == "round" ? 1 : 0; break;
                 case "hallLength": if (value.Length == 1 && value[0] >= '0' && value[0] < '0' + s_Extras.Length) Hall = value[0] - '0'; else if (value == "-1") Entry = 2; /* up to 0.34 */ break;
                 case "look": s_Look = value; break;
@@ -354,7 +356,7 @@ namespace StationDisplayProto
         public static void SetClassicQuarter(int to) { if (to < 0 || to >= s_Quarters.Length || to == ClassicQuarter) return; ClassicQuarter = to; Save(); }
         public static void SetClassicTurn(int to) { if (to < 0 || to > 1 || to == ClassicTurn) return; ClassicTurn = to; Save(); }
         public static void SetClassicRear(int to) { if (to < 0 || to > 1 || to == ClassicRear) return; ClassicRear = to; Save(); }
-        public static void SetPlatformHeight(int height) { if (height < 0 || height > 1 || height == PlatformHeight) return; PlatformHeight = height; Save(); }
+        public static void SetPlatformHeight(int height) { if (height < 0 || height >= s_Heights.Length || height == PlatformHeight) return; PlatformHeight = height; Save(); }
         public static void SetPostShape(int shape) { if (shape < 0 || shape > 1 || shape == PostShape) return; PostShape = shape; Save(); }
         public static void SetHall(int size) { if (size < 0 || size >= s_Extras.Length || size == Hall) return; Hall = size; Save(); }
 
@@ -422,7 +424,7 @@ namespace StationDisplayProto
         private static int s_LooksStamp;
         private static string Clean(string s) => s.Replace('\t', ' ').Replace('\n', ' ');
 
-        private static string[] Lines() => new[] { "longest=" + Longest.ToString(CultureInfo.InvariantCulture), "signLanguage=" + Language, "stationNames=" + (Names ? "yes" : "no"), "neighbours=" + (Neighbours ? "yes" : "no"), "cross=" + (Cross ? "yes" : "no"), "entry=" + s_Entries[Entry], "further=" + s_Further[Further], "terminus=" + (Terminus ? "yes" : "no"), "tower=" + Tower.ToString(CultureInfo.InvariantCulture), "joinNear=" + (s_Links ? "yes" : "no"), "overRoad=" + (OverRoad ? "yes" : "no"), "toStreet=" + (ToStreet ? "yes" : "no"), "sideDoors=" + SideDoors.ToString(CultureInfo.InvariantCulture), "farSide=" + (FarSide ? "yes" : "no"), "bothSides=" + (BothSides ? "yes" : "no"), "mall=" + Mall.ToString(CultureInfo.InvariantCulture), "footBridge=" + (FootBridge ? "yes" : "no"), "oneBuilding=" + (Wrap ? "yes" : "no"), "greatRoof=" + (GreatRoof ? "yes" : "no"), "doors=" + (Doors ? "yes" : "no"), "turning=" + (Turning ? "yes" : "no"), "ownTracks=" + (Joined ? "yes" : "no"), "keepModels=" + (KeepModels ? "yes" : "no"), "escalators=" + (Escalators ? "yes" : "no"), "shops=" + (Shops ? "yes" : "no"), "paving=" + (Paving ? "yes" : "no"), "postStep=" + Posts.Steps[PostStep].ToString(CultureInfo.InvariantCulture), "postShape=" + (PostShape == 1 ? "round" : "square"), "postSize=" + s_PostSizes[PostSize], "classicSize=" + s_ClassicSizes[ClassicSize], "classicWings=" + (ClassicWings ? "yes" : "no"), "classicTurn=" + (ClassicTurn == 1 ? "across" : "front"), "classicQuarter=" + s_Quarters[ClassicQuarter], "classicRear=" + (ClassicRear == 1 ? "plain" : "front"), "platformHeight=" + (PlatformHeight == 1 ? "high" : "usual"), "outside=" + (Outside ? "yes" : "no"), "stairsInside=" + (Inside ? "yes" : "no"), "hallLength=" + Hall, "look=" + s_Look, "topIcon=" + (TopIcon ? "yes" : "no"), "barIcon=" + (BarIcon ? "yes" : "no"), "details=" + (Details ? "yes" : "no"), "guide=" + s_GuideSeen.ToString(CultureInfo.InvariantCulture), "news=" + s_NewsSeen.ToString(CultureInfo.InvariantCulture), "guideAgain=" + (GuideAgain ? "yes" : "no"), "tracksAsOne=" + (AsOne ? "yes" : "no"), "tracksLevel=" + (Level ? "yes" : "no"), "joints=" + s_Joints[Joints], "crossover=" + s_Crossovers[Crossover], "trackKind=" + TrackKind.Name, "trackKindsLaid=" + string.Join("|", s_Laid.ConvertAll(k => k.Name)), "trackKindsSaved=" + string.Join("|", s_Saved.ConvertAll(k => k.Name)) };
+        private static string[] Lines() => new[] { "longest=" + Longest.ToString(CultureInfo.InvariantCulture), "signLanguage=" + Language, "stationNames=" + (Names ? "yes" : "no"), "neighbours=" + (Neighbours ? "yes" : "no"), "cross=" + (Cross ? "yes" : "no"), "entry=" + s_Entries[Entry], "further=" + s_Further[Further], "terminus=" + (Terminus ? "yes" : "no"), "tower=" + Tower.ToString(CultureInfo.InvariantCulture), "joinNear=" + (s_Links ? "yes" : "no"), "overRoad=" + (OverRoad ? "yes" : "no"), "toStreet=" + (ToStreet ? "yes" : "no"), "sideDoors=" + SideDoors.ToString(CultureInfo.InvariantCulture), "farSide=" + (FarSide ? "yes" : "no"), "bothSides=" + (BothSides ? "yes" : "no"), "mall=" + Mall.ToString(CultureInfo.InvariantCulture), "footBridge=" + (FootBridge ? "yes" : "no"), "oneBuilding=" + (Wrap ? "yes" : "no"), "greatRoof=" + (GreatRoof ? "yes" : "no"), "doors=" + (Doors ? "yes" : "no"), "turning=" + (Turning ? "yes" : "no"), "ownTracks=" + (Joined ? "yes" : "no"), "keepModels=" + (KeepModels ? "yes" : "no"), "escalators=" + (Escalators ? "yes" : "no"), "shops=" + (Shops ? "yes" : "no"), "paving=" + (Paving ? "yes" : "no"), "postStep=" + Posts.Steps[PostStep].ToString(CultureInfo.InvariantCulture), "postShape=" + (PostShape == 1 ? "round" : "square"), "postSize=" + s_PostSizes[PostSize], "classicSize=" + s_ClassicSizes[ClassicSize], "classicWings=" + (ClassicWings ? "yes" : "no"), "classicTurn=" + (ClassicTurn == 1 ? "across" : "front"), "classicQuarter=" + s_Quarters[ClassicQuarter], "classicRear=" + (ClassicRear == 1 ? "plain" : "front"), "platformHeight=" + s_Heights[PlatformHeight], "outside=" + (Outside ? "yes" : "no"), "stairsInside=" + (Inside ? "yes" : "no"), "hallLength=" + Hall, "look=" + s_Look, "topIcon=" + (TopIcon ? "yes" : "no"), "barIcon=" + (BarIcon ? "yes" : "no"), "details=" + (Details ? "yes" : "no"), "guide=" + s_GuideSeen.ToString(CultureInfo.InvariantCulture), "news=" + s_NewsSeen.ToString(CultureInfo.InvariantCulture), "guideAgain=" + (GuideAgain ? "yes" : "no"), "tracksAsOne=" + (AsOne ? "yes" : "no"), "tracksLevel=" + (Level ? "yes" : "no"), "joints=" + s_Joints[Joints], "crossover=" + s_Crossovers[Crossover], "trackKind=" + TrackKind.Name, "trackKindsLaid=" + string.Join("|", s_Laid.ConvertAll(k => k.Name)), "trackKindsSaved=" + string.Join("|", s_Saved.ConvertAll(k => k.Name)) };
         private static string[] s_Written;     // as they were written last
 
         /// <summary>Written beside the file first, so that it is there as it was or as it is to be, not half written; where the system cannot exchange the two, it is copied.</summary>

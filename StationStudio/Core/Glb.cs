@@ -157,6 +157,46 @@ namespace StationStudio
             return r;
         }
 
+        /// <summary>
+        /// The same for a place where everything is moved across by this rule, with its lines of light as far below what is over them as they are here. A board is
+        /// straight between its corners, but a line somewhere on it is moved on its own: where a roof was made narrower than its model the lines came to lie
+        /// above the boards and were not seen (up to 0.99.19), and where it was made wider they hung below them. lower: and by this much more.
+        /// </summary>
+        public Glb WithLightsUnderneath(Func<float, float> across, float lower = 0f)
+        {
+            Glb r = null; var moved = new List<(Vector3 At, float By)>();
+            for (int t = 0; t < Triangles; t++)
+            {
+                if (M[t] != Mat.LedWarm && M[t] != Mat.LedWhite || V[t * 3].N.Y > -0.3f) continue;
+                Vector3 m = (V[t * 3].P + V[t * 3 + 1].P + V[t * 3 + 2].P) / 3f; int over = -1; float least = 0.3f;
+                for (int i = 0; i < Triangles; i++)
+                {
+                    if (M[i] == Mat.LedWarm || M[i] == Mat.LedWhite || V[i * 3].N.Y > -0.3f || !Height(V[i * 3].P, V[i * 3 + 1].P, V[i * 3 + 2].P, m, true, out float y)) continue;
+                    if (y - m.Y > -0.005f && y - m.Y < least) { least = y - m.Y; over = i; }
+                }
+                if (over < 0) continue;
+                Vector3 a = V[over * 3].P, b = V[over * 3 + 1].P, c = V[over * 3 + 2].P, a1 = Moved(a), b1 = Moved(b), c1 = Moved(c); float sum = 0f; var by = new float[3]; bool fine = true;
+                for (int j = 0; j < 3 && fine; j++) { Vector3 p = V[t * 3 + j].P; float now = 0f; fine = Height(a, b, c, p, false, out float was) && Height(a1, b1, c1, Moved(p), false, out now); by[j] = now - was - lower; sum += by[j]; }
+                if (!fine) continue; moved.Add((m, sum / 3f)); if (MathF.Abs(by[0]) + MathF.Abs(by[1]) + MathF.Abs(by[2]) < 0.0005f) continue;
+                if (r == null) { r = new Glb { Min = Min, Max = Max }; r.V.AddRange(V); r.S.AddRange(S); r.M.AddRange(M); r.Stuffs.AddRange(Stuffs); r.Lamps.AddRange(Lamps); }
+                for (int j = 0; j < 3; j++) { Vtx v = V[t * 3 + j]; v.P.Y += by[j]; r.V[t * 3 + j] = v; }
+            }
+            if (r == null) return this;
+            // the real lights with the nearest of them, but never up: they are low enough not to burn a white spot into the ceiling, see UnderCeiling
+            for (int i = 0; i < r.Lamps.Count; i++) { Lamp l = r.Lamps[i]; var near = moved.OrderBy(n => (n.At.X - l.P.X) * (n.At.X - l.P.X) + (n.At.Z - l.P.Z) * (n.At.Z - l.P.Z)).First(); l.P.Y += MathF.Min(0f, near.By); r.Lamps[i] = l; }
+            return r;
+
+            Vector3 Moved(Vector3 p) => new Vector3(across(p.X), p.Y, p.Z);
+        }
+
+        /// <summary>How high the plane of these three is at the place of p; within: only if p is above or below the triangle itself.</summary>
+        static bool Height(Vector3 a, Vector3 b, Vector3 c, Vector3 p, bool within, out float y)
+        {
+            y = 0f; float d = (b.Z - c.Z) * (a.X - c.X) + (c.X - b.X) * (a.Z - c.Z); if (MathF.Abs(d) < 1e-6f) return false;
+            float u = ((b.Z - c.Z) * (p.X - c.X) + (c.X - b.X) * (p.Z - c.Z)) / d, v = ((c.Z - a.Z) * (p.X - c.X) + (a.X - c.X) * (p.Z - c.Z)) / d; if (within && (u < -1e-4f || v < -1e-4f || u + v > 1.0001f)) return false;
+            y = u * a.Y + v * b.Y + (1f - u - v) * c.Y; return true;
+        }
+
         /// <summary>One lamp for all glowing faces that look down and are near each other: every lamp costs the game something.</summary>
         void FindLamps()
         {
@@ -214,6 +254,16 @@ namespace StationStudio
             if (stretch < 0.2f) { stretch = width / Width; return x * stretch; }      // much narrower than it was made for
             float y = a <= Grow0 ? a : a >= Grow1 ? a + more : Grow0 + (a - Grow0) * stretch; if (a <= Grow0 || a >= Grow1) stretch = 1f; return Island && x < 0f ? -y : y;
         }
+
+        /// <summary>The roof for a platform of this width, before its places across are changed by Across. parting: the width changes along the platform, which bends the boards by up to 2 cm more.</summary>
+        public Glb RoofFor(int lod, float width, bool parting = false)
+        {
+            if (!parting && MathF.Abs(width - Width) < 0.005f) return Roof.Lods[lod]; var key = (lod, (int)MathF.Round(width * 1000f) * (parting ? -1 : 1));
+            lock (_widths) { if (_widths.TryGetValue(key, out Glb g)) return g; if (_widths.Count > 60) _widths.Clear(); return _widths[key] = Roof.Lods[lod].WithLightsUnderneath(x => Across(x, width, out _), parting ? 0.02f : 0f); }
+        }
+        /// <summary>The roof of a building where the tracks below run apart: its boards are bent by up to 3.5 cm, and its lines of light hang so much lower.</summary>
+        public Glb RoofParting(int lod) { var key = (lod, 0); lock (_widths) return _widths.TryGetValue(key, out Glb g) ? g : _widths[key] = Roof.Lods[lod].WithLightsUnderneath(x => x, 0.04f); }
+        readonly Dictionary<(int, int), Glb> _widths = new Dictionary<(int, int), Glb>();
 
         float Back(float x, float width)
         {

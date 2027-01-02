@@ -26,7 +26,7 @@ namespace StationDisplayProto
         {
             using var took_ = Timing.Of("extras");
             // at a terminus trains always go back again
-            var d = new Dress { Doors = Settings.Doors, Posts = shape.Dress?.Posts, Classic = shape.Dress?.Classic, Through = !Settings.Turning && shape.Head == null, Unpaved = !Settings.Paving && shape.Guest == null };       // of two crossing tracks one may end: BothWays looks at each
+            var d = new Dress { Doors = Settings.Doors, Posts = shape.Dress?.Posts, Classic = shape.Dress?.Classic, Top = shape.Dress?.Top, Through = !Settings.Turning && shape.Head == null, Unpaved = !Settings.Paving && shape.Guest == null };       // of two crossing tracks one may end: BothWays looks at each
             // people keep to the side the cars drive on
             if (Settings.Escalators && ModernStation.CanMove(shape)) d.Moving = KeepTo();
             if (Settings.GreatRoof && m_Role != Role.Lower)      // of two crossing tracks only the upper one can have it: there is no room under that one
@@ -94,7 +94,10 @@ namespace StationDisplayProto
                     V3 p = StationShape.ToMap(bent, bent.Map(new V3(math.lerp(left, right, i / (float)n), 0f, math.lerp(bay.Z0, bay.Z1, j / (float)m))));
                     places.Add(new float3(p.X, bent.Origin.Y + bay.Floor, p.Z));
                 }
-            return m_Site.At(places) == Site.Thing.Nothing;
+            // not the station's own tracks above them: at a height of less than 6.1 m these were taken for tracks in the way (up to 0.99.19), and there was no shop at all.
+            // Some of them may lie 0.3 m lower than the line, see Survey.Uneven, and a slope may sag between two columns
+            float tracks = bay.Top + 0.35f - Viaduct.DeckUnder - bay.Floor;
+            return m_Site.At(places, math.min(Site.Over, tracks - 1f)) == Site.Thing.Nothing;
         }
 
         /// <summary>No shops where a covered way to another station passes.</summary>

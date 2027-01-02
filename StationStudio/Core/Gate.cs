@@ -20,6 +20,9 @@ namespace StationStudio
         /// <remarks>The highest of the classic platforms may have a few steps more.</remarks>
         public static float GateLow(float platformTop) => platformTop == ClassicForm.HighTop ? GateDown + 0.45f - ClassicForm.UsualTop : GateDown + 0.45f - platformTop;
 
+        /// <summary>How far above the track it may be: a little higher than the platform.</summary>
+        public static float GateUp(float platformTop) => MathF.Max(1f, platformTop + 0.15f);
+
         /// <summary>Risers from the ground at this height (from the track) to the platform.</summary>
         static int Risers(StationSpec s, float street) => Math.Max(0, (int)MathF.Ceiling((s.PlatformTop - street - 0.03f) / 0.165f));
 

@@ -276,7 +276,7 @@ namespace StationDisplayProto
             if (r.Rear) { r.Side = RearSide(g); if ((r.Lost = FlankFits(form, own, bent, seen, r.Side, top, out Flank q)).Ja != null) return Spot.Taken; r.Score = math.min(RoadHigh(bent, seen, r.Side, q, top), 200f); }
             else if (form != null && !HallBeside(own, bent, seen, there > m_BesideMiddle, ref r)) return Spot.Taken;
             bool ends = m_UpperEnds && ModernStation.HighEndFits(seen);
-            var test = new StationShape(Settings.LookMark, m_BesidePoints, form != null ? r.Side : 1, true, plan: seen, floor: top - own.Origin.Y, ground: Feet(bent, seen, top, own.Z0, own.Z1, Settings.Posts, ends: ends), inside: true, extra: m_Site.Extra, at: there, dress: new Dress { Posts = Settings.Posts, Classic = form }, highEnd: ends);
+            var test = new StationShape(Settings.LookMark, m_BesidePoints, form != null ? r.Side : 1, true, plan: seen, floor: top - own.Origin.Y, ground: Feet(bent, seen, top, own.Z0, own.Z1, Settings.Posts, ends: ends), inside: true, extra: m_Site.Extra, at: there, dress: new Dress { Posts = Settings.Posts, Classic = form, Top = form == null ? Top(false) : null }, highEnd: ends);
             if (r.Rear) test.Spec.Skew = r.Skew;
             m_Site.Floor = null;
             if (r.Rear && (r.Lost = RearText(Cross.RearFits(test, under), under, test)).Ja != null) return Spot.Taken;

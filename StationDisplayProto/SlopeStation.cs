@@ -68,7 +68,7 @@ namespace StationDisplayProto
             if (line.Length / 2f - math.abs(z) < least) return Spot.End;
             Spot even = Even(ref heights, line, plan, z, least, least);
             if (even != Spot.Fine) return even;
-            if (m_SlopeEntry != 0 && -EarthOver(ref heights, line, 0f, z) > ModernStation.GateLow(m_PlatformTop) + 0.3f) return Spot.Steps;
+            if (m_SlopeEntry != 0 && StepsTo(-EarthOver(ref heights, line, 0f, z)) is Spot steps && steps != Spot.Fine) return steps;
             return Look(ref heights, line, plan, false, least, z);
         }
 

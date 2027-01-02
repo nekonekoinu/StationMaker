@@ -74,10 +74,10 @@ namespace StationDisplayProto
                     bottom = math.min(bottom, h);
                 }
             float street = sum / n;
-            if (street > low.PlatformTop + 0.15f) { m_EndLost = ($"線路の先の地面が、ホームより {street - low.PlatformTop:0.0} m 高くなっています", En($"the ground beyond the tracks is {street - low.PlatformTop:0.0} m higher than the platforms")); return false; }
+            if (street > low.PlatformTop + 0.15f) { m_EndLost = ($"線路の先の地面が、ホームより {street - low.PlatformTop:0.0} m 高くなっています", En($"the ground beyond the end of the tracks is {street - low.PlatformTop:0.0} m higher than the platforms")); return false; }
             float down = ModernStation.GateLow(low.PlatformTop);
-            if (street < -down) { m_EndLost = ($"線路の先の地面が、線路より {-street:0.0} m 低くなっています（{down:0.0} m まで）", En($"the ground beyond the tracks is {-street:0.0} m lower than the tracks (up to {down:0.0} m allowed)")); return false; }
-            if (top - bottom > 1.2f) { m_EndLost = ($"線路の先の地面に {top - bottom:0.0} m の高低差があります（{1.2f:0.0} m まで）", En($"the ground beyond the tracks varies in height by {top - bottom:0.0} m (up to {1.2f:0.0} m allowed)")); return false; }
+            if (street < -down) { var most = MostSteps(low.PlatformTop, -street); m_EndLost = ($"線路の先の地面が、線路より {-street:0.0} m 低くなっています（{most.Ja}）", En($"the ground beyond the end of the tracks is {-street:0.0} m lower than the tracks ({most.En})")); return false; }
+            if (top - bottom > 1.2f) { m_EndLost = ($"線路の先の地面に {top - bottom:0.0} m の高低差があります（{1.2f:0.0} m まで）", En($"the ground beyond the end of the tracks varies in height by {top - bottom:0.0} m (up to {1.2f:0.0} m allowed)")); return false; }
 
             Site.Thing found = Site.Thing.Nothing;
             bool fits = false;
@@ -104,9 +104,9 @@ namespace StationDisplayProto
                 float3 p = F(q);
                 if (p.x < land.min.x + 8f || p.z < land.min.z + 8f || p.x > land.max.x - 8f || p.z > land.max.z - 8f) { m_EndLost = ("マップの端に近すぎます", En("the gates would be too close to the edge of the map")); return false; }
                 float h = TerrainUtils.SampleHeight(ref heights, p), u = (q.X - back.X) * away.X + (q.Z - back.Z) * away.Z;
-                if (WaterUtils.SampleDepth(ref water, new float3(p.x, h, p.z)) > 0.05f) { m_EndLost = ("線路の先の地面が水につかっています", En("the ground beyond the tracks is underwater")); return false; }
+                if (WaterUtils.SampleDepth(ref water, new float3(p.x, h, p.z)) > 0.05f) { m_EndLost = ("線路の先の地面が水につかっています", En("the ground beyond the end of the tracks is underwater")); return false; }
                 h -= track;
-                if (h < end.Street - 0.6f || h > (u > foot ? end.Street + 0.6f : low.PlatformTop - 0.02f)) { m_EndLost = ("線路の先の地面が平らではありません", En("the ground beyond the tracks is not level")); return false; }
+                if (h < end.Street - 0.6f || h > (u > foot ? end.Street + 0.6f : low.PlatformTop - 0.02f)) { m_EndLost = ("線路の先の地面が平らではありません", En("the ground beyond the end of the tracks is not level")); return false; }
             }
             return true;
         }

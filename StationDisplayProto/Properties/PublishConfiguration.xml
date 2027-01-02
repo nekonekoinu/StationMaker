@@ -75,7 +75,7 @@ Station Maker includes two station designs. I plan to add more designs to the mo
 
 **Classic station** is a grand stone station hall with rows of columns, tall windows, a high ceiling, and Art Deco-style details. Choose from five building sizes and two platform heights (0.85 m or 1.10 m). You can choose it for all seven station types, but the hall can't be placed where the tracks curve sharply or there isn't enough room.
 
-**Modern station** comes in six variants with different materials, colors, and roofs:
+**Modern station** comes in six variants with different materials, colors, and roofs. For Modern stations, you can choose a platform height of 0.45 m, 0.85 m, or 1.10 m. The variants are:
 
 * Timber ceilings and white steelwork.
 * Metal ceilings and dark steelwork.
@@ -228,7 +228,7 @@ MOD「Road Builder」で作った、3 本や 4 本の線路が 1 本にまとま
 
 **クラシック駅舎**は、列柱と縦長の窓が並び、天井の高い大広間のある石造りの駅舎で、アールデコ調の装飾を合わせています。駅舎の大きさは5種類、ホームの高さは2種類（0.85 m・1.10 m）から選べます。7種類の駅すべてで選べますが、線路のカーブがきつい場所や、場所が足りない所には駅舎を置けません。
 
-**モダン駅舎**には、素材・色・屋根の形が違うパターンが6種類あります。
+**モダン駅舎**には、素材・色・屋根の形が違うパターンが6種類あります。モダン駅舎のホームの高さは、0.45 m・0.85 m・1.10 m から選べます。
 
 * 木の天井と白い鉄骨
 * 金属の天井と黒い鉄骨
@@ -328,69 +328,45 @@ zip ファイルが自動で送られることはありません。GitHub の報
 	<Tag Value="UITransportationTrain" />
 	<Tag Value="UITransportationSubway" />
 	<Tag Value="TransportStation" />
-	<ModVersion Value="0.99.19-beta" />
+	<ModVersion Value="0.99.20-beta" />
 	<GameVersion Value="1.7.*" />
 	<ExternalLink Type="github" Url="https://github.com/nekonekoinu/StationMaker" />
 	<ExternalLink Type="kofi" Url="https://ko-fi.com/nekonekoinu" />
 	<ChangeLog>
-* **New station design: Classic station.** A grand stone hall with columns and tall windows, in five sizes. You can choose it for all seven station types. A hall beside the tracks can also be turned by 90°. Platforms can be 0.85 m or 1.10 m high.
-* **Crossing stations:** The lower tracks can now be elevated, too. With the Modern station design, one building can enclose both levels, with a concourse underneath and entrances on both sides. If you prefer the previous look, set "Building layout" to "Under upper tracks". If there is enough room, ticket gates are added where the lower tracks end just past the crossing, and a walkway connects the upper platforms where the upper tracks end at the edge of the station.
-* **New "Keep level" choice for "Height" when laying tracks.** Tracks stay at the height of their start point across hills and valleys.
-* **New "Paving beside the station" setting.** When it is off, only the ground in front of the entrances is paved.
-* **Station details in the preview:** A label next to the station shows its height, length, number of platforms, and the trains that fit. If the station can't be built, it shows the reason.
-* Ground stations can now have both a footbridge and an arched roof, and crossing stations can have an arched roof over the upper tracks.
-* On tracks laid with "One wide track", stations with an island platform between tracks running in opposite directions now get crossovers for turning back, too. Existing stations will get them automatically when you open your city.
-* "Lay tracks" now shows the total width of the tracks.
-* Platform floors, roofs, stairs, and concrete now look slightly weathered.
-* Previews of crossing stations now run much more smoothly.
-* When a road under the station hall prevents building, the message now says why and what to change.
-* Columns no longer stand on elevated roads that pass under a station.
-* Fixed flickering on Modern stations where surfaces overlapped, and columns of elevated stations disappearing before the station itself when viewed from a distance.
+* **Platform height for Modern stations:** You can now choose a platform height of 0.45 m, 0.85 m, or 1.10 m for Modern stations. New stations use 0.85 m by default, which is about level with the floor of the game's passenger trains. Existing stations keep their current platform height.
+* **More accurate preview:** Before you set the end point, the preview now matches the result after you set it. Crossing stations with a large hall no longer turn red by mistake.
 
-**Fixed, including existing tracks and stations**
+**Fixes that also apply to existing stations**
 
-* Overhead wires now run directly above each track when three or more tracks are laid with "One wide track".
-* The ground covered the floor of the station hall when elevated tracks ran close to the ground.
-* In rare cases, citizens could not reach one of a station's platforms.
-* Narrow gaps at the ends of the walls in trench stations.
-* Setting names overlapped the buttons in some languages.
+* Elevated stations had gaps between the underside of the viaduct and the walls of the shops and the station hall.
+* Shop signs were partly hidden where the viaduct was low.
+* With the "Folded timber roof" design, some or all of the ceiling lights were hidden over platforms of certain widths.
 
-**Fixed, but please rebuild affected stations**
+**Other fixes**
 
-* Stations built on train tracks became subway stations when the mod "Metro Train Through Service" was also installed.
-* On tracks from other mods, stations added beams for overhead wires to tracks that have no wires, and tracks with a concrete base looked like ordinary tracks inside stations.
-* Freestanding walls beyond the ends of the platforms in trench stations on "One wide track".
+* When the bottom bar was crowded, for example with icons from other mods, the Station Maker icon could push the bulldozer icon out of view. When there isn't enough room, Station Maker now hides only its icon on the bottom bar. The one at the top left of the screen is not affected.
+* At elevated stations where the tracks were about 6 m above ground, no shops were built even with "Shops under the tracks" turned on. Rebuild existing stations to add the shops.
+* Classic stations with 1.10 m platforms sometimes could not be built where the ground was about 1 m higher than the tracks.
+* The instructions for trench stations now make it clear that one end of the station can be at ground level.
 
-**Note:** Stations built with 0.86.6 still work. However, 0.86.6 can't load many of the stations built with this version, such as Classic stations, crossing stations with a new layout, and stations with "Paving beside the station" turned off. Don't open a city in 0.86.6 after building stations with this version.
+**Note:** Stations built with earlier versions still work. However, 0.99.19 and earlier can't load Modern stations built with this version. Don't open a city in an earlier version after building stations with this one.
 
-* **新しいデザイン「クラシック駅舎」を追加。** 列柱と縦長の窓が並ぶ石造りの大広間で、大きさは5種類。7種類の駅すべてで選べます。線路の横に建てる駅舎は、90 度回すこともできます。ホームの高さは 0.85 m と 1.10 m から選べます。
-* **クロス駅を拡張。** 下の線路も高架にできるようになりました。モダン駅舎では、上下のホームを1つの駅舎に収められます。ホームの下に広間ができ、両側に出入口が付きます。今までの形がよければ、「駅舎の形」で「高架下のみ」を選べます。十分な場所があれば、下の線路が交差のすぐ先で終わるときは、その先に改札口ができます。上の線路が駅の端で終わるときは、上のホームどうしをつなぐ通路ができます。
-* **線路を敷くときの「高さ」に「水平に保つ」を追加。** 丘や谷があっても、始点と同じ高さのまま敷けます。
-* **「駅の両脇の舗装」の設定を追加。** オフにすると、出入口の前だけを舗装します。
-* **プレビューの駅のそばに、情報を表示。** 高さ・長さ・ホームの数・収まる列車が表示されます。建てられないときは、その理由も表示されます。
-* 地上の駅に跨線橋と大屋根の両方を、クロス駅の上の線路に大屋根を付けられるようになりました。
-* 「1 本にまとめる」で敷いた線路で、上り線と下り線の間に島式ホームがある駅にも、折り返し用の渡り線が付くようになりました。都市を開くと、すでに作った駅にも付きます。
-* 「線路を敷く」で、線路全体の幅を表示するようにしました。
-* ホームの床・屋根・階段・コンクリートに、年月を経たような汚れを少し付けました。
-* クロス駅のプレビュー中の動作を、大幅に軽くしました。
-* 駅舎の下を道路が通っていて建てられないときに、理由と直し方を表示するようにしました。
-* 駅の下を通る高架道路に、駅の柱が立たないようにしました。
-* モダン駅舎で面が重なってちらつく不具合と、遠くから見ると高架駅の柱だけが先に消える不具合を修正。
+* **モダン駅舎のホームの高さ：** モダン駅舎でも、ホームの高さを 0.45 m・0.85 m・1.10 m から選べるようになりました。新しく建てる駅の標準は 0.85 m で、ゲームの客車の床とほぼ同じ高さです。すでに建てた駅のホームの高さは変わりません。
+* **プレビューがより正確に：** 終点を決める前のプレビューが、決めた後の結果と一致するようになりました。大きな駅舎のクロス駅が、誤って赤く表示されることがなくなります。
 
-**修正（すでに敷いた線路や作った駅も直ります）**
+**修正（すでに建てた駅も直ります）**
 
-* 「1 本にまとめる」で3本以上をまとめた線路で、中央の線路の上に架線がない不具合。
-* 線路の位置が低い高架駅で、駅舎の床が地面に埋もれる不具合。
-* まれに、駅のホームの 1 つに住民が行けなくなる不具合。
-* 掘割の駅で、壁の端に細いすき間が見える不具合。
-* 一部の言語で、設定の名前がボタンに重なる不具合。
+* 高架駅で、線路の桁と、店や駅舎の壁の間にすき間がある不具合。
+* 低い高架の駅で、店の看板の一部が隠れる不具合。
+* 「木の折り板屋根」のデザインで、ホームの幅によって天井の照明の一部またはすべてが見えないことがある不具合。
 
-**修正（不具合が起きている駅は、建て直してください）**
+**そのほかの修正**
 
-* MOD「Metro Train Through Service」と併用すると、鉄道の線路に建てた駅が地下鉄の駅になる不具合。
-* ほかの MOD の線路に建てた駅で、架線のない線路に架線用の梁が付く不具合と、コンクリートの線路が駅の中だけふつうの線路の見た目になる不具合。
-* 「1 本にまとめる」で敷いた線路に建てた掘割の駅で、ホームの先に壁だけが立つ不具合。
+* ほかの MOD などで画面下のアイコンが多いときに、Station Maker のアイコンに押されて、右端のブルドーザーのアイコンが隠れることがある不具合。場所が足りないときは、画面下の Station Maker のアイコンだけを隠すようにしました。画面左上のアイコンの表示は変わりません。
+* 高さが約 6 m の高架駅で、「高架下の店」をオンにしても店が建たない不具合。すでに建てた駅は、建て直すと店が入ります。
+* 地面が線路より 1 m ほど高い場所で、ホームの高さが 1.10 m のクラシック駅舎を建てられないことがある不具合。
+* 掘割の駅の説明で、駅の片方の端は地面と同じ高さでもかまわないことを、分かりやすくしました。
 
-**注意：** 0.86.6 で作った駅は、そのまま使えます。ただし、この版で作った駅の多く（クラシック駅舎の駅、新しい形のクロス駅、「駅の両脇の舗装」をオフにした駅など）は、0.86.6 では読み込めません。この版で駅を作った都市は、0.86.6 で開かないでください。
+**注意：** 前の版で建てた駅は、そのまま使えます。ただし、この版で建てたモダン駅舎は、0.99.19 以前の版では読み込めません。この版で駅を建てた都市は、前の版で開かないでください。
 	</ChangeLog>
 </Publish>

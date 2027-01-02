@@ -140,7 +140,7 @@ static class LayoutCheck
         Parallel.For(0, jobs.Count, new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, Environment.ProcessorCount / 2) }, i =>
         {
             var (p, l, r) = jobs[i]; var bz = Curves(l); float half = new Alignment(bz).Length / 2f, at = half - ModernStation.HeadAt; Dress dress(Layout q) { var d = Add(i, q, false, false); if (r.Classic) (d ??= new Dress()).Classic = Form(i); return d; } var flat = Parse(p, half); var plan = flat.ToHead(at); if (plan == null) { text[i] = $"none {p} {l}"; return; } var e = new List<string>();
-            float street = new[] { 0f, -.4f, -1.2f, .45f, -2f }[(i + i / 5) % 5]; List<StationShape.Hall> others = null; float[] cuts = null;
+            float street = new[] { 0f, -.4f, -1.2f, StationShape.TopOf(dress(plan), Kinds(i, plan) is bool[] metro && Array.IndexOf(metro, false) < 0), -2f }[(i + i / 5) % 5]; List<StationShape.Hall> others = null; float[] cuts = null;
             if (more > 0)
             {
                 bool gate = i % 2 == 0 && (flat.LeftSide || flat.RightSide); float need = gate ? ModernStation.GateSide : ModernStation.LeastSide(new StationSpec()), to = MathF.Round(-half + need + 1); if (at - to < need + 15f || flat.Moved(to, 0f) == null) { text[i] = $"none {p} {l}"; return; }
@@ -157,7 +157,7 @@ static class LayoutCheck
                 if (g.Parts.Count != GameMaterials.Usual + r.Own) e.Add($"LOD{lod} lacks materials: {g.Parts.Count}"); if (flip + tang > 0) e.Add($"LOD{lod}: {flip} flipped, {tang} tangents");
                 if (lod == 0) { has += $", {m.Lamps.Count} lamps"; if (Moving) BeltCheck.Run(shape, m, e); Hits(shape, m, e); if (l == "straight") Trains(shape.Plan, m, e, shape.Spec.Z1 + 2.5f); }
             }
-            text[i] = $"{(e.Count == 0 ? "ok  " : "FAIL")} {p} {l} {r.Id} street {street}: {plan.Platforms.Length} platforms, lot {ModernStation.HeadWidth(plan, shape.Dress.Classic)} cells, {has} triangles{(e.Count > 0 ? " | " + string.Join("; ", e.Distinct().Take(8)) : "")}"; if (e.Count > 0) System.Threading.Interlocked.Increment(ref bad);
+            text[i] = $"{(e.Count == 0 ? "ok  " : "FAIL")} {p} {l} {r.Id} street {street}: {plan.Platforms.Length} platforms, lot {ModernStation.HeadWidth(plan, shape.Dress?.Classic)} cells, {has} triangles{(e.Count > 0 ? " | " + string.Join("; ", e.Distinct().Take(8)) : "")}"; if (e.Count > 0) System.Threading.Interlocked.Increment(ref bad);
         });
         Console.WriteLine(text.Count(t => t.StartsWith("none")) + " not possible"); foreach (string t in text) if (t.StartsWith("FAIL") || t.Contains(" straight modern ") || t.Contains(" straight classic ")) Console.WriteLine(t); Console.WriteLine($"{jobs.Count - bad} of {jobs.Count} termini ok");
     }

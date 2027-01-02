@@ -14,7 +14,7 @@ Note: an end of the station is too close to a track node, so the trench walls an
 The end of the station was moved to the node where the track layout changes	已将车站端部对齐到轨道排列发生变化的节点
 This version of the game lacks the parts for a station in a trench	此游戏版本缺少下沉式车站所需的部件
 The track is in a tunnel; underground stations are not supported yet (for a trench, lay the track 4 to 11 m below the ground)	轨道位于隧道中，目前还不支持地下车站（若要建造下沉式车站，请将轨道铺设在地面以下 4～11 m）
-The track is below the ground in one place and {0:0.0} m above it in another; choose a place where the whole station can be in a trench	车站范围内的轨道有些地方低于地面，有些地方则高出地面 {0:0.0} m。请选择整段都低于地面的露天轨道
+The track rises up to {0:0.0} m above the ground (the limit for a trench station is {1:0.0} m). Raise the ground there, or move the start or end point. One end may be at ground level	某处轨道高出地面 {0:0.0} m（下沉式车站上限为 {1:0.0} m）。请抬高该处地面，或移动起点或终点。车站的一端可以与地面齐平
 The trench is too deep ({0:0.0} m, at most {1:0.0} m)	下沉深度过大（{0:0.0} m，最多 {1:0.0} m）
 Station in a trench: the track is up to {0:0.0} m below the ground; the ground outside the platforms is dug out and retaining walls are built	下沉式车站：轨道最深处比地面低 {0:0.0} m。将挖开站台外侧的地面并修建挡土墙
 The ground of the plaza at an entrance is {0:0.0} m below the track (at most 3 m)	出入口广场的地面比轨道低 {0:0.0} m（最多 3 m）
@@ -95,7 +95,7 @@ the track is too low (it must be at least {0:0.0} m above the ground)	轨道过�
 the track is too high (at most {0:0} m above the ground)	轨道过高（最多高出地面 {0:0} m）
 the ground is too uneven (at most {0:0.0} m)	地面高低差过大（最多 {0:0.0} m）
 the track is neither on the ground nor high enough (within {0:0.0} m of the ground, or at least {1:0.0} m above it)	轨道高度不符合要求（需在距地面 {0:0.0} m 以内，或高出地面 {1:0.0} m 以上）
-the track is too high for the stairs to the ticket gates (at most {0:0.0} m above the ground)	轨道过高，检票口的楼梯放不下（最多高出地面 {0:0.0} m）
+the track is too high above the ground for the stairs to the ticket gates ({0})	轨道离地太高，检票口的楼梯无法延伸到地面（{0}）
 the ground falls away too steeply (under the platforms near an entrance, the ground must be no more than {0:0.0} m below the track)	地面下降过急（出入口旁的站台下方，地面最多比轨道低 {0:0.0} m）
 the ground is too high (at most {0:0.0} m above the track)	地面过高（最多比轨道高 {0:0.0} m）
 checking whether it can be placed here	正在检查能否设置
@@ -147,7 +147,9 @@ Note: the road is too far from the plaza at the entrance. After building the sta
 Note: it overlaps a building	注意：与建筑重叠
 too close to the stairs, the building under the elevated track or the end of the platform	离楼梯、高架桥下的建筑或站台端部太近
 the ground is {0:0.0} m higher than the platform	地面比站台高 {0:0.0} m
-the ground is {0:0.0} m below the track (at most {1:0.0} m)	地面比轨道低 {0:0.0} m（最多 {1:0.0} m）
+the ground is {0:0.0} m below the track ({1})	地面比轨道低 {0:0.0} m（{1}）
+at most {0:0.0} m	最多 {0:0.0} m
+at most {0:0.0} m, or {1:0.0} m with a platform height of {2:0.00} m	最多 {0:0.0} m；若站台高度选 {2:0.00} m，则最多 {1:0.0} m
 the ground differs in height by {0:0.0} m (at most 1.0 m)	地面有 {0:0.0} m 的高低差（最多 1.0 m）
 a column or the station hall for the upper track is in the way	上层轨道的支柱或站房占用了此处
 a track is too close ({0:0.0} m of space is needed behind the platform)	离轨道太近（站台后方约需 {0:0.0} m）
@@ -175,27 +177,24 @@ Bus and taxi stops, a waiting room and a plaza. Needs {0} along a road.	包含�
 UI.Title	Station Maker
 UI.NewsKey	更新内容
 UI.NewsTitle	Station Maker {0} 更新内容
-UI.News1	新增“古典站房”
-UI.News1Text	石砌大厅，配有成排的立柱和修长的窗户。共有 5 种尺寸，7 种车站类型均可选用。
-UI.News2	交叉车站功能扩充
-UI.News2Text	下层轨道现在也可以设为高架。使用“现代站房”时，可将上下两层站台纳入同一座站房。上层轨道还可以加装“大型拱顶”。
-UI.NewsMore	其他新增与改进
-UI.NewsMore1	铺设轨道时，“高度”新增“保持水平”选项
-UI.NewsMore2	预览车站时，车站旁边会显示高度和长度等信息；无法建造时，还会显示原因
-UI.NewsMore3	地面车站现在可以同时使用“跨线天桥”和“大型拱顶”
-UI.NewsMore4	在对向轨道之间设有岛式站台的车站，现在也会建造折返用渡线（适用于“合并为一条”的轨道，已建车站也会自动加上）
-UI.NewsMore5	“铺设轨道”会显示轨道总宽度
-UI.NewsMore6	新增设置，可关闭“车站两侧的铺装”
-UI.NewsMore7	大幅减少预览交叉车站时的卡顿
-UI.NewsFixed	已修复的问题
-UI.NewsFixed1	与模组“Metro Train Through Service”同时使用时，建在铁路轨道上的车站会变成地铁站（已受影响的车站请重新建造）
-UI.NewsFixed2	将 3 条以上轨道“合并为一条”时，中间轨道的接触网会错位
-UI.NewsFixed3	从远处看时，高架车站的立柱会比其他部分先消失
-UI.NewsFixed4	高架轨道较低时，地面会盖住站房的地板
-UI.NewsFixed5	使用其他模组的轨道时，车站会给没有接触网的轨道加上接触网横梁，或只在站内改变轨道的外观
-UI.NewsFixed6	在“合并为一条”的轨道上建造下沉式车站时，站台尽头之外会出现孤立的墙（重新建造后即可消除）
-UI.NewsFixed7	极少数情况下，居民无法前往其中一个站台
-UI.NewsKept	用旧版本建造的车站仍可正常使用（上述变成地铁站的车站除外）。
+UI.News1	“现代站房”也可选择站台高度
+UI.News1Text	可选 0.45 m、0.85 m 或 1.10 m。新建车站默认为 0.85 m，与游戏自带的铁路客车地板大致齐平。已建车站的站台高度不变。
+UI.News2	修复高架车站的墙壁缝隙和被遮住的店铺招牌
+UI.News2Text	店铺和站房的墙壁现在会一直延伸到轨道桥的底面，不再留有缝隙。较低的高架车站中，店铺招牌也不再被部分遮住。这些修复也适用于已建车站。
+UI.NewsFixed	其他修复
+UI.NewsFixed1	确定终点之前的预览，有时会与确定之后的结果不同（例如站房较大的交叉车站）
+UI.NewsFixed2	底部工具栏上的 Station Maker 图标可能会把最右侧的推土机图标挤出可见范围（空间不足时，现在只会隐藏底部的 Station Maker 图标，屏幕左上角的图标不受影响）
+UI.NewsFixed3	使用“木质折板屋顶”设计时，某些站台宽度会导致顶棚上的灯带部分或全部被遮住（已建好的车站也会修复）
+UI.NewsFixed4	高架车站的轨道离地约 6 m 时，即使开启“高架下的商店”，也不会出现商店（已建好的车站需重建后才会有商店）
+UI.NewsFixed5	在地面比轨道高约 1 m 的地方，有时无法建造站台高度为 1.10 m 的“古典站房”
+UI.NewsFixed6	下沉式车站的建造条件说明不够清楚（车站的一端可以与地面齐平）
+UI.NewsMore	上一版本（0.99.19）的主要新增内容
+UI.NewsMore1	新设计“古典站房”
+UI.NewsMore2	交叉车站功能扩充（下层轨道可设为高架、上下两层站台纳入同一座站房、上层轨道可加装“大型拱顶”）
+UI.NewsMore3	铺设轨道时，“高度”可选“保持水平”
+UI.NewsMore4	预览车站时，车站旁边会显示高度、长度以及无法建造的原因
+UI.NewsMore5	与模组“Metro Train Through Service”同时使用而变成地铁站的车站，重新建造后即可恢复为火车站
+UI.NewsKept	用旧版本建造的车站仍可正常使用。
 UI.GuideKey	使用指南
 UI.GuideBack	上一页
 UI.GuideNext	下一页
@@ -226,8 +225,8 @@ UI.GuideKinds_ground	适用于与地面齐平的轨道。站房可建在轨道�
 UI.GuideKinds_elevated	适用于高出地面 5～20 m 的轨道。站房位于轨道下方。
 UI.GuideKinds_road	适用于架设在道路上方、与道路同向延伸的轨道。站房横跨道路。
 UI.GuideKinds_slope	适用于一端在地面、另一端架高的坡地路段。
-UI.GuideKinds_cut	适用于低于地面 4～11 m 的露天轨道。
-UI.GuideKinds_cross	适用于两条轨道立体交叉的地方。下层轨道与地面齐平，上层轨道比它高约 10 m。
+UI.GuideKinds_cut	适用于低于地面 4～11 m 的露天轨道，其中一端也可以与地面齐平。
+UI.GuideKinds_cross	适用于两条轨道立体交叉、高差约 10 m 的地方。下层轨道在地面或高架上均可。
 UI.GuideKinds_head	适用于轨道的尽头。请将车站终点设在轨道末端。
 UI.GuideKindsNote	类型会自动判定
 UI.GuideKindsNoteText	根据轨道高度和地形判定。部分车站设计不支持所有类型。
@@ -463,10 +462,12 @@ UI.ClassicRear1	简洁
 UI.ClassicRearNote0	背面也设有与正面相同的柱廊。
 UI.ClassicRearNote1	背面为开有一排竖长窗户的平整墙面。
 UI.PlatformHeight	站台高度
-UI.PlatformHeight0	0.85 m
-UI.PlatformHeight1	1.10 m
-UI.PlatformHeightNote0	与游戏自带客车的地板齐平（标准）。
-UI.PlatformHeightNote1	适合地板较高的列车。
+UI.PlatformHeight0	0.45 m
+UI.PlatformHeight1	0.85 m
+UI.PlatformHeight2	1.10 m
+UI.PlatformHeightNote0	与游戏自带火车站的站台同高。
+UI.PlatformHeightNote1	与游戏自带的铁路客车地板齐平（默认）。
+UI.PlatformHeightNote2	适合地铁车辆等地板较高的列车。
 UI.GreatRoofNoteClassic	用绿色钢架和长条玻璃天窗的屋顶覆盖所有轨道和站台。
 UI.FootBridge	跨线天桥
 UI.FootBridgeNote	可从站房或检票口跨越轨道，前往其他站台。
@@ -715,7 +716,6 @@ Not included in the station	不纳入车站
 it belongs to another station or building	与之交叉的轨道属于其他车站或建筑
 the crossing track is of an unsupported type (it includes a road or tram tracks, or the tracks are less than 3.4 m apart)	不支持与之交叉的轨道类型（该路段还包含车道或有轨电车轨道，或轨道间距小于 3.4 m）
 one track is only {0:0.0} m above the other (about 10 m is needed)	上下轨道的高差只有 {0:0.0} m（约需 10 m）
-A track crosses here (height difference {0:0.0} m). Keep the cursor still to check whether one station can serve both tracks	此处有轨道交叉（高差 {0:0.0} m）。让光标停留片刻，即可检查能否合为一座车站
 The height difference between this track and the crossing track is only {0:0.0} m (about 10 m is needed)	与交叉轨道的高差只有 {0:0.0} m（约需 10 m）
 The crossing track can't be included in the station: 	交叉轨道无法纳入车站：
 it cannot be joined to the upper station	无法与上层车站连接
@@ -946,9 +946,10 @@ This hall stands beside the tracks, so the first place you choose must be where 
 The hall cannot be built beyond the track ends, so it will be built over the tracks: 	无法在轨道尽头建造站房，将改在轨道上方建造：
 the tracks are too close together or too far apart at their ends	轨道末端的间距过小或过大
 the tracks are off the ground in places (only ground stations are supported)	部分路段的轨道未贴近地面（仅支持地面车站）
-the ground beyond the tracks is {0:0.0} m higher than the platforms	轨道末端前方的地面比站台高 {0:0.0} m
-the ground beyond the tracks is {0:0.0} m lower than the tracks (up to {1:0.0} m allowed)	轨道末端前方的地面比轨道低 {0:0.0} m（最多 {1:0.0} m）
-the ground beyond the tracks varies in height by {0:0.0} m (up to {1:0.0} m allowed)	轨道末端前方的地面高差为 {0:0.0} m（最多 {1:0.0} m）
+the ground beyond the end of the tracks is {0:0.0} m higher than the platforms	轨道末端前方的地面比站台高 {0:0.0} m
+the ground beyond the end of the tracks is {0:0.0} m lower than the tracks ({1})	轨道末端前方的地面比轨道低 {0:0.0} m（{1}）
+the ground beyond the end of the tracks is {0:0.0} m lower than the tracks (up to {1:0.0} m allowed)	轨道末端前方的地面比轨道低 {0:0.0} m（最多 {1:0.0} m）
+the ground beyond the end of the tracks varies in height by {0:0.0} m (up to {1:0.0} m allowed)	轨道末端前方的地面高差为 {0:0.0} m（最多 {1:0.0} m）
 a track extends beyond the station. Line up the ends of all the tracks entering the station	有轨道延伸到了车站尽头以外。请将所有进站轨道的末端对齐
 a road is within {0:0} m beyond the track ends (a space {1:0} m wide is needed)	从轨道尽头往前 {0:0} m 以内有道路（需要宽 {1:0} m 的空间）
 a building is within {0:0} m beyond the track ends (a space {1:0} m wide is needed)	从轨道尽头往前 {0:0} m 以内有建筑（需要宽 {1:0} m 的空间）
@@ -1010,7 +1011,7 @@ there must be {0:0} m to the end of the platforms (now {1:0} m)	到站台端部�
 Icon at the top left	屏幕左上角的图标
 Shows the Station Maker icon at the top left of the screen. When this is off, you can still open the menu with the keyboard shortcut or the icon on the bottom bar.	在屏幕左上角显示 Station Maker 图标。关闭后，仍可按快捷键或点击底部工具栏上的图标打开菜单。
 Icon on the bottom bar	底部工具栏的图标
-Shows the Station Maker icon on the bar at the bottom of the screen. When this is off, you can still open the menu with the keyboard shortcut or the icon at the top left.	在屏幕底部的工具栏上显示 Station Maker 图标。关闭后，仍可按快捷键或点击左上角的图标打开菜单。
+Shows the Station Maker icon on the bar at the bottom of the screen. When this is off, you can still open the menu with the keyboard shortcut or the icon at the top left. The Station Maker icon on the bottom bar is hidden automatically when there isn't enough room and it would push the bulldozer icon out of view.	在屏幕底部的工具栏上显示 Station Maker 图标。关闭后，仍可按快捷键或点击左上角的图标打开菜单。如果推土机图标因空间不足而被遮住，底部工具栏上的 Station Maker 图标会自动隐藏。
 Reset menu settings	重置菜单设置
 Restores all station and track settings in the menu to their defaults. Existing stations and tracks, saved layouts, the options on this page, and keybinds are not changed.	将菜单中的车站和轨道设置全部恢复为默认值。现有的车站和轨道、已保存的排列、本页的选项以及按键绑定均不受影响。
 Restore all station and track settings in the menu to their defaults?	要将菜单中的车站和轨道设置全部恢复为默认值吗？
@@ -1085,14 +1086,14 @@ the tracks end too far from the crossing	轨道末端离交叉处太远
 the tracks end directly under the upper level	轨道末端位于车站上层正下方
 the gates would be too close to the station hall	离站房太近
 the gates would be too close to the edge of the map	离地图边缘太近
-the ground beyond the tracks is underwater	轨道末端前方的地面被水淹没
-the ground beyond the tracks is not level	轨道末端前方的地面不平整
+the ground beyond the end of the tracks is underwater	轨道末端前方的地面被水淹没
+the ground beyond the end of the tracks is not level	轨道末端前方的地面不平整
 , one building for both levels (with stairs from the lower platforms straight down to the ground floor)	，上下层共用一座站房（设有从下层站台直通一楼的楼梯）
 , one building for both levels (no room for stairs from the lower platforms straight down to the ground floor, so passengers there leave via the upper level)	，上下层共用一座站房（空间不足，无法设置从下层站台到一楼的楼梯，下层乘客需经上层出站）
 , one building for both levels (plus ticket gates beyond the end of the lower tracks)	，上下层共用一座站房（轨道末端前方也设检票口）
 No ticket gates can be built beyond the end of the lower tracks: 	下层轨道末端前方无法设置检票口：
 the edge of the map is too close	离地图边缘太近
-the ground beyond the tracks is too high	轨道末端前方的地面过高
+the ground beyond the end of the tracks is too high	轨道末端前方的地面过高
 Can't connect the upper platforms beyond the end of the tracks: 	上层站台无法在轨道末端前方相连：
  (joined beyond the end of the tracks)	（在轨道末端前方相连）
 it would be right above the lower station	会位于下层车站的正上方
